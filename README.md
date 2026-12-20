@@ -21,6 +21,7 @@ Apply the SQL migrations in filename order:
 1. `202612210001_orbit_universal_ledger.sql` — owner-scoped accounts, journal headers, ledger lines and read policies.
 2. `202612210002_orbit_atomic_ledger_posting.sql` — authenticated atomic posting with owner, active-account and currency checks; direct ledger-line writes are revoked.
 3. `202612210003_orbit_account_identity_guard.sql` — prevents changing an account's owner or currency after creation, preserving historical ledger meaning.
+4. `202612210004_orbit_account_balances.sql` — exposes read-only, RLS-preserving account totals derived only from posted journal entries.
 
 The ORBIT Ledger tab is wired to the Supabase schema when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured. Copy `.env.example` to `.env.local`, fill in the project URL and public anon key, and enable the desired email authentication policy in Supabase. Never put a service-role key in the browser. Without those environment values, the tab remains in setup mode. Do not treat manual fiat tracker entries as ledger-backed money.
 
