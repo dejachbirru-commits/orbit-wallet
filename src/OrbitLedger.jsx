@@ -10,6 +10,12 @@ const supabase = configured ? createClient(supabaseUrl, supabaseAnonKey, {
 
 const TYPES = ['personal','business','savings','investment','project','humanitarian','community','trade','lending','borrowing','treasury','escrow'];
 const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD'];
+const CURRENCY_EXPONENT = { JPY: 0 }; // Other supported currencies use two minor-unit decimal places.
+const minorUnitLabel = code => CURRENCY_EXPONENT[code] === 0 ? 'whole units' : 'cents / minor units';
+const formatMinor = (value, code) => {
+  const exponent = CURRENCY_EXPONENT[code] ?? 2;
+  return (Number(value || 0) / (10 ** exponent)).toLocaleString(undefined, {minimumFractionDigits: exponent, maximumFractionDigits: exponent});
+};
 
 export default function OrbitLedger() {
   const [session, setSession] = useState(null);
@@ -20,7 +26,8 @@ export default function OrbitLedger() {
   const [entries, setEntries] = useState([]);
   const [name, setName] = useState('');
   const [type, setType] = useState('personal');
-  const [currency, setCurrency] = useState('ETB');
+  const [accountCurrency, setAccountCurrency] = useState('ETB');
+  const [ledgerCurrency, setLedgerCurrency] = useState('ETB');
   const [debitAccount, setDebitAccount] = useState('');
   const [creditAccount, setCreditAccount] = useState('');
   const [amount, setAmount] = useState('');
@@ -58,8 +65,8 @@ export default function OrbitLedger() {
   }, [session, loadData]);
 
   const matchingAccounts = useMemo(
-    () => accounts.filter(a => a.status === 'active' && a.currency_code === currency),
-    [accounts,currency]
+    () => accounts.filter(a => a.status === 'active' && a.currency_code === ledgerCurrency),
+    [accounts,ledgerCurrency]
   );
 
   async function authenticate(event) {
@@ -86,7 +93,7 @@ export default function OrbitLedger() {
     try {
       const {data:{user}} = await supabase.auth.getUser();
       const {error:insertError} = await supabase.from('orbit_accounts').insert({
-        owner_id:user.id, name:name.trim(), account_type:type, currency_code:currency
+        owner_id:user.id, name:name.trim(), account_type:type, currency_code:accountCurrency
       });
       if (insertError) throw insertError;
       setName(''); await loadData(); setNotice('Account created in the ORBIT ledger.');
@@ -98,14 +105,14 @@ export default function OrbitLedger() {
     event.preventDefault(); setError(''); setNotice('');
     const minor = Number(amount);
     if (!debitAccount || !creditAccount || debitAccount === creditAccount) return setError('Choose two different accounts.');
-    if (!Number.isSafeInteger(minor) || minor <= 0) return setError('Enter a positive whole number in the currency’s smallest unit.');
+    if (!Number.isSafeInteger(minor) || minor <= 0) return setError('Enter a positive whole number in the selected currency’s smallest unit.');
     if (!reference.trim()) return setError('Enter a unique journal reference.');
     setBusy(true);
     let entryId;
     try {
       const {data:{user}} = await supabase.auth.getUser();
       const {data:header,error:headerError} = await supabase.from('orbit_journal_entries').insert({
-        owner_id:user.id, reference:reference.trim(), description:description.trim(), currency_code:currency
+        owner_id:user.id, reference:reference.trim(), description:description.trim(), currency_code:ledgerCurrency
       }).select('id').single();
       if (headerError) throw headerError;
       entryId = header.id;
@@ -165,14 +172,14 @@ export default function OrbitLedger() {
           <label>Currency</label><select value={currency} onChange={e=>setCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
           <label>Debit account</label><select required value={debitAccount} onChange={e=>setDebitAccount(e.target.value)}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
           <label>Credit account</label><select required value={creditAccount} onChange={e=>setCreditAccount(e.target.value)}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          <label>Amount in smallest currency unit</label><input type="number" min="1" step="1" required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="e.g. 12500"/>
+          <label>Amount in {ledgerCurrency} ({minorUnitLabel(ledgerCurrency)})</label><input type="number" min="1" step="1" required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="e.g. 12500"/>
           <label>Unique reference</label><input required value={reference} onChange={e=>setReference(e.target.value)} placeholder="ORBIT-2026-0001"/>
           <label>Description</label><input value={description} onChange={e=>setDescription(e.target.value)} maxLength="500"/>
           <button className="primary" disabled={busy || matchingAccounts.length < 2}>Post journal entry</button>
-          <p className="muted">Posting runs through the database transaction. Amounts are integer minor units, not decimal display values.</p>
+          <p className="muted">Posting runs through the database transaction. Amounts are entered in minor units; displayed account totals are converted using the currency decimal scale.</p>
         </form>
       </div>
-      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_type} · {a.currency_code} · {a.status}</span><span>Net debit: {a.net_debit_minor} minor units · {a.posted_entry_count} posted entries</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
+      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_type} · {a.currency_code} · {a.status}</span><span>Net debit: {formatMinor(a.net_debit_minor, a.currency_code)} {a.currency_code} · {a.posted_entry_count} posted entries</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
       <div className="card orbit-ledger-list"><h3>Recent journal entries</h3>{entries.length ? entries.map(e=><article key={e.id}><b>{e.reference}</b><span>{e.description || 'No description'} · {e.currency_code} · {e.status}</span><small>{new Date(e.created_at).toLocaleString()}</small></article>) : <p className="muted">No journal entries yet.</p>}</div>
     </>}
   </section>;
