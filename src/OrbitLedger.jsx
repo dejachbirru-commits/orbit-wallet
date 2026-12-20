@@ -164,12 +164,12 @@ export default function OrbitLedger() {
           <h3>Create purpose-specific account</h3>
           <label>Account name</label><input value={name} onChange={e=>setName(e.target.value)} maxLength="120" required placeholder="e.g. Family savings"/>
           <label>Account type</label><select value={type} onChange={e=>setType(e.target.value)}>{TYPES.map(x=><option key={x} value={x}>{x}</option>)}</select>
-          <label>Currency</label><select value={currency} onChange={e=>setCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
+          <label>Currency</label><select value={accountCurrency} onChange={e=>setAccountCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
           <button className="primary" disabled={busy}>Create account</button>
         </form>
         <form className="card" onSubmit={postTransfer}>
           <h3>Post balanced journal entry</h3>
-          <label>Currency</label><select value={currency} onChange={e=>setCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
+          <label>Currency</label><select value={ledgerCurrency} onChange={e=>setLedgerCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
           <label>Debit account</label><select required value={debitAccount} onChange={e=>setDebitAccount(e.target.value)}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
           <label>Credit account</label><select required value={creditAccount} onChange={e=>setCreditAccount(e.target.value)}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
           <label>Amount in {ledgerCurrency} ({minorUnitLabel(ledgerCurrency)})</label><input type="number" min="1" step="1" required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="e.g. 12500"/>
