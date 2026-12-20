@@ -83,7 +83,7 @@ export default function OrbitConnect({initialTab='Messages'}) {
     catch(e){setError(e.message||'Message could not be sent.');}finally{setBusy(false);}
   }
   async function decide(id,status){
-    setBusy(true);setError('');try{const {error}=await supabase.from('orbit_approval_requests').update({status,decided_at:new Date().toISOString()}).eq('id',id).eq('owner_id',session.user.id).eq('status','pending');if(error)throw error;await load();setNotice('Decision saved to the ORBIT approval record. No funds were released.');}
+    setBusy(true);setError('');try{const {error}=await supabase.rpc('orbit_decide_approval',{p_request_id:id,p_decision:status});if(error)throw error;await load();setNotice('Decision saved to the ORBIT approval record. No funds were released.');}
     catch(e){setError(e.message||'Decision could not be saved.');}finally{setBusy(false);}
   }
   async function createApproval(e){
