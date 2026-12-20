@@ -143,7 +143,7 @@ export default function OrbitLedger() {
     <h2>ORBIT Universal Ledger</h2>
     <p>Secure multi-account ledger workspace. Connect it to your Supabase project to activate authentication and persistent accounts.</p>
     <p className="muted">Required build settings: <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>. Never put a service-role key in browser settings.</p>
-    <p className="muted">Apply the three SQL migrations in <code>supabase/migrations</code> before enabling this module.</p>
+    <p className="muted">Apply all SQL migrations in <code>supabase/migrations</code> before enabling this module.</p>
   </section>;
 
   return <section className="orbit-ledger">
