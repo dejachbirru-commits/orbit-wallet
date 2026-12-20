@@ -2,6 +2,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.jsx';
 import InstallApp from './InstallApp.jsx';
+import AccountGate from './AccountGate.jsx';
 import './style.css';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
@@ -11,4 +12,4 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   });
 }
 
-createRoot(document.getElementById('root')).render(<><InstallApp/><App/></>);
+createRoot(document.getElementById('root')).render(<><InstallApp/><AccountGate><App/></AccountGate></>);
