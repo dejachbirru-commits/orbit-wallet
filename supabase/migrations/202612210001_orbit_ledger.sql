@@ -40,6 +40,7 @@ create table if not exists public.orbit_ledger_entries (
   reference text,
   created_by uuid not null references auth.users(id),
   approved_by uuid references auth.users(id),
+  approval_status text not null default 'pending' check(approval_status in ('pending','approved','rejected')),
   created_at timestamptz not null default now(),
   constraint no_self_approval check (approved_by is null or approved_by <> created_by)
 );
@@ -124,10 +125,19 @@ returns trigger language plpgsql security definer set search_path = public, auth
 as $$
 begin
   insert into public.orbit_audit_log(actor_id,action,entity_type,entity_id,details)
-  values(auth.uid(),tg_op,tg_table_name,coalesce(new.id::text,old.id::text),
-    jsonb_build_object('new',case when tg_op <> 'DELETE' then to_jsonb(new) else null end,
-                       'old',case when tg_op <> 'INSERT' then to_jsonb(old) else null end));
-  return coalesce(new,old);
+  if tg_op = 'INSERT' then
+    insert into public.orbit_audit_log(actor_id,action,entity_type,entity_id,details)
+    values(auth.uid(),tg_op,tg_table_name,new.id::text,jsonb_build_object('new',to_jsonb(new)));
+    return new;
+  elsif tg_op = 'UPDATE' then
+    insert into public.orbit_audit_log(actor_id,action,entity_type,entity_id,details)
+    values(auth.uid(),tg_op,tg_table_name,new.id::text,jsonb_build_object('new',to_jsonb(new),'old',to_jsonb(old)));
+    return new;
+  else
+    insert into public.orbit_audit_log(actor_id,action,entity_type,entity_id,details)
+    values(auth.uid(),tg_op,tg_table_name,old.id::text,jsonb_build_object('old',to_jsonb(old)));
+    return old;
+  end if;
 end;
 $$;
 
@@ -144,7 +154,8 @@ begin
          coalesce(sum(amount*usd_rate) filter(where direction='debit'),0),count(*)
     into c,d,n from public.orbit_ledger_entries
     where created_at >= p_start::timestamptz
-      and created_at < (p_end + 1)::timestamptz;
+      and created_at < (p_end + 1)::timestamptz
+      and approval_status='approved';
   insert into public.orbit_reconciliations(period_start,period_end,opening_usd,credits_usd,debits_usd,closing_usd,entry_count,created_by)
   values(p_start,p_end,p_opening,c,d,p_opening+c-d,n,auth.uid()) returning id into rid;
   return rid;
@@ -152,6 +163,41 @@ end;
 $$;
 
 -- Mint only against approved reserve attestations. A second owner must approve the reserve.
+-- Approval must be recorded by a different finance user; pending entries are excluded from reconciliation.
+create or replace function public.orbit_approve_entry(p_entry uuid,p_decision text,p_note text default '')
+returns void language plpgsql security definer set search_path = public, auth
+as $
+declare e public.orbit_ledger_entries%rowtype;
+begin
+  if not private.orbit_has_role(array['owner','finance_manager']::public.orbit_role[]) then raise exception 'Finance role required'; end if;
+  if p_decision not in ('approved','rejected') then raise exception 'Invalid decision'; end if;
+  select * into e from public.orbit_ledger_entries where id=p_entry for update;
+  if not found then raise exception 'Ledger entry not found'; end if;
+  if e.created_by=auth.uid() then raise exception 'Independent approval required'; end if;
+  if e.approval_status <> 'pending' then raise exception 'Entry already decided'; end if;
+  insert into public.orbit_entry_approvals(entry_id,approver_id,decision,note)
+    values(p_entry,auth.uid(),p_decision,coalesce(p_note,''));
+  update public.orbit_ledger_entries set approval_status=p_decision,approved_by=auth.uid() where id=p_entry;
+end;
+$;
+
+-- Only an owner distinct from the submitter may approve/reject reserve evidence.
+create or replace function public.orbit_approve_reserve(p_attestation uuid,p_decision text)
+returns void language plpgsql security definer set search_path = public, auth
+as $
+declare a public.orbit_reserve_attestations%rowtype;
+begin
+  if not private.orbit_has_role(array['owner']::public.orbit_role[]) then raise exception 'Owner role required'; end if;
+  if p_decision not in ('approved','rejected') then raise exception 'Invalid decision'; end if;
+  select * into a from public.orbit_reserve_attestations where id=p_attestation for update;
+  if not found then raise exception 'Reserve attestation not found'; end if;
+  if a.submitted_by=auth.uid() then raise exception 'Independent reserve approver required'; end if;
+  if a.status <> 'pending' then raise exception 'Reserve evidence already decided'; end if;
+  update public.orbit_reserve_attestations set status=p_decision,approved_by=auth.uid(),approved_at=now()
+    where id=p_attestation;
+end;
+$;
+
 create or replace function public.orbit_mint(p_amount numeric,p_attestation uuid,p_reason text)
 returns uuid language plpgsql security definer set search_path = public, auth
 as $$
@@ -209,7 +255,7 @@ with check(private.orbit_has_role(array['owner','finance_manager']::public.orbit
 create policy "authorized read ledger" on public.orbit_ledger_entries for select to authenticated
 using(private.orbit_has_role(array['owner','finance_manager','project_manager','auditor']::public.orbit_role[]));
 create policy "finance post ledger" on public.orbit_ledger_entries for insert to authenticated
-with check(private.orbit_has_role(array['owner','finance_manager']::public.orbit_role[]) and created_by=auth.uid());
+with check(private.orbit_has_role(array['owner','finance_manager']::public.orbit_role[]) and created_by=auth.uid() and approved_by is null and approval_status='pending');
 create policy "authorized read approvals" on public.orbit_entry_approvals for select to authenticated
 using(private.orbit_has_role(array['owner','finance_manager','auditor']::public.orbit_role[]));
 create policy "independent finance approval" on public.orbit_entry_approvals for insert to authenticated
@@ -235,6 +281,18 @@ create trigger orbit_reserves_audit after insert or update or delete on public.o
 for each row execute function private.orbit_audit();
 
 revoke all on function public.orbit_mint(numeric,uuid,text) from public, anon;
+revoke all on function public.orbit_approve_entry(uuid,text,text) from public, anon;
+revoke all on function public.orbit_approve_reserve(uuid,text) from public, anon;
 revoke all on function public.orbit_reconcile(date,date,numeric) from public, anon;
 grant execute on function public.orbit_mint(numeric,uuid,text) to authenticated;
+grant execute on function public.orbit_approve_entry(uuid,text,text) to authenticated;
+grant execute on function public.orbit_approve_reserve(uuid,text) to authenticated;
 grant execute on function public.orbit_reconcile(date,date,numeric) to authenticated;
+
+
+-- Keep financial event history append-only for application users.
+revoke update, delete on public.orbit_ledger_entries from anon, authenticated;
+revoke update, delete on public.orbit_entry_approvals from anon, authenticated;
+revoke update, delete on public.orbit_currency_events from anon, authenticated;
+revoke update, delete on public.orbit_audit_log from anon, authenticated;
+revoke insert, update, delete on public.orbit_currency_supply from anon, authenticated;
