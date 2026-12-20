@@ -23,7 +23,7 @@ test('derives the published BIP84 first receiving address from the standard test
 
 test('creates a fresh 12-word wallet with a valid mainnet address', () => {
   const wallet = createBitcoinWallet();
-  assert.equal(wallet.mnemonic.trim().split(/\\s+/).length, 12);
+  assert.equal(wallet.mnemonic.trim().split(/\s+/).length, 12);
   assert.equal(validateBitcoinAddress(wallet.address), '');
 });
 
