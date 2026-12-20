@@ -1,48 +1,133 @@
 import { bech32 } from '@scure/base';
+import { HDKey } from '@scure/bip32';
+import { mnemonicToSeedSync, generateMnemonic, validateMnemonic } from '@scure/bip39';
+import { wordlist } from '@scure/bip39/wordlists/english.js';
+import * as bitcoin from '@scure/btc-signer';
 
-const API = 'https://mempool.space/testnet/api';
+const MAINNET_API = 'https://mempool.space/api';
+const TESTNET_API = 'https://mempool.space/testnet/api';
 
-// ORBIT supports native SegWit v0 (P2WPKH/P2WSH) addresses on testnet.
-export function validateBitcoinTestnetAddress(address) {
-  if (typeof address !== 'string' || !address.trim()) return 'Enter a Bitcoin testnet address.';
+// BIP84: native SegWit, Bitcoin mainnet, first receiving address.
+export function validateBitcoinAddress(address) {
+  if (typeof address !== 'string' || !address.trim()) return 'Enter a Bitcoin mainnet address.';
   try {
     const decoded = bech32.decode(address.trim(), 90);
-    if (decoded.prefix !== 'tb') return 'Address must belong to Bitcoin testnet (tb1…).';
-    if (decoded.words[0] !== 0) return 'Only native SegWit v0 testnet addresses are supported (tb1q…).';
+    if (decoded.prefix !== 'bc') return 'Address must be a Bitcoin mainnet address (bc1…).';
+    if (decoded.words[0] !== 0) return 'Only native SegWit v0 addresses (bc1q…) are currently supported.';
     const program = bech32.fromWords(decoded.words.slice(1));
-    if (![20, 32].includes(program.length)) return 'Invalid Bitcoin SegWit address length.';
+    if (program.length !== 20) return 'Invalid Bitcoin P2WPKH address length.';
     return '';
   } catch {
-    return 'Invalid Bitcoin testnet address or checksum.';
+    return 'Invalid Bitcoin mainnet address or checksum.';
   }
 }
 
-async function requestJson(path) {
-  const response = await fetch(API + path, { headers: { accept: 'application/json' } });
-  if (!response.ok) throw new Error('Bitcoin testnet explorer unavailable (' + response.status + ').');
-  return response.json();
+export function createBitcoinWallet() {
+  const mnemonic = generateMnemonic(wordlist, 128);
+  return { mnemonic, address: deriveBitcoinAddress(mnemonic) };
 }
 
+export function deriveBitcoinAddress(mnemonic) {
+  if (typeof mnemonic !== 'string' || !validateMnemonic(mnemonic.trim(), wordlist)) {
+    throw new Error('Invalid 12-word Bitcoin recovery phrase.');
+  }
+  const seed = mnemonicToSeedSync(mnemonic.trim());
+  const root = HDKey.fromMasterSeed(seed);
+  const child = root.derive("m/84'/0'/0'/0/0");
+  if (!child.publicKey) throw new Error('Could not derive Bitcoin public key.');
+  const payment = bitcoin.p2wpkh(child.publicKey);
+  if (!payment.address) throw new Error('Could not derive Bitcoin mainnet address.');
+  return payment.address;
+}
+
+// Encrypts the recovery phrase locally using a password-derived AES-GCM key.
+// The password is never sent to the explorer.
+export async function encryptBitcoinMnemonic(mnemonic, password) {
+  if (!password || password.length < 10) throw new Error('Use a Bitcoin wallet password of at least 10 characters.');
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const material = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(mnemonic));
+  return JSON.stringify({ version: 1, salt: toBase64(salt), iv: toBase64(iv), data: toBase64(new Uint8Array(ciphertext)) });
+}
+
+export async function decryptBitcoinMnemonic(blob, password) {
+  const saved = JSON.parse(blob);
+  if (saved.version !== 1) throw new Error('Unsupported Bitcoin wallet backup format.');
+  const dec = new TextDecoder();
+  const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: fromBase64(saved.salt), iterations: 310000, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(saved.iv) }, key, fromBase64(saved.data));
+  const mnemonic = dec.decode(plain);
+  return { mnemonic, address: deriveBitcoinAddress(mnemonic) };
+}
+
+function toBase64(bytes) {
+  let binary = '';
+  bytes.forEach((b) => { binary += String.fromCharCode(b); });
+  return btoa(binary);
+}
+function fromBase64(value) {
+  const binary = atob(value);
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+
+async function requestJson(api, path) {
+  const response = await fetch(api + path, { headers: { accept: 'application/json' } });
+  if (!response.ok) throw new Error('Bitcoin explorer unavailable (' + response.status + ').');
+  return response.json();
+}
 function safeSats(value) {
   const n = Number(value || 0);
   if (!Number.isSafeInteger(n) || n < 0) throw new Error('Explorer returned invalid Bitcoin amount data.');
   return n;
 }
-
-export async function getBitcoinTestnetBalance(address) {
-  const issue = validateBitcoinTestnetAddress(address);
+export async function getBitcoinBalance(address) {
+  const issue = validateBitcoinAddress(address);
   if (issue) throw new Error(issue);
-  const data = await requestJson('/address/' + encodeURIComponent(address));
+  const data = await requestJson(MAINNET_API, '/address/' + encodeURIComponent(address));
   const funded = safeSats(data?.chain_stats?.funded_txo_sum) + safeSats(data?.mempool_stats?.funded_txo_sum);
   const spent = safeSats(data?.chain_stats?.spent_txo_sum) + safeSats(data?.mempool_stats?.spent_txo_sum);
   if (funded < spent || !Number.isSafeInteger(funded - spent)) throw new Error('Explorer returned inconsistent balance data.');
   return funded - spent;
 }
+export async function getBitcoinTransactions(address) {
+  const issue = validateBitcoinAddress(address);
+  if (issue) throw new Error(issue);
+  const rows = await requestJson(MAINNET_API, '/address/' + encodeURIComponent(address) + '/txs');
+  if (!Array.isArray(rows)) throw new Error('Explorer returned invalid transaction history.');
+  return rows.slice(0, 50).map((tx) => {
+    const received = (tx.vout || []).filter((o) => o.scriptpubkey_address === address).reduce((s, o) => s + safeSats(o.value), 0);
+    const spent = (tx.vin || []).filter((i) => i.prevout?.scriptpubkey_address === address).reduce((s, i) => s + safeSats(i.prevout?.value), 0);
+    return { txid: String(tx.txid || ''), netSats: received - spent, confirmed: Boolean(tx.status?.confirmed), blockTime: tx.status?.block_time || null };
+  }).filter((tx) => tx.txid);
+}
 
+// Retained for the legacy testnet watch-only screen while it is being retired.
+export function validateBitcoinTestnetAddress(address) {
+  if (typeof address !== 'string' || !address.trim()) return 'Enter a Bitcoin testnet address.';
+  try {
+    const decoded = bech32.decode(address.trim(), 90);
+    if (decoded.prefix !== 'tb' || decoded.words[0] !== 0) return 'Enter a native SegWit v0 testnet address (tb1q…).';
+    const program = bech32.fromWords(decoded.words.slice(1));
+    return [20, 32].includes(program.length) ? '' : 'Invalid Bitcoin SegWit address length.';
+  } catch { return 'Invalid Bitcoin testnet address or checksum.'; }
+}
+export async function getBitcoinTestnetBalance(address) {
+  const issue = validateBitcoinTestnetAddress(address);
+  if (issue) throw new Error(issue);
+  const data = await requestJson(TESTNET_API, '/address/' + encodeURIComponent(address));
+  const funded = safeSats(data?.chain_stats?.funded_txo_sum) + safeSats(data?.mempool_stats?.funded_txo_sum);
+  const spent = safeSats(data?.chain_stats?.spent_txo_sum) + safeSats(data?.mempool_stats?.spent_txo_sum);
+  if (funded < spent) throw new Error('Explorer returned inconsistent balance data.');
+  return funded - spent;
+}
 export async function getBitcoinTestnetTransactions(address) {
   const issue = validateBitcoinTestnetAddress(address);
   if (issue) throw new Error(issue);
-  const rows = await requestJson('/address/' + encodeURIComponent(address) + '/txs');
+  const rows = await requestJson(TESTNET_API, '/address/' + encodeURIComponent(address) + '/txs');
   if (!Array.isArray(rows)) throw new Error('Explorer returned invalid transaction history.');
   return rows.slice(0, 50).map((tx) => {
     const received = (tx.vout || []).filter((o) => o.scriptpubkey_address === address).reduce((s, o) => s + safeSats(o.value), 0);
