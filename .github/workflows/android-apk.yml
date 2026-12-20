@@ -9,7 +9,7 @@ on:
       - 'public/**'
       - 'index.html'
       - 'package.json'
-      - 'capacitor.config.ts'
+      - 'capacitor.config.json'
       - '.github/workflows/android-apk.yml'
 
 permissions:
@@ -44,13 +44,37 @@ jobs:
         run: npx cap add android
       - name: Sync native project
         run: npx cap sync android
-      - name: Build debug APK
+      - name: Optimize small installable release
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("app/build.gradle")
+          s = p.read_text()
+          pattern = r"(buildTypes\\s*\\{\\s*release\\s*\\{)"
+          replacement = r"""\\1
+                  signingConfig signingConfigs.debug
+                  minifyEnabled true
+                  shrinkResources true
+                  proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"""
+          updated, count = re.subn(pattern, replacement, s, count=1)
+          if count != 1:
+              raise SystemExit("Could not safely locate Android release build type")
+          p.write_text(updated)
+          PY
+      - name: Build optimized APK
+        working-directory: android
+        run: ./gradlew assembleRelease
+      - name: Report APK size
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          du -h "$APK"
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ORBIT-Wallet-Android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ORBIT-Wallet-Lite-Android
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
