@@ -203,3 +203,60 @@ input,select,.card input{border-color:#34435e;background:#091321;border-radius:1
  .oc-tabs button{white-space:nowrap;font-size:10px}
 }
 @media(min-width:761px) and (max-width:1050px){.layout aside{width:220px;min-width:220px}.orbit-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* ORBIT institutional banking interface */
+.bank-welcome{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:25px;min-height:245px;padding:clamp(25px,4vw,42px);border:1px solid #aebfe52b;border-radius:22px;background:linear-gradient(112deg,#172b48 0%,#20395b 48%,#25334e 100%);box-shadow:0 24px 60px #0004}
+.bank-welcome:after{content:"";position:absolute;width:360px;height:360px;right:5%;top:-190px;border:1px solid #ffffff17;border-radius:50%;box-shadow:0 0 0 34px #ffffff08,0 0 0 70px #ffffff05;pointer-events:none}
+.bank-welcome>div:first-child{position:relative;z-index:1}
+.bank-eyebrow{display:block;color:#d7c18e;font-size:9px;font-weight:800;letter-spacing:2.1px}
+.bank-welcome h2{margin:13px 0 8px;font-size:clamp(27px,4vw,42px);letter-spacing:-1.6px}
+.bank-welcome p{margin:0;color:#bdcbe1;font-size:12px;line-height:1.6}
+.bank-welcome-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:23px}
+.bank-welcome-actions button{min-height:43px;padding:11px 15px;background:#ffffff12;border:1px solid #ffffff2b;color:#f2f5ff;font-size:11px}
+.bank-welcome-actions .bank-primary-action{background:linear-gradient(135deg,#e7d5a9,#c7aa72);border:0;color:#172239;font-weight:800}
+.bank-seal{z-index:1;display:grid;place-items:center;gap:7px;min-width:145px;margin-right:5%;color:#d7e2f7}
+.bank-seal svg{stroke-width:1.1;color:#d8c18d;filter:drop-shadow(0 0 20px #d8c18d33)}
+.bank-seal span{font:700 13px 'Space Grotesk';letter-spacing:5px}
+.bank-seal small{font-size:7px;letter-spacing:2px;color:#aab9d1}
+.bank-summary,.bank-services,.bank-activity{margin-top:35px}
+.bank-summary-head,.bank-section-title{display:flex;align-items:end;justify-content:space-between;gap:15px;margin-bottom:16px}
+.bank-summary-head h3,.bank-section-title h3{margin:6px 0 0;font:600 22px 'Space Grotesk';letter-spacing:-.7px}
+.bank-account-state{display:flex;align-items:center;gap:7px;color:#9fb4d0;font-size:10px}
+.bank-account-state i{width:7px;height:7px;border-radius:50%;background:#77dfb9;box-shadow:0 0 10px #77dfb9}
+.bank-account-grid{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:13px}
+.bank-account-card{min-width:0;padding:20px;border:1px solid #aabde522;border-radius:17px;background:linear-gradient(145deg,#142137,#0d1727);box-shadow:0 12px 30px #0002}
+.bank-account-main{background:linear-gradient(135deg,#263e61,#172944);border-color:#b7c9ed35}
+.bank-card-top{display:flex;align-items:center;gap:9px;margin-bottom:24px;color:#aabbd5;font-size:8px;font-weight:700;letter-spacing:1.1px}
+.bank-card-icon{width:34px;height:34px;display:grid;place-items:center;border:1px solid #d8c18d33;border-radius:10px;color:#e2d1a7;background:#d8c18d0c}
+.bank-account-card>small{display:block;color:#9baec9;font-size:8px;letter-spacing:1.5px}
+.bank-account-card>strong{display:block;margin:8px 0 5px;font:600 clamp(23px,3vw,34px) 'Space Grotesk';letter-spacing:-1.2px;color:#f5f7fc;overflow-wrap:anywhere}
+.bank-account-card>strong em{font-size:.45em;font-style:normal;color:#d7c18e;letter-spacing:0}
+.bank-account-card>p{margin:0;color:#98a9c3;font-size:10px}
+.bank-account-card .bank-secure-title{font-size:25px;color:#a8e5ce}
+.bank-card-foot{display:flex;align-items:center;justify-content:space-between;margin-top:19px;padding-top:12px;border-top:1px solid #ffffff20;color:#c2d0e5;font-size:9px}
+.bank-card-foot button{padding:6px;background:#ffffff12;border-color:#ffffff20}
+.bank-text-action{display:inline-flex;align-items:center;gap:7px;margin-top:18px;padding:0;border:0;background:none;color:#d8c18d;font-size:10px}
+.bank-text-action:hover{background:none;color:#fff;transform:none}
+.bank-disclosure{margin:12px 2px 0;color:#8496b1;font-size:9px;line-height:1.6}
+.bank-section-title>small{color:#8798b3;font-size:9px}
+.bank-services .orbit-module-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.bank-services .orbit-module{min-height:130px}
+.bank-activity{padding:20px;border:1px solid #aabde522;border-radius:17px;background:linear-gradient(145deg,#111d2f,#0b1422)}
+.bank-section-title>button{font-size:10px;padding:8px 11px}
+.bank-empty{display:grid;justify-items:center;text-align:center;padding:27px 12px}
+.bank-empty>span{width:43px;height:43px;display:grid;place-items:center;border:1px solid #d8c18d33;border-radius:13px;color:#d8c18d;background:#d8c18d0d}
+.bank-empty b{margin-top:12px;font-size:12px}
+.bank-empty p{margin:5px 0 0;color:#8798b3;font-size:10px}
+.bank-transaction{display:flex;align-items:center;gap:13px;margin:0!important;padding:14px 2px!important;border:0!important;border-top:1px solid #ffffff12!important;border-radius:0!important;background:transparent!important}
+.bank-transaction-icon{width:35px;height:35px;display:grid;place-items:center;border-radius:11px;background:#273953;color:#d8c18d}
+.bank-transaction>div{display:grid;gap:4px;flex:1;min-width:0}
+.bank-transaction>div b{font-size:11px}
+.bank-transaction>div small{font-size:9px;color:#899ab4}
+.bank-transaction>strong{font-size:11px;white-space:nowrap}
+.bank-transaction-status{font-size:9px;color:#e5c98c}
+.bank-transaction-status.confirmed{color:#83dfba}
+.bank-transaction-status.failed{color:#f19ca6}
+.bank-transaction>a{font-size:9px;color:#aebfe4;text-decoration:none;white-space:nowrap}
+@media(max-width:900px){.bank-account-grid{grid-template-columns:1fr 1fr}.bank-account-main{grid-column:span 2}.bank-services .orbit-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.bank-welcome{min-height:230px;padding:23px 19px}.bank-seal{position:absolute;right:15px;top:18px;min-width:0;margin:0;opacity:.22}.bank-seal svg{width:65px;height:65px}.bank-welcome>div:first-child{z-index:2}.bank-welcome h2{max-width:260px;font-size:29px}.bank-welcome p{max-width:260px}.bank-account-grid{grid-template-columns:1fr}.bank-account-main{grid-column:auto}.bank-account-card{padding:17px}.bank-summary-head,.bank-section-title{align-items:flex-start;flex-direction:column}.bank-services .orbit-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bank-transaction{gap:8px;flex-wrap:wrap}.bank-transaction>div{min-width:110px}.bank-transaction>a{margin-left:auto}}
