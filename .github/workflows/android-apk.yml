@@ -39,7 +39,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
       - name: Install JavaScript dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Run wallet tests
         run: npm test
       - name: Build web wallet
