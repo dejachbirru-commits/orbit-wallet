@@ -108,10 +108,9 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/orbit-release-key.jks
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p = Path("android/app/build.gradle")
           s = p.read_text()
-          signing = """    signingConfigs {
+          signing = '''    signingConfigs {
                   release {
                       storeFile file("orbit-release-key.jks")
                       storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
@@ -119,14 +118,16 @@ jobs:
                       keyPassword System.getenv("ANDROID_KEY_PASSWORD")
                   }
               }
-          """
+          '''
           if "signingConfigs" not in s:
-              s, n = re.subn(r"(?m)^\\s*buildTypes\\s*\\{", signing + "    buildTypes {", s, count=1)
-              if n != 1:
+              marker = "    buildTypes {"
+              if marker not in s:
                   raise SystemExit("Could not locate Android buildTypes block")
-          s, n = re.subn(r"(buildTypes\\s*\\{\\s*release\\s*\\{)", r"\\1\\n            signingConfig signingConfigs.release", s, count=1)
-          if n != 1:
+              s = s.replace(marker, signing + marker, 1)
+          marker = "        release {"
+          if marker not in s:
               raise SystemExit("Could not locate Android release build type")
+          s = s.replace(marker, marker + "\\n            signingConfig signingConfigs.release", 1)
           p.write_text(s)
           PY
           cd android
