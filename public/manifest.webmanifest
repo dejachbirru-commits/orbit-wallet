@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "ORBIT Wallet",
+  "short_name": "ORBIT",
+  "description": "ORBIT self-custody wallet prototype for Ethereum Sepolia testnet.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090d18",
+  "theme_color": "#090d18",
+  "icons": [
+    { "src": "./orbit-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
