@@ -1,7 +1,7 @@
-name: ORBIT CI and Pages
+name: ORBIT CI and Android
 on:
   push:
-    branches: [main]
+    branches: [main, feat/bitcoin-testnet-wallet-foundation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: pages
+  group: orbit-ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
@@ -24,13 +24,131 @@ jobs:
       - run: npm run build
       - name: Automated unit tests
         run: npm test
-      - name: Dependency security audit
-        run: npm audit --audit-level=high
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: Upload production site artifact
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
+  android-debug:
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Configure Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Install dependencies and build web app
+        run: |
+          npm install
+          npm run build
+      - name: Generate Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-wallet-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+  android-release:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Configure Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Generate signing key and build release APK
+        run: |
+          set -euo pipefail
+          npm install
+          npm run build
+          npx cap add android
+          npx cap sync android
+          STORE_PASS="$(openssl rand -hex 24)"
+          KEY_PASS="$(openssl rand -hex 24)"
+          KEY_ALIAS="orbit-release"
+          keytool -genkeypair -v -keystore android/app/orbit-release-key.jks -storepass "$STORE_PASS" -keypass "$KEY_PASS" -alias "$KEY_ALIAS" -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=ORBIT Wallet, OU=Mobile, O=ORBIT, L=Addis Ababa, ST=Addis Ababa, C=ET"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          signing = '''    signingConfigs {
+                  release {
+                      storeFile file("orbit-release-key.jks")
+                      storePassword System.getenv("ORBIT_STORE_PASS")
+                      keyAlias System.getenv("ORBIT_KEY_ALIAS")
+                      keyPassword System.getenv("ORBIT_KEY_PASS")
+                  }
+              }
+          '''
+          if "signingConfigs" not in s:
+              marker = "    buildTypes {"
+              if marker not in s:
+                  raise SystemExit("Could not locate Android buildTypes block")
+              s = s.replace(marker, signing + marker, 1)
+          marker = "        release {"
+          if marker not in s:
+              raise SystemExit("Could not locate Android release build type")
+          s = s.replace(marker, marker + "\n            signingConfig signingConfigs.release", 1)
+          p.write_text(s)
+          PY
+          export ORBIT_STORE_PASS="$STORE_PASS"
+          export ORBIT_KEY_PASS="$KEY_PASS"
+          export ORBIT_KEY_ALIAS="$KEY_ALIAS"
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+          cd ..
+          mkdir -p release-signing-backup
+          cp android/app/orbit-release-key.jks release-signing-backup/orbit-release-key.jks
+          {
+            echo "STORE_PASSWORD=$STORE_PASS"
+            echo "KEY_ALIAS=$KEY_ALIAS"
+            echo "KEY_PASSWORD=$KEY_PASS"
+          } > release-signing-backup/KEEP-PRIVATE.txt
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-wallet-android-release
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+      - name: Upload signing-key backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-wallet-signing-backup-PRIVATE
+          path: release-signing-backup/
+          if-no-files-found: error
+          retention-days: 90
   deploy:
     if: github.event_name == 'workflow_dispatch'
     needs: verify

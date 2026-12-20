@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+android/.gradle/
+android/app/build/
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+.DS_Store

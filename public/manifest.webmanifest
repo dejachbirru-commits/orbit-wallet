@@ -2,7 +2,7 @@
   "id": "./",
   "name": "ORBIT Wallet",
   "short_name": "ORBIT",
-  "description": "ORBIT self-custody wallet prototype for Ethereum Sepolia testnet.",
+  "description": "ORBIT crypto wallet prototype with Bitcoin tools and crypto market tracking.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
