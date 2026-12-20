@@ -15,7 +15,8 @@
     "lucide-react": "^0.468.0",
     "@scure/base": "^2.5.1",
     "@supabase/supabase-js": "^2.57.4",
-    "@capacitor/core": "^7.4.3"
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/android": "^7.4.3"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
