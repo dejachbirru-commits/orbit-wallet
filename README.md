@@ -13,6 +13,21 @@ Android self-custody wallet prototype with a Bitcoin mainnet wallet and a separa
 ## Ethereum
 - The Ethereum wallet is configured for Sepolia testnet only. ETH balances and sends in that section are testnet funds, not real mainnet ETH.
 
+## Supabase account connection
+The app supports Supabase email/password sign-up and sign-in. To enable it for a local build:
+
+1. Create a Supabase project.
+2. In the Supabase dashboard, open **Project Settings → API** (or the API keys page).
+3. Copy the **Project URL** and the **publishable key** (or legacy **anon** key).
+4. Copy `.env.example` to `.env.local` and fill in:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+5. Run `npm install` and `npm run dev`.
+
+The public publishable/anon key is intended for client applications and must be protected by correct Row Level Security policies. **Never put a Supabase service-role or secret key in a browser or Android app.** Configure email confirmation and authentication security in Supabase. If the environment variables are absent, the prototype displays a setup notice and leaves the local wallet accessible.
+
+The current account gate authenticates users only. It does not yet connect treasury screens, staff roles, approvals, or ledger writes to the database. Do not treat a signed-in account as an authorized finance officer.
+
 ## Build and test
 - Node.js 20+
 - `npm install`
@@ -32,17 +47,15 @@ The 12-word recovery phrase is the ultimate wallet backup. Anyone who obtains it
 A Supabase/PostgreSQL schema has been added at `supabase/migrations/202612210001_orbit_ledger.sql`. It provides:
 - Per-user profiles and owner, finance-manager, project-manager and auditor roles.
 - Row-level security for project, ledger, reserve and audit records.
-- Append-oriented credit/debit records and period reconciliation RPC.
-- Two-person reserve approval fields and an ORB mint RPC that caps issuance against approved USD-denominated reserve attestations.
+- Credit/debit records and period reconciliation RPC.
+- Reserve approval fields and an ORB mint RPC that caps issuance against approved USD-denominated reserve attestations.
 - Audit log triggers for project, ledger and reserve record changes.
 
-### Setup still required (not completed by this repository commit)
-1. Create a Supabase project owned by the organization.
-2. Install the Supabase CLI and run `supabase link` then `supabase db push`.
-3. Configure authentication, verified email/phone, MFA for finance roles, backups and monitoring.
-4. Bootstrap the first owner securely through a trusted server-side administrative process. Do not make a client-side signup an owner.
-5. Have an independent finance/legal team verify reserve custody, evidence and applicable licensing before enabling any ORB minting or exchange.
-6. Integrate the Android/web client with Supabase using only the public anon key and user sessions. Never ship a service-role key in the app.
-7. Add server-side workflows for approvals, receipt storage, idempotency, immutable external audit exports and actual payment rails before production.
+### Setup still required
+1. Create a Supabase project owned by the organization and apply the migration using the Supabase CLI.
+2. Configure authentication, verified email/phone, MFA for finance roles, backups and monitoring.
+3. Bootstrap the first owner securely through a trusted server-side administrative process. Never make client-side signup an owner.
+4. Have an independent finance/legal team verify reserve custody, evidence and applicable licensing before enabling any ORB minting or exchange.
+5. Complete server-side approval workflows, receipt storage, idempotency, immutable external audit exports and actual payment-rail integrations before production.
 
-**Critical limitations:** This migration is a backend schema foundation, not a deployed backend or a complete accounting control system. Reserve attestations are human-entered evidence; SQL cannot prove that funds exist or are unencumbered. The ORB supply ceiling is therefore only as trustworthy as the independent verification process. ORB has no established value, redemption promise or convertibility. No fiat/crypto exchange, bank connection or money movement is implemented. Do not represent ORB as money or sell/distribute it until qualified legal, compliance, custody and security review is complete. The existing local developer ledger remains a separate simulation.
+**Critical limitations:** The migration is a backend schema foundation, not a deployed backend or a complete accounting control system. Reserve attestations are human-entered evidence; SQL cannot prove that funds exist or are unencumbered. ORB has no established value, redemption promise or convertibility. No fiat/crypto exchange, bank connection or money movement is implemented. Do not represent ORB as money or sell/distribute it until qualified legal, compliance, custody and security review is complete. The local developer ledger remains a separate simulation.
