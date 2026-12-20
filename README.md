@@ -13,7 +13,8 @@ An early self-custody Ethereum wallet prototype with a manual multi-currency tra
 - Import encrypted JSON keystores and unlock in-browser.
 - View ETH balance and receive address on Ethereum Sepolia testnet.
 - Send Sepolia test transactions.
-- Manually track ETB, USD, EUR, GBP, and AED balances.
+- Manually track ETB, USD, EUR, GBP, and AED balances in the original local-only wallet.
+- Optional authenticated ORBIT ledger workspace with Supabase email authentication, purpose-specific account creation, owner-scoped account lists, and atomic balanced journal posting.
 
 ## Supabase ledger migrations
 Apply the SQL migrations in filename order:
@@ -21,7 +22,7 @@ Apply the SQL migrations in filename order:
 2. `202612210002_orbit_atomic_ledger_posting.sql` — authenticated atomic posting with owner, active-account and currency checks; direct ledger-line writes are revoked.
 3. `202612210003_orbit_account_identity_guard.sql` — prevents changing an account's owner or currency after creation, preserving historical ledger meaning.
 
-The ledger modules and migrations are a backend foundation; the current React wallet UI does not yet authenticate to Supabase or use these tables. Do not treat manual fiat tracker entries as ledger-backed money.
+The ORBIT Ledger tab is wired to the Supabase schema when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured. Copy `.env.example` to `.env.local`, fill in the project URL and public anon key, and enable the desired email authentication policy in Supabase. Never put a service-role key in the browser. Without those environment values, the tab remains in setup mode. Do not treat manual fiat tracker entries as ledger-backed money.
 
 ## Safety and limitations
 This is an unaudited prototype, not production financial software. Crypto transactions target Sepolia testnet only; do not send real funds. Fiat entries are manual local records, not connected bank accounts or transferable money. The encrypted keystore is stored in browser local storage; clearing browser data can remove it. Back up your recovery phrase and encrypted keystore securely. Never share recovery phrases or passwords.
