@@ -1,4 +1,4 @@
-name: ORBIT CI
+name: ORBIT CI and Pages
 on:
   push:
     branches: [main]
@@ -7,6 +7,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -19,13 +24,19 @@ jobs:
       - run: npm run build
       - name: Dependency security audit
         run: npm audit --audit-level=high
+      - name: Upload production site artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
   deploy:
     if: github.event_name == 'workflow_dispatch'
     needs: verify
     runs-on: ubuntu-latest
-    environment: production
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deployment approval gate
-        run: echo "Configure a production environment reviewer in repository Settings before deployment."
-      - name: Deployment placeholder
-        run: echo "No hosting provider is configured. No deployment performed."
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
