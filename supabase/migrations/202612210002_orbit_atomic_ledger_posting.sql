@@ -23,8 +23,11 @@ begin
   if v_owner_id is null then
     raise exception 'Authentication is required.';
   end if;
-  if jsonb_typeof(p_lines) is distinct from 'array' or jsonb_array_length(p_lines) < 2 then
-    raise exception 'At least two ledger lines are required.';
+  if jsonb_typeof(p_lines) is distinct from 'array' then
+    raise exception 'Ledger lines must be supplied as a JSON array.';
+  end if;
+  if jsonb_array_length(p_lines) < 2 or jsonb_array_length(p_lines) > 1000 then
+    raise exception 'A journal entry must contain between 2 and 1000 ledger lines.';
   end if;
 
   select * into v_entry
