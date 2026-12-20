@@ -1,0 +1,4 @@
+project_id = "orbit-wallet"
+
+[functions.chapa-callback]
+verify_jwt = false
