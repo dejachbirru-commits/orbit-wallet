@@ -294,3 +294,85 @@ input,select,.card input{border-color:#34435e;background:#091321;border-radius:1
 .future-callout button{white-space:nowrap;background:#d2b878;color:#172033;border:0;font-size:11px;font-weight:700}
 @media(max-width:760px){.layout aside{width:172px;min-width:172px;padding:17px 9px}.layout aside .brand{justify-content:flex-start}.layout aside .brand b{font-size:17px}.layout nav button{font-size:10px;padding:9px 8px}.future-hero{padding:23px 19px}.future-orbit{width:78px;height:78px}.future-orbit svg{width:32px}.future-grid{grid-template-columns:1fr}.future-callout{align-items:flex-start;flex-direction:column}}
 @media(max-width:430px){.layout aside{width:126px;min-width:126px;padding:13px 6px}.layout aside .brand{justify-content:center}.layout aside .brand b{font-size:12px}.layout nav button{font-size:9px;line-height:1.25}.layout main{padding:18px 10px}.future-orbit{display:none}.future-hero{min-height:190px}.future-status{font-size:9px;gap:8px}}
+
+
+/* ORBIT signature edition — premium spatial banking */
+:root{--orb-gold:#dfc58c;--orb-line:#263b59}
+body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#080f1b}
+.layout{background:transparent;min-height:100vh}
+.layout aside{width:258px;min-width:258px;padding:26px 17px 20px;background:linear-gradient(180deg,rgba(12,23,41,.98),rgba(7,14,26,.99));border-right:1px solid #b9c9ef1b;box-shadow:12px 0 50px #0002}
+.layout aside:after{content:"PRIVATE FINANCIAL NETWORK  •  EST. 2026";margin-top:auto;padding:18px 8px 4px;border-top:1px solid #ffffff12;color:#61738e;font-size:8px;letter-spacing:1.35px}
+.layout aside .brand{padding:5px 8px 26px;gap:12px}
+.layout aside .brand svg{width:30px;height:30px;color:#e0c58a;filter:drop-shadow(0 0 13px #dfc58a55)}
+.layout aside .brand b{font:700 21px 'Space Grotesk';letter-spacing:5px;color:#f3f5fb}
+.layout nav{gap:5px}
+.layout nav button{min-height:42px;padding:11px 13px;border:1px solid transparent;border-radius:11px;color:#9baac1;font-size:11px;letter-spacing:.1px}
+.layout nav button.selected{border-color:#c7ad7130;background:linear-gradient(100deg,#273b58,#17263c);box-shadow:inset 2px 0 #dfc58c,0 8px 24px #0002;color:#f6f0e2}
+.layout main{width:min(100%,1500px);padding:36px clamp(22px,4vw,66px) 70px}
+.layout header{margin-bottom:27px;padding:4px 0 21px;border-bottom:1px solid #ffffff12}
+.layout header small{font-size:8px;letter-spacing:2.4px;color:#c9b27f}
+.layout header h1{font-size:clamp(28px,3vw,38px);font-weight:600;letter-spacing:-1.4px}
+.layout header>button{border:1px solid #ffffff19;background:#142238;color:#d7c18d}
+.bank-welcome{min-height:285px;padding:clamp(30px,4vw,52px);border-radius:25px;border-color:#cbb77b38;background:radial-gradient(ellipse at 88% 16%,#d7c18d24,transparent 28%),radial-gradient(ellipse at 62% 110%,#4d6f9b3b,transparent 45%),linear-gradient(115deg,#152b49 0%,#1b3151 48%,#1a2540 100%);box-shadow:0 30px 80px #0005,inset 0 1px #ffffff16}
+.bank-welcome:before{content:"";position:absolute;inset:0;background:linear-gradient(125deg,transparent 20%,#ffffff05 52%,transparent 78%);pointer-events:none}
+.bank-welcome:after{width:430px;height:430px;right:8%;top:-230px;border-color:#dfc58a24;box-shadow:0 0 0 42px #ffffff08,0 0 0 86px #ffffff05,0 0 0 130px #ffffff03}
+.bank-welcome h2{font:600 clamp(34px,4.5vw,53px) 'Space Grotesk';letter-spacing:-2.3px}
+.bank-welcome p{font-size:13px;max-width:440px}
+.bank-seal{width:174px;height:174px;min-width:174px;margin-right:4%;border:1px solid #dfc58a36;border-radius:50%;background:radial-gradient(circle,#ffffff0a,transparent 68%);box-shadow:0 0 0 13px #ffffff05,0 0 45px #dfc58a0b}
+.bank-seal svg{width:68px;height:68px}
+.bank-welcome-actions button{min-height:46px;padding:12px 18px;border-radius:12px}
+.bank-summary,.bank-services,.bank-activity{margin-top:42px}
+.bank-summary-head h3,.bank-section-title h3{font-size:24px;letter-spacing:-.9px}
+.bank-account-grid{gap:15px}
+.bank-account-card{padding:23px;border-radius:19px;border-color:#b5c5e51e;background:linear-gradient(145deg,#16253b,#0d1727);box-shadow:0 18px 42px #0003,inset 0 1px #ffffff08;transition:transform .25s,border-color .25s}
+.bank-account-card:hover{transform:translateY(-3px);border-color:#d9c18b55}
+.bank-account-main{background:radial-gradient(circle at 92% 5%,#ffffff14,transparent 35%),linear-gradient(135deg,#2b4569,#172a47);border-color:#d8c18d55}
+.bank-card-top{margin-bottom:29px}
+.bank-account-card>strong{font-size:clamp(26px,3vw,38px)}
+.bank-services .orbit-module-grid{gap:14px}
+.bank-services .orbit-module{min-height:145px;padding:22px;border-radius:18px;background:linear-gradient(145deg,#17263d,#101a2b);border-color:#aebfe51c;box-shadow:0 15px 36px #0002}
+.bank-services .orbit-module:hover{border-color:#dfc58a66;background:linear-gradient(145deg,#1e304b,#121f33)}
+.orbit-module-icon{border-radius:13px;background:linear-gradient(145deg,#35496a,#1a2a43);border-color:#dfc58a35;color:#e5d1a2}
+.orbit-module-copy b{font-size:14px;letter-spacing:-.25px}
+.bank-activity{padding:24px;border-radius:19px;border-color:#aebfe51c;box-shadow:0 15px 40px #0002}
+.future-hero{min-height:260px;padding:clamp(25px,4vw,42px);border-radius:23px;border-color:#c7ad7140;background:radial-gradient(ellipse at 88% 20%,#d7bd8330,transparent 28%),radial-gradient(ellipse at 75% 110%,#4d6f9b33,transparent 45%),linear-gradient(115deg,#142b49,#17213d 60%,#282442);box-shadow:0 24px 65px #0003,inset 0 1px #ffffff12}
+.future-hero h2{font-size:clamp(29px,4vw,43px);letter-spacing:-1.8px}
+.future-orbit{width:138px;height:138px;border-color:#dfc58a55;box-shadow:0 0 0 12px #ffffff05,0 0 55px #dfc58a15}
+.future-status{padding:15px 18px;border-radius:14px;background:#111d30;border-color:#ffffff14}
+.future-grid{gap:15px}
+.future-tile{min-height:145px;padding:21px!important;border-radius:17px!important;border-color:#ffffff16!important;background:linear-gradient(145deg,#16253b,#0e192a)!important;box-shadow:0 12px 30px #0002}
+.future-tile>span{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#304663,#192a42);border-color:#dfc58a38}
+.future-tile b{font-size:14px}
+.future-tile p{font-size:11px;line-height:1.7}
+.future-callout{padding:23px;border-radius:17px;border-color:#bda66b55;background:radial-gradient(circle at 100% 0,#d8bd8310,transparent 36%),linear-gradient(110deg,#211f25,#131e2e)}
+.future-callout button{min-height:43px;padding:12px 16px;border-radius:11px}
+@media(max-width:900px){.bank-account-grid{gap:11px}.bank-account-card{padding:17px}}
+@media(max-width:760px){
+ .layout{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ .layout aside{position:fixed;z-index:50;top:auto;bottom:0;left:0;right:0;width:100%;min-width:0;height:calc(70px + env(safe-area-inset-bottom));padding:6px 7px calc(6px + env(safe-area-inset-bottom));display:flex;flex-direction:row;align-items:center;gap:4px;border:0;border-top:1px solid #cbb77b2c;background:rgba(7,13,24,.96);backdrop-filter:blur(24px);box-shadow:0 -14px 40px #0006}
+ .layout aside:after,.layout aside .brand{display:none}
+ .layout nav{display:flex;flex:1;min-width:0;gap:3px;overflow-x:auto;scrollbar-width:none}
+ .layout nav button{flex:1 0 58px;min-width:58px;min-height:50px;padding:6px 3px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:9px;line-height:1.15}
+ .layout nav button:hover{transform:none}
+ .layout aside>button{width:42px;min-width:42px;height:44px;padding:0;font-size:0;justify-content:center}
+ .layout main{width:100%;padding:21px 15px 28px}
+ .bank-welcome{min-height:245px;padding:25px 21px;border-radius:20px}
+ .bank-welcome h2{font-size:31px;max-width:280px}
+ .bank-seal{width:100px;height:100px;min-width:100px;position:absolute;right:13px;top:13px;margin:0;opacity:.27}
+ .bank-seal svg{width:48px;height:48px}
+ .bank-account-grid{grid-template-columns:1fr}
+ .bank-account-main{grid-column:auto}
+ .bank-services .orbit-module-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .bank-services .orbit-module{min-height:139px;padding:14px}
+ .future-hero{min-height:215px;padding:23px 20px}
+ .future-orbit{width:82px;height:82px}
+ .future-grid{grid-template-columns:1fr}
+ .future-callout{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:430px){
+ .layout main{padding-left:12px;padding-right:12px}
+ .bank-services .orbit-module{padding:12px;min-height:135px}
+ .bank-services .orbit-module-copy b{font-size:11px}
+ .bank-services .orbit-module-copy em{font-size:9px}
+ .bank-section-title h3,.bank-summary-head h3{font-size:21px}
+}
