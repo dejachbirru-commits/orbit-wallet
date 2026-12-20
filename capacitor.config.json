@@ -1,0 +1,8 @@
+{
+  "appId": "com.orbit.wallet",
+  "appName": "ORBIT Wallet",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
