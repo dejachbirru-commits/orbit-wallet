@@ -3,7 +3,7 @@
 create table if not exists public.orbit_phone_payment_aliases (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete restrict,
-  phone_e164 text not null check (phone_e164 ~ '^\\+251[79][0-9]{8}$'),
+  phone_e164 text not null check (phone_e164 like '+251%' and length(phone_e164) = 13 and substring(phone_e164,5,1) in ('7','9') and phone_e164 !~ '[^0-9+]'),
   provider text not null check (provider in ('telebirr','cbe','dashen','boa','awash','mpesa','other')),
   provider_subject_ref text,
   verification_status text not null default 'pending' check (verification_status in ('pending','verified','suspended','revoked')),
