@@ -155,7 +155,8 @@ export async function prepareBitcoinSend(mnemonic, fromAddress, toAddress, amoun
   });
   if (!selected?.tx) throw new Error('Insufficient confirmed Bitcoin to cover the amount and network fee.');
   const fee = BigInt(selected.fee);
-  const totalInput = spendable.reduce((sum, u) => sum + u.witnessUtxo.amount, 0n);
+  let totalInput = 0n;
+  for (let i = 0; i < selected.tx.inputsLength; i++) totalInput += selected.tx.getInput(i).witnessUtxo.amount;
   const changeAmount = totalInput - amount - fee;
   return {
     tx: selected.tx,
