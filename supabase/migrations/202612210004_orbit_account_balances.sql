@@ -10,9 +10,9 @@ select
   a.account_type,
   a.currency_code,
   a.status,
-  coalesce(sum(l.debit_minor), 0)::numeric as total_debits_minor,
-  coalesce(sum(l.credit_minor), 0)::numeric as total_credits_minor,
-  (coalesce(sum(l.debit_minor), 0) - coalesce(sum(l.credit_minor), 0))::numeric as net_debit_minor,
+  coalesce(sum(l.debit_minor) filter (where e.status = 'posted'), 0)::numeric as total_debits_minor,
+  coalesce(sum(l.credit_minor) filter (where e.status = 'posted'), 0)::numeric as total_credits_minor,
+  (coalesce(sum(l.debit_minor) filter (where e.status = 'posted'), 0) - coalesce(sum(l.credit_minor) filter (where e.status = 'posted'), 0))::numeric as net_debit_minor,
   count(distinct e.id) filter (where e.status = 'posted')::bigint as posted_entry_count
 from public.orbit_accounts a
 left join public.orbit_ledger_lines l on l.account_id = a.id
