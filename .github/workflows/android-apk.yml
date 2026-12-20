@@ -9,6 +9,7 @@ on:
       - 'public/**'
       - 'index.html'
       - 'package.json'
+      - 'package-lock.json'
       - 'capacitor.config.json'
       - '.github/workflows/android-apk.yml'
 
@@ -29,6 +30,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -37,44 +39,27 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
       - name: Install JavaScript dependencies
-        run: npm install
+        run: npm ci
+      - name: Run wallet tests
+        run: npm test
       - name: Build web wallet
         run: npm run build
       - name: Generate Android project
         run: npx cap add android
       - name: Sync native project
         run: npx cap sync android
-      - name: Optimize small installable release
+      - name: Build installable APK
         working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Verify APK
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p = Path("app/build.gradle")
-          s = p.read_text()
-          pattern = r"(buildTypes\s*\{\s*release\s*\{)"
-          replacement = r"""\1
-                  signingConfig signingConfigs.debug
-                  minifyEnabled true
-                  shrinkResources true
-                  proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'"""
-          updated, count = re.subn(pattern, replacement, s, count=1)
-          if count != 1:
-              raise SystemExit("Could not safely locate Android release build type")
-          p.write_text(updated)
-          PY
-      - name: Build optimized APK
-        working-directory: android
-        run: ./gradlew assembleRelease
-      - name: Report APK size
-        run: |
-          APK=android/app/build/outputs/apk/release/app-release.apk
-          test -f "$APK"
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
           du -h "$APK"
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ORBIT-Wallet-Lite-Android
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: ORBIT-Wallet-Android
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
