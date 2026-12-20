@@ -174,7 +174,9 @@ begin
 end;
 $$;
 
-grant usage on schema private to authenticated;\n\nalter table public.orbit_profiles enable row level security;
+grant usage on schema private to authenticated;
+
+alter table public.orbit_profiles enable row level security;
 alter table public.orbit_memberships enable row level security;
 alter table public.orbit_projects enable row level security;
 alter table public.orbit_ledger_entries enable row level security;
