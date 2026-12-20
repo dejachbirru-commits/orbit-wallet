@@ -52,8 +52,8 @@ jobs:
           import re
           p = Path("app/build.gradle")
           s = p.read_text()
-          pattern = r"(buildTypes\\s*\\{\\s*release\\s*\\{)"
-          replacement = r"""\\1
+          pattern = r"(buildTypes\s*\\{\s*release\s*\\{)"
+          replacement = r"""\1
                   signingConfig signingConfigs.debug
                   minifyEnabled true
                   shrinkResources true
