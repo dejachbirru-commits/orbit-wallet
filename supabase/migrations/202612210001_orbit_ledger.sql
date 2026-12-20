@@ -292,7 +292,7 @@ grant execute on function public.orbit_reconcile(date,date,numeric) to authentic
 
 -- Keep financial event history append-only for application users.
 revoke update, delete on public.orbit_ledger_entries from anon, authenticated;
-revoke update, delete on public.orbit_entry_approvals from anon, authenticated;
+revoke insert, update, delete on public.orbit_entry_approvals from anon, authenticated;
 revoke update, delete on public.orbit_currency_events from anon, authenticated;
 revoke update, delete on public.orbit_audit_log from anon, authenticated;
 revoke insert, update, delete on public.orbit_currency_supply from anon, authenticated;
