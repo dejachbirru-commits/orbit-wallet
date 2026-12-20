@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const configured = Boolean(supabaseUrl && supabaseAnonKey);
 const supabase = configured ? createClient(supabaseUrl, supabaseAnonKey, {
@@ -141,7 +141,7 @@ export default function OrbitLedger() {
 
   if (!configured) return <section className="card orbit-ledger">
     <h2>ORBIT Universal Ledger</h2>
-    <p>Secure multi-account ledger workspace. Connect it to your Supabase project to activate authentication and persistent accounts.</p>
+    <p>Secure multi-account ledger workspace. Add the project's public publishable/anon key to activate authentication and persistent accounts.</p>
     <p className="muted">Required build settings: <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>. Never put a service-role key in browser settings.</p>
     <p className="muted">Apply all SQL migrations in <code>supabase/migrations</code> before enabling this module.</p>
   </section>;
