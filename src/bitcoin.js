@@ -163,7 +163,7 @@ export async function prepareBitcoinSend(mnemonic, fromAddress, toAddress, amoun
     privateKey: receiveKey.privateKey,
     amountSats: amount.toString(),
     feeSats: fee.toString(),
-    changeSats: (changeAmount > 0n ? changeAmount : 0n).toString(),
+    changeSats: selected.change && changeAmount > 0n ? changeAmount.toString() : '0',
     feeRate: feeRateNumber,
     recipient: toAddress.trim(),
   };
@@ -171,21 +171,24 @@ export async function prepareBitcoinSend(mnemonic, fromAddress, toAddress, amoun
 
 export async function signAndBroadcastBitcoin(plan) {
   if (!plan?.tx || !plan?.privateKey) throw new Error('Transaction review expired. Prepare it again.');
-  const tx = plan.tx;
-  tx.sign(plan.privateKey);
-  tx.finalize();
-  const raw = tx.hex;
-  if (typeof raw !== 'string' || !/^(?:[0-9a-f]{2})+$/i.test(raw)) throw new Error('Could not serialize signed Bitcoin transaction.');
-  const response = await fetch(MAINNET_API + '/tx', {
-    method: 'POST',
-    headers: { 'content-type': 'text/plain' },
-    body: raw,
-  });
-  const body = (await response.text()).trim();
-  if (!response.ok) throw new Error('Bitcoin broadcast failed (' + response.status + '): ' + body.slice(0, 180));
-  if (!/^[0-9a-f]{64}$/i.test(body)) throw new Error('Explorer returned an invalid transaction ID after broadcast.');
-  plan.privateKey.fill(0);
-  return body;
+  try {
+    const tx = plan.tx;
+    tx.sign(plan.privateKey);
+    tx.finalize();
+    const raw = tx.hex;
+    if (typeof raw !== 'string' || !/^(?:[0-9a-f]{2})+$/i.test(raw)) throw new Error('Could not serialize signed Bitcoin transaction.');
+    const response = await fetch(MAINNET_API + '/tx', {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: raw,
+    });
+    const body = (await response.text()).trim();
+    if (!response.ok) throw new Error('Bitcoin broadcast failed (' + response.status + '): ' + body.slice(0, 180));
+    if (!/^[0-9a-f]{64}$/i.test(body)) throw new Error('Explorer returned an invalid transaction ID after broadcast.');
+    return body;
+  } finally {
+    plan.privateKey.fill(0);
+  }
 }
 
 // Retained for the legacy testnet watch-only screen while it is being retired.
