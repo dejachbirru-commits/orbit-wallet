@@ -14,3 +14,9 @@ test('rejects mainnet and malformed Bitcoin addresses', () => {
   assert.match(validateBitcoinTestnetAddress(mainnetAddress), /testnet/);
   assert.match(validateBitcoinTestnetAddress('not-an-address'), /Invalid/);
 });
+
+test('rejects an empty address and unsupported witness versions', () => {
+  assert.match(validateBitcoinTestnetAddress(''), /Enter/);
+  const v1Address = bech32.encode('tb', [1, ...bech32.toWords(new Uint8Array(32))]);
+  assert.match(validateBitcoinTestnetAddress(v1Address), /SegWit v0/);
+});
