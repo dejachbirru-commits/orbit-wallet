@@ -33,12 +33,12 @@ export default function OrbitLedger() {
   const loadData = useCallback(async () => {
     if (!supabase) return;
     const [a, e] = await Promise.all([
-      supabase.from('orbit_accounts').select('id,name,account_type,currency_code,status,created_at').order('created_at',{ascending:false}),
+      supabase.from('orbit_account_balances').select('account_id,name,account_type,currency_code,status,net_debit_minor,posted_entry_count').order('name',{ascending:true}),
       supabase.from('orbit_journal_entries').select('id,reference,description,currency_code,status,created_at,posted_at').order('created_at',{ascending:false}).limit(20)
     ]);
     if (a.error) throw a.error;
     if (e.error) throw e.error;
-    setAccounts(a.data || []);
+    setAccounts((a.data || []).map(row => ({...row,id:row.account_id})));
     setEntries(e.data || []);
   }, []);
 
@@ -172,7 +172,7 @@ export default function OrbitLedger() {
           <p className="muted">Posting runs through the database transaction. Amounts are integer minor units, not decimal display values.</p>
         </form>
       </div>
-      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_type} · {a.currency_code} · {a.status}</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
+      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_type} · {a.currency_code} · {a.status}</span><span>Net debit: {a.net_debit_minor} minor units · {a.posted_entry_count} posted entries</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
       <div className="card orbit-ledger-list"><h3>Recent journal entries</h3>{entries.length ? entries.map(e=><article key={e.id}><b>{e.reference}</b><span>{e.description || 'No description'} · {e.currency_code} · {e.status}</span><small>{new Date(e.created_at).toLocaleString()}</small></article>) : <p className="muted">No journal entries yet.</p>}</div>
     </>}
   </section>;
