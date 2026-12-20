@@ -15,6 +15,14 @@ An early self-custody Ethereum wallet prototype with a manual multi-currency tra
 - Send Sepolia test transactions.
 - Manually track ETB, USD, EUR, GBP, and AED balances.
 
+## Supabase ledger migrations
+Apply the SQL migrations in filename order:
+1. `202612210001_orbit_universal_ledger.sql` — owner-scoped accounts, journal headers, ledger lines and read policies.
+2. `202612210002_orbit_atomic_ledger_posting.sql` — authenticated atomic posting with owner, active-account and currency checks; direct ledger-line writes are revoked.
+3. `202612210003_orbit_account_identity_guard.sql` — prevents changing an account's owner or currency after creation, preserving historical ledger meaning.
+
+The ledger modules and migrations are a backend foundation; the current React wallet UI does not yet authenticate to Supabase or use these tables. Do not treat manual fiat tracker entries as ledger-backed money.
+
 ## Safety and limitations
 This is an unaudited prototype, not production financial software. Crypto transactions target Sepolia testnet only; do not send real funds. Fiat entries are manual local records, not connected bank accounts or transferable money. The encrypted keystore is stored in browser local storage; clearing browser data can remove it. Back up your recovery phrase and encrypted keystore securely. Never share recovery phrases or passwords.
 
