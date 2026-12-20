@@ -127,7 +127,7 @@ jobs:
           marker = "        release {"
           if marker not in s:
               raise SystemExit("Could not locate Android release build type")
-          s = s.replace(marker, marker + "\\n            signingConfig signingConfigs.release", 1)
+          s = s.replace(marker, marker + "\n            signingConfig signingConfigs.release", 1)
           p.write_text(s)
           PY
           cd android
