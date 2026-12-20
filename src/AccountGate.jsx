@@ -44,13 +44,7 @@ export default function AccountGate({ children }) {
     finally { setLoading(false); }
   }
 
-  if (!supabaseConfigured) return <section style={styles.screen}><div style={styles.panel}>
-    <div style={styles.brand}>◉ ORBIT</div><h1>Connect your ORBIT account</h1>
-    <p>Wallet access remains available while the secure account backend is being configured. Account sign-in, shared treasury and staff permissions require your own Supabase project.</p>
-    <p><b>Required setup:</b> configure <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> in the build environment, then redeploy.</p>
-    <p style={styles.note}>Never place a Supabase service-role key in the Android app or public build.</p>
-    {children}
-  </div></section>;
+  if (!supabaseConfigured) return <><div style={styles.configBanner}>ORBIT ACCOUNT BACKEND NOT CONNECTED · Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to the build environment. Never use a service-role key in the app.</div>{children}</>;
 
   if (loading) return <section style={styles.screen}><div style={styles.panel}>Connecting securely to ORBIT…</div></section>;
   if (!session) return <section style={styles.screen}><form style={styles.panel} onSubmit={submit}>
@@ -76,5 +70,6 @@ const styles = {
   primary:{width:'100%',marginTop:20,padding:14,border:0,borderRadius:10,background:'#c9a45d',color:'#111',fontWeight:800},
   secondary:{width:'100%',marginTop:10,padding:12,border:'1px solid #596170',borderRadius:10,background:'transparent',color:'#eee'},
   error:{color:'#ff9b9b'},message:{color:'#a6e3b3'},note:{fontSize:12,color:'#aaa',lineHeight:1.5},
+  configBanner:{position:'relative',zIndex:20,padding:'9px 14px',background:'#4b3514',color:'#ffe0a0',fontSize:12,textAlign:'center'},
   signout:{position:'fixed',right:8,bottom:8,zIndex:30,padding:8,background:'#262626',color:'#eee',border:'1px solid #555',borderRadius:8,fontSize:11}
 };
