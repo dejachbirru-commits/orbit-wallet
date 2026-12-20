@@ -1,31 +1,51 @@
 # ORBIT Wallet
 
-An early self-custody Ethereum wallet prototype with a manual multi-currency tracker.
+ORBIT is an evolving wallet and financial-workspace project. The Android package is built automatically by GitHub Actions.
+
+## Install ORBIT on Android
+
+**No Android Studio, coding, or command line is required.**
+
+1. Open the [latest ORBIT Android release](https://github.com/dejachbirru-commits/orbit-wallet/releases/latest).
+2. Under **Assets**, download `app-debug.apk`.
+3. Open the downloaded APK on your Android phone.
+4. If Android asks, allow **Install unknown apps** for the browser or file manager you used.
+5. Tap **Install**, then open ORBIT.
+
+Only install APKs published by this repository. Android may display an unknown-source warning because this is a directly distributed test build.
+
+### If no release is available yet
+
+Open [Actions → Build ORBIT Android APK](https://github.com/dejachbirru-commits/orbit-wallet/actions/workflows/android-apk.yml), select **Run workflow**, and wait for the run to finish successfully. Open the completed run and download the **ORBIT-Wallet-Android** artifact. GitHub stores workflow artifacts for 30 days. A version tag beginning with `v` also publishes the APK on the Releases page automatically.
 
 ## Run locally
-- Node.js 20+
-- `npm install`
-- `npm run dev`
-- `npm run build`
 
-## Included
-- Generate an Ethereum wallet and encrypt its keystore with a password.
-- Import encrypted JSON keystores and unlock in-browser.
-- View ETH balance and receive address on Ethereum Sepolia testnet.
-- Send Sepolia test transactions.
-- Manually track ETB, USD, EUR, GBP, and AED balances in the original local-only wallet.
-- Optional authenticated ORBIT ledger workspace with Supabase email authentication, purpose-specific account creation, owner-scoped account lists, and atomic balanced journal posting.
+Requirements: Node.js 20+ and npm.
 
-## Supabase ledger migrations
-Apply the SQL migrations in filename order:
-1. `202612210001_orbit_universal_ledger.sql` — owner-scoped accounts, journal headers, ledger lines and read policies.
-2. `202612210002_orbit_atomic_ledger_posting.sql` — authenticated atomic posting with owner, active-account and currency checks; direct ledger-line writes are revoked.
-3. `202612210003_orbit_account_identity_guard.sql` — prevents changing an account's owner or currency after creation, preserving historical ledger meaning.
-4. `202612210004_orbit_account_balances.sql` — exposes read-only, RLS-preserving account totals derived only from posted journal entries.
+```bash
+npm ci
+npm run dev
+npm test
+npm run build
+```
 
-The ORBIT Ledger tab is wired to the Supabase schema when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured. Copy `.env.example` to `.env.local`, fill in the project URL and public anon key, and enable the desired email authentication policy in Supabase. Never put a service-role key in the browser. Without those environment values, the tab remains in setup mode. Do not treat manual fiat tracker entries as ledger-backed money.
+## Android build
 
-## Safety and limitations
-This is an unaudited prototype, not production financial software. Crypto transactions target Sepolia testnet only; do not send real funds. Fiat entries are manual local records, not connected bank accounts or transferable money. The encrypted keystore is stored in browser local storage; clearing browser data can remove it. Back up your recovery phrase and encrypted keystore securely. Never share recovery phrases or passwords.
+The GitHub Actions workflow builds a debug APK, verifies that the APK exists, and uploads it as an artifact. Push a version tag (for example `v0.3.0`) to publish a downloadable GitHub Release:
 
-Before any mainnet launch: independent security audit, tested recovery flow, transaction simulation, fee estimation, formal tests, chain/network selection safeguards, and production infrastructure are required. The deployment workflow is approval-gated and currently a placeholder because no hosting provider is configured.
+```bash
+git tag v0.3.0
+git push origin v0.3.0
+```
+
+## Supabase setup
+
+For the authenticated ORBIT workspace, configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as build-time environment variables. Apply the SQL migrations in `supabase/migrations/` in filename order in the Supabase SQL Editor. Never put a Supabase service-role key in the browser or GitHub repository.
+
+Without valid project configuration and applied migrations, database-backed workspaces will not operate. Third-party payment rails, bank transfers, live FX execution, lending disbursement, custody, and external approvals require separately authorized provider integrations; screens or requests in ORBIT do not themselves move money or constitute approval.
+
+## Current capabilities and safety
+
+This project is under active development and is **not audited or approved for production financial use**. The Ethereum wallet functionality targets Sepolia testnet; do not send real funds. Manual fiat entries are records, not bank balances or transferable money. Internal receive, conversion, lending, borrowing, aid, and exchange workflows are requests/offers, not settled transactions. Do not deposit or transfer real funds based on this prototype.
+
+Before any production launch, ORBIT requires independent security review, secure key management and recovery validation, end-to-end payment-provider integrations, compliance and licensing review, monitoring, reconciliation, and comprehensive testing.
