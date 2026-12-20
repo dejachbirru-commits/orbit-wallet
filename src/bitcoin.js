@@ -1,6 +1,8 @@
 import { bech32 } from '@scure/base';
 
-// ORBIT currently accepts native SegWit v0 Bitcoin testnet addresses only.
+const API = 'https://mempool.space/testnet/api';
+
+// ORBIT supports native SegWit v0 (P2WPKH/P2WSH) addresses on testnet.
 export function validateBitcoinTestnetAddress(address) {
   if (typeof address !== 'string' || !address.trim()) return 'Enter a Bitcoin testnet address.';
   try {
@@ -15,14 +17,36 @@ export function validateBitcoinTestnetAddress(address) {
   }
 }
 
+async function requestJson(path) {
+  const response = await fetch(API + path, { headers: { accept: 'application/json' } });
+  if (!response.ok) throw new Error('Bitcoin testnet explorer unavailable (' + response.status + ').');
+  return response.json();
+}
+
+function safeSats(value) {
+  const n = Number(value || 0);
+  if (!Number.isSafeInteger(n) || n < 0) throw new Error('Explorer returned invalid Bitcoin amount data.');
+  return n;
+}
+
 export async function getBitcoinTestnetBalance(address) {
   const issue = validateBitcoinTestnetAddress(address);
   if (issue) throw new Error(issue);
-  const response = await fetch('https://mempool.space/testnet/api/address/' + encodeURIComponent(address), { headers: { accept: 'application/json' } });
-  if (!response.ok) throw new Error('Bitcoin testnet explorer unavailable (' + response.status + ').');
-  const data = await response.json();
-  const funded = Number(data?.chain_stats?.funded_txo_sum || 0) + Number(data?.mempool_stats?.funded_txo_sum || 0);
-  const spent = Number(data?.chain_stats?.spent_txo_sum || 0) + Number(data?.mempool_stats?.spent_txo_sum || 0);
-  if (!Number.isSafeInteger(funded) || !Number.isSafeInteger(spent) || funded < spent) throw new Error('Explorer returned invalid balance data.');
+  const data = await requestJson('/address/' + encodeURIComponent(address));
+  const funded = safeSats(data?.chain_stats?.funded_txo_sum) + safeSats(data?.mempool_stats?.funded_txo_sum);
+  const spent = safeSats(data?.chain_stats?.spent_txo_sum) + safeSats(data?.mempool_stats?.spent_txo_sum);
+  if (funded < spent || !Number.isSafeInteger(funded - spent)) throw new Error('Explorer returned inconsistent balance data.');
   return funded - spent;
+}
+
+export async function getBitcoinTestnetTransactions(address) {
+  const issue = validateBitcoinTestnetAddress(address);
+  if (issue) throw new Error(issue);
+  const rows = await requestJson('/address/' + encodeURIComponent(address) + '/txs');
+  if (!Array.isArray(rows)) throw new Error('Explorer returned invalid transaction history.');
+  return rows.slice(0, 50).map((tx) => {
+    const received = (tx.vout || []).filter((o) => o.scriptpubkey_address === address).reduce((s, o) => s + safeSats(o.value), 0);
+    const spent = (tx.vin || []).filter((i) => i.prevout?.scriptpubkey_address === address).reduce((s, i) => s + safeSats(i.prevout?.value), 0);
+    return { txid: String(tx.txid || ''), netSats: received - spent, confirmed: Boolean(tx.status?.confirmed), blockTime: tx.status?.block_time || null };
+  }).filter((tx) => tx.txid);
 }
