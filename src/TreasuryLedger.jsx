@@ -2,7 +2,9 @@ import React,{useEffect,useMemo,useState}from'react';
 import{ClipboardList,FolderPlus,Receipt,ShieldCheck,Download,Scale}from'lucide-react';
 const KEY='orbit.dev.authority-ledger.v1';
 const initial=()=>({manager:'',projects:[],entries:[],audit:[],reconciliations:[],openingBalance:0});
-const direction=e=>e.direction||(e.kind==='Expense'?'debit':'credit');\nconst usdValue=e=>Number(e.baseAmount??e.amount)||0;\nconst money=n=>new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
+const direction=e=>e.direction||(e.kind==='Expense'?'debit':'credit');
+const usdValue=e=>Number(e.baseAmount??e.amount)||0;
+const money=n=>new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
 const stamp=()=>new Date().toISOString().slice(0,10);
 export default function TreasuryLedger(){
  const[data,setData]=useState(()=>{try{return{...initial(),...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return initial()}});
