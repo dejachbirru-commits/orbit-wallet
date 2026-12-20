@@ -6,6 +6,17 @@ import * as bitcoin from '@scure/btc-signer';
 
 const MAINNET_API = 'https://mempool.space/api';
 const TESTNET_API = 'https://mempool.space/testnet/api';
+const MIN_RELAY_SATS = 546n;
+
+function btcToSats(value) {
+  const text = String(value ?? '').trim();
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,8})?$/.test(text)) throw new Error('Enter a valid BTC amount with up to 8 decimal places.');
+  const [whole, fraction = ''] = text.split('.');
+  const sats = BigInt(whole) * 100000000n + BigInt((fraction + '00000000').slice(0, 8));
+  if (sats < MIN_RELAY_SATS) throw new Error('Amount is below the 546-satoshi minimum.');
+  return sats;
+}
+
 
 // BIP84: native SegWit, Bitcoin mainnet, first receiving address.
 export function validateBitcoinAddress(address) {
@@ -103,6 +114,77 @@ export async function getBitcoinTransactions(address) {
     const spent = (tx.vin || []).filter((i) => i.prevout?.scriptpubkey_address === address).reduce((s, i) => s + safeSats(i.prevout?.value), 0);
     return { txid: String(tx.txid || ''), netSats: received - spent, confirmed: Boolean(tx.status?.confirmed), blockTime: tx.status?.block_time || null };
   }).filter((tx) => tx.txid);
+}
+
+
+
+// Prepare a native-SegWit mainnet transaction. This only builds the transaction;
+// it does not sign or broadcast it. The caller must show the review and request
+// explicit confirmation before calling signAndBroadcastBitcoin().
+export async function prepareBitcoinSend(mnemonic, fromAddress, toAddress, amountBtc) {
+  const issue = validateBitcoinAddress(toAddress);
+  if (issue) throw new Error(issue);
+  if (deriveBitcoinAddress(mnemonic) !== fromAddress) throw new Error('Unlocked key does not match this wallet address.');
+  const amount = btcToSats(amountBtc);
+  const root = HDKey.fromMasterSeed(mnemonicToSeedSync(mnemonic.trim()));
+  const receiveKey = root.derive("m/84'/0'/0'/0/0");
+  const changeKey = root.derive("m/84'/0'/0'/1/0");
+  if (!receiveKey.privateKey || !receiveKey.publicKey || !changeKey.publicKey) throw new Error('Could not derive spending keys.');
+  const spend = bitcoin.p2wpkh(receiveKey.publicKey);
+  const change = bitcoin.p2wpkh(changeKey.publicKey);
+  const [utxos, fees] = await Promise.all([
+    requestJson(MAINNET_API, '/address/' + encodeURIComponent(fromAddress) + '/utxo'),
+    requestJson(MAINNET_API, '/v1/fees/recommended'),
+  ]);
+  if (!Array.isArray(utxos)) throw new Error('Bitcoin explorer returned invalid UTXO data.');
+  const feeRateNumber = Number(fees?.halfHourFee ?? fees?.hourFee ?? 5);
+  if (!Number.isSafeInteger(feeRateNumber) || feeRateNumber < 1 || feeRateNumber > 100) throw new Error('Network fee estimate is invalid or unusually high. Try again later.');
+  const spendable = utxos.filter((u) => u?.status?.confirmed).map((u) => {
+    const value = safeSats(u.value);
+    if (!/^[0-9a-f]{64}$/i.test(u.txid) || !Number.isSafeInteger(u.vout) || u.vout < 0 || value <= 0) throw new Error('Explorer returned malformed unspent output data.');
+    return { ...spend, txid: u.txid, index: u.vout, witnessUtxo: { script: spend.script, amount: BigInt(value) } };
+  });
+  if (!spendable.length) throw new Error('No confirmed spendable Bitcoin is available in this wallet.');
+  if (spendable.length > 100) throw new Error('This wallet has too many unspent outputs for this initial send flow.');
+  const selected = bitcoin.selectUTXO(spendable, [{ address: toAddress.trim(), amount }], 'default', {
+    changeAddress: change.address,
+    feePerByte: BigInt(feeRateNumber),
+    createTx: true,
+    bip69: true,
+    network: bitcoin.NETWORK,
+  });
+  if (!selected?.tx) throw new Error('Insufficient confirmed Bitcoin to cover the amount and network fee.');
+  const fee = BigInt(selected.fee);
+  const totalInput = spendable.reduce((sum, u) => sum + u.witnessUtxo.amount, 0n);
+  const changeAmount = totalInput - amount - fee;
+  return {
+    tx: selected.tx,
+    privateKey: receiveKey.privateKey,
+    amountSats: amount.toString(),
+    feeSats: fee.toString(),
+    changeSats: (changeAmount > 0n ? changeAmount : 0n).toString(),
+    feeRate: feeRateNumber,
+    recipient: toAddress.trim(),
+  };
+}
+
+export async function signAndBroadcastBitcoin(plan) {
+  if (!plan?.tx || !plan?.privateKey) throw new Error('Transaction review expired. Prepare it again.');
+  const tx = plan.tx;
+  tx.sign(plan.privateKey);
+  tx.finalize();
+  const raw = tx.hex;
+  if (typeof raw !== 'string' || !/^(?:[0-9a-f]{2})+$/i.test(raw)) throw new Error('Could not serialize signed Bitcoin transaction.');
+  const response = await fetch(MAINNET_API + '/tx', {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain' },
+    body: raw,
+  });
+  const body = (await response.text()).trim();
+  if (!response.ok) throw new Error('Bitcoin broadcast failed (' + response.status + '): ' + body.slice(0, 180));
+  if (!/^[0-9a-f]{64}$/i.test(body)) throw new Error('Explorer returned an invalid transaction ID after broadcast.');
+  plan.privateKey.fill(0);
+  return body;
 }
 
 // Retained for the legacy testnet watch-only screen while it is being retired.
