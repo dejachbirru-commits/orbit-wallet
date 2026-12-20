@@ -1,0 +1,179 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const configured = Boolean(supabaseUrl && supabaseAnonKey);
+const supabase = configured ? createClient(supabaseUrl, supabaseAnonKey, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+}) : null;
+
+const TYPES = ['personal','business','savings','investment','project','humanitarian','community','trade','lending','borrowing','treasury','escrow'];
+const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD'];
+
+export default function OrbitLedger() {
+  const [session, setSession] = useState(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [mode, setMode] = useState('signin');
+  const [accounts, setAccounts] = useState([]);
+  const [entries, setEntries] = useState([]);
+  const [name, setName] = useState('');
+  const [type, setType] = useState('personal');
+  const [currency, setCurrency] = useState('ETB');
+  const [debitAccount, setDebitAccount] = useState('');
+  const [creditAccount, setCreditAccount] = useState('');
+  const [amount, setAmount] = useState('');
+  const [reference, setReference] = useState('');
+  const [description, setDescription] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const loadData = useCallback(async () => {
+    if (!supabase) return;
+    const [a, e] = await Promise.all([
+      supabase.from('orbit_accounts').select('id,name,account_type,currency_code,status,created_at').order('created_at',{ascending:false}),
+      supabase.from('orbit_journal_entries').select('id,reference,description,currency_code,status,created_at,posted_at').order('created_at',{ascending:false}).limit(20)
+    ]);
+    if (a.error) throw a.error;
+    if (e.error) throw e.error;
+    setAccounts(a.data || []);
+    setEntries(e.data || []);
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({data,error:sessionError}) => {
+      if (sessionError) setError(sessionError.message);
+      setSession(data?.session || null);
+    });
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,nextSession) => setSession(nextSession));
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!session) { setAccounts([]); setEntries([]); return; }
+    loadData().catch(e => setError(e.message || 'Could not load ORBIT ledger data.'));
+  }, [session, loadData]);
+
+  const matchingAccounts = useMemo(
+    () => accounts.filter(a => a.status === 'active' && a.currency_code === currency),
+    [accounts,currency]
+  );
+
+  async function authenticate(event) {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    try {
+      const result = mode === 'signin'
+        ? await supabase.auth.signInWithPassword({email:email.trim(),password})
+        : await supabase.auth.signUp({email:email.trim(),password});
+      if (result.error) throw result.error;
+      if (mode === 'signup' && !result.data.session) {
+        setNotice('Account created. Check your email to confirm the address, then sign in.');
+      } else {
+        setNotice('Secure ORBIT ledger session opened.');
+      }
+      setPassword('');
+    } catch(e) { setError(e.message || 'Authentication failed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function createAccount(event) {
+    event.preventDefault();
+    if (!name.trim()) return setError('Enter an account name.');
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const {data:{user}} = await supabase.auth.getUser();
+      const {error:insertError} = await supabase.from('orbit_accounts').insert({
+        owner_id:user.id, name:name.trim(), account_type:type, currency_code:currency
+      });
+      if (insertError) throw insertError;
+      setName(''); await loadData(); setNotice('Account created in the ORBIT ledger.');
+    } catch(e) { setError(e.message || 'Account creation failed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function postTransfer(event) {
+    event.preventDefault(); setError(''); setNotice('');
+    const minor = Number(amount);
+    if (!debitAccount || !creditAccount || debitAccount === creditAccount) return setError('Choose two different accounts.');
+    if (!Number.isSafeInteger(minor) || minor <= 0) return setError('Enter a positive whole number in the currency’s smallest unit.');
+    if (!reference.trim()) return setError('Enter a unique journal reference.');
+    setBusy(true);
+    let entryId;
+    try {
+      const {data:{user}} = await supabase.auth.getUser();
+      const {data:header,error:headerError} = await supabase.from('orbit_journal_entries').insert({
+        owner_id:user.id, reference:reference.trim(), description:description.trim(), currency_code:currency
+      }).select('id').single();
+      if (headerError) throw headerError;
+      entryId = header.id;
+      const {error:postError} = await supabase.rpc('orbit_post_journal_entry', {
+        p_entry_id:entryId,
+        p_lines:[
+          {account_id:debitAccount,debit_minor:minor,credit_minor:0,memo:description.trim()},
+          {account_id:creditAccount,debit_minor:0,credit_minor:minor,memo:description.trim()}
+        ]
+      });
+      if (postError) throw postError;
+      setAmount(''); setReference(''); setDescription('');
+      await loadData();
+      setNotice('Balanced journal entry posted atomically.');
+    } catch(e) {
+      setError((e.message || 'Posting failed.') + (entryId ? ' The draft header was retained; no partial ledger lines should have been committed.' : ''));
+    } finally { setBusy(false); }
+  }
+
+  async function signOut() {
+    setBusy(true);
+    const {error:signOutError} = await supabase.auth.signOut();
+    if (signOutError) setError(signOutError.message);
+    setBusy(false);
+  }
+
+  if (!configured) return <section className="card orbit-ledger">
+    <h2>ORBIT Universal Ledger</h2>
+    <p>Secure multi-account ledger workspace. Connect it to your Supabase project to activate authentication and persistent accounts.</p>
+    <p className="muted">Required build settings: <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>. Never put a service-role key in browser settings.</p>
+    <p className="muted">Apply the three SQL migrations in <code>supabase/migrations</code> before enabling this module.</p>
+  </section>;
+
+  return <section className="orbit-ledger">
+    <div className="orbit-ledger-head"><div><h2>ORBIT Universal Ledger</h2><p className="muted">Owner-scoped accounts · balanced journal posting · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
+    {error && <p className="error" role="alert">{error}</p>}
+    {notice && <p className="notice" role="status">{notice}</p>}
+    {!session ? <form className="card" onSubmit={authenticate}>
+      <h3>{mode === 'signin' ? 'Sign in to ORBIT' : 'Create ORBIT ledger access'}</h3>
+      <label>Email</label><input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/>
+      <label>Password</label><input type="password" required minLength="8" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)}/>
+      <button className="primary" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}</button>
+      <button type="button" onClick={()=>{setMode(mode === 'signin' ? 'signup' : 'signin');setError('');setNotice('');}}>{mode === 'signin' ? 'Create an account' : 'Back to sign in'}</button>
+      <p className="muted">Authentication is handled by your configured Supabase project. Enable email authentication and configure its confirmation policy in Supabase.</p>
+    </form> : <>
+      <div className="orbit-ledger-stats"><article><small>ACCOUNTS</small><strong>{accounts.length}</strong></article><article><small>POSTED ENTRIES</small><strong>{entries.filter(e=>e.status==='posted').length}</strong></article><article><small>SESSION</small><strong>Secure</strong></article></div>
+      <div className="orbit-ledger-grid">
+        <form className="card" onSubmit={createAccount}>
+          <h3>Create purpose-specific account</h3>
+          <label>Account name</label><input value={name} onChange={e=>setName(e.target.value)} maxLength="120" required placeholder="e.g. Family savings"/>
+          <label>Account type</label><select value={type} onChange={e=>setType(e.target.value)}>{TYPES.map(x=><option key={x} value={x}>{x}</option>)}</select>
+          <label>Currency</label><select value={currency} onChange={e=>setCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
+          <button className="primary" disabled={busy}>Create account</button>
+        </form>
+        <form className="card" onSubmit={postTransfer}>
+          <h3>Post balanced journal entry</h3>
+          <label>Currency</label><select value={currency} onChange={e=>setCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
+          <label>Debit account</label><select required value={debitAccount} onChange={e=>setDebitAccount(e.target.value)}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <label>Credit account</label><select required value={creditAccount} onChange={e=>setCreditAccount(e.target.value)}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <label>Amount in smallest currency unit</label><input type="number" min="1" step="1" required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="e.g. 12500"/>
+          <label>Unique reference</label><input required value={reference} onChange={e=>setReference(e.target.value)} placeholder="ORBIT-2026-0001"/>
+          <label>Description</label><input value={description} onChange={e=>setDescription(e.target.value)} maxLength="500"/>
+          <button className="primary" disabled={busy || matchingAccounts.length < 2}>Post journal entry</button>
+          <p className="muted">Posting runs through the database transaction. Amounts are integer minor units, not decimal display values.</p>
+        </form>
+      </div>
+      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_type} · {a.currency_code} · {a.status}</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
+      <div className="card orbit-ledger-list"><h3>Recent journal entries</h3>{entries.length ? entries.map(e=><article key={e.id}><b>{e.reference}</b><span>{e.description || 'No description'} · {e.currency_code} · {e.status}</span><small>{new Date(e.created_at).toLocaleString()}</small></article>) : <p className="muted">No journal entries yet.</p>}</div>
+    </>}
+  </section>;
+}
