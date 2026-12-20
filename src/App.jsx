@@ -19,7 +19,7 @@ if(!wallet)return;
 let timer;
 const lockWallet=()=>{setWallet(null);setPhrase('');setPhraseConfirmed(false);setPassword('');setBalance('—');setBtcUnlocked(false);setBtcMnemonic('');setBtcPassword('');setBtcAddress('');setBtcBalance('—');setBtcTransactions([]);setBtcReveal(false);btcSendPlan?.privateKey?.fill(0);setBtcSendPlan(null);setBtcSendTo('');setBtcSendAmount('');setNotice('Wallets automatically locked after inactivity or when the app was hidden. Unlock to continue.');};
 const resetTimer=()=>{clearTimeout(timer);timer=setTimeout(lockWallet,ORBIT_IDLE_LOCK);};
-const onVisibility=()=>{if(document.visibilityState==='hidden')lockWallet();else resetTimer();};
+const onVisibility=()=>{if(document.visibilityState==='visible')resetTimer();};
 ['pointerdown','keydown','touchstart'].forEach(event=>window.addEventListener(event,resetTimer,{passive:true}));
 document.addEventListener('visibilitychange',onVisibility);
 resetTimer();
