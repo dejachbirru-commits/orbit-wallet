@@ -260,3 +260,37 @@ input,select,.card input{border-color:#34435e;background:#091321;border-radius:1
 .bank-transaction>a{font-size:9px;color:#aebfe4;text-decoration:none;white-space:nowrap}
 @media(max-width:900px){.bank-account-grid{grid-template-columns:1fr 1fr}.bank-account-main{grid-column:span 2}.bank-services .orbit-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.bank-welcome{min-height:230px;padding:23px 19px}.bank-seal{position:absolute;right:15px;top:18px;min-width:0;margin:0;opacity:.22}.bank-seal svg{width:65px;height:65px}.bank-welcome>div:first-child{z-index:2}.bank-welcome h2{max-width:260px;font-size:29px}.bank-welcome p{max-width:260px}.bank-account-grid{grid-template-columns:1fr}.bank-account-main{grid-column:auto}.bank-account-card{padding:17px}.bank-summary-head,.bank-section-title{align-items:flex-start;flex-direction:column}.bank-services .orbit-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bank-transaction{gap:8px;flex-wrap:wrap}.bank-transaction>div{min-width:110px}.bank-transaction>a{margin-left:auto}}
+
+
+/* ORBIT next-generation financial operating system */
+.layout aside{width:244px;background:linear-gradient(180deg,#0b1425 0%,#080f1d 100%);border-right:1px solid #263854;position:relative}
+.layout aside:after{content:"ORBIT FINANCIAL OS  /  GLOBAL";font-size:9px;letter-spacing:1.5px;color:#536b8d;padding:12px 9px;border-top:1px solid #1d2b42}
+.layout nav button{min-height:39px;border-radius:9px;padding:10px 12px;font-size:12px;transition:all .2s}
+.layout nav button:hover{background:#172742;color:#fff;transform:translateX(2px)}
+.layout nav button.selected{background:linear-gradient(100deg,#1c3558,#18253e);color:#d9e7ff;box-shadow:inset 2px 0 #d6b66e}
+.layout header{padding-bottom:17px;border-bottom:1px solid #1d2b40}
+.layout header h1{font-size:27px;letter-spacing:-.8px}
+.future-workspace{display:grid;gap:20px}
+.future-hero{min-height:225px;padding:30px 32px;border:1px solid #344c70;border-radius:20px;background:radial-gradient(circle at 85% 15%,#315b85 0,transparent 33%),linear-gradient(115deg,#142c4b 0%,#17213c 55%,#29274a 100%);display:flex;align-items:center;justify-content:space-between;gap:20px;overflow:hidden;position:relative}
+.future-hero:after{content:"";position:absolute;width:250px;height:250px;border:1px solid #ffffff12;border-radius:50%;right:95px;top:-135px;box-shadow:0 0 0 28px #ffffff08,0 0 0 58px #ffffff05}
+.future-kicker{font-size:9px;letter-spacing:2px;color:#d7bd83;font-weight:700}
+.future-hero h2{font:600 clamp(25px,4vw,39px) 'Space Grotesk';letter-spacing:-1.4px;max-width:580px;margin:17px 0 9px;color:#f4f6ff}
+.future-hero p{color:#b5c5dc;font-size:13px;max-width:520px;line-height:1.7}
+.future-orbit{width:116px;height:116px;flex:none;border:1px solid #b9c9e255;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#d9c18a;background:#ffffff08;box-shadow:0 0 45px #7194d51c}
+.future-orbit small{font-size:8px;letter-spacing:1.5px;margin-top:8px}
+.future-status{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;padding:13px 16px;border:1px solid #263953;background:#101b2d;border-radius:12px;color:#95a8c4;font-size:10px;letter-spacing:.4px}
+.future-status span:first-child{color:#d7bd83;font-weight:700;letter-spacing:1px}
+.future-status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d7bd83;margin-right:7px;box-shadow:0 0 10px #d7bd83}
+.future-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.future-tile{margin:0!important;min-height:130px;padding:18px!important;border:1px solid #293c58!important;border-radius:14px!important;background:linear-gradient(145deg,#121e31,#0e1828)!important;display:grid;grid-template-columns:38px 1fr;gap:12px;align-items:start;transition:border-color .2s,transform .2s}
+.future-tile:hover{border-color:#8b9dbb!important;transform:translateY(-2px)}
+.future-tile>span{width:36px;height:36px;display:grid;place-items:center;border:1px solid #52698a;border-radius:10px;color:#d7bd83;background:#20314b}
+.future-tile b{font-size:13px;color:#e8efff}
+.future-tile p{font-size:11px;line-height:1.6;color:#91a3bf;margin:6px 0 0}
+.future-tile em{grid-column:2;font-style:normal;font-size:8px;letter-spacing:1.5px;color:#7890b1}
+.future-callout{padding:19px 21px;border:1px solid #65563a;border-radius:14px;background:linear-gradient(110deg,#211f25,#151e2d);display:flex;justify-content:space-between;align-items:center;gap:18px}
+.future-callout b{font:600 14px 'Space Grotesk';color:#e6d3a5}
+.future-callout p{font-size:11px;line-height:1.7;color:#a7b4c8;max-width:620px;margin:7px 0 0}
+.future-callout button{white-space:nowrap;background:#d2b878;color:#172033;border:0;font-size:11px;font-weight:700}
+@media(max-width:760px){.layout aside{width:172px;min-width:172px;padding:17px 9px}.layout aside .brand{justify-content:flex-start}.layout aside .brand b{font-size:17px}.layout nav button{font-size:10px;padding:9px 8px}.future-hero{padding:23px 19px}.future-orbit{width:78px;height:78px}.future-orbit svg{width:32px}.future-grid{grid-template-columns:1fr}.future-callout{align-items:flex-start;flex-direction:column}}
+@media(max-width:430px){.layout aside{width:126px;min-width:126px;padding:13px 6px}.layout aside .brand{justify-content:center}.layout aside .brand b{font-size:12px}.layout nav button{font-size:9px;line-height:1.25}.layout main{padding:18px 10px}.future-orbit{display:none}.future-hero{min-height:190px}.future-status{font-size:9px;gap:8px}}
