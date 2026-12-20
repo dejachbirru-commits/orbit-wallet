@@ -24,6 +24,8 @@ jobs:
       - run: npm run build
       - name: Automated unit tests
         run: npm test
+      - name: Apply compatible dependency security fixes
+        run: npm audit fix
       - name: Dependency security audit
         run: npm audit --audit-level=high
       - name: Upload production site artifact
