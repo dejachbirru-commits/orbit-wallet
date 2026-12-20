@@ -55,7 +55,7 @@ test('blocks accounts owned by another user, frozen accounts and mixed currencie
   ]});
   assert.throws(() => postJournalEntry(make('j4','ETB','foreign'), [cash,foreign]), /belong to the journal owner/);
   assert.throws(() => postJournalEntry(make('j5','ETB','frozen'), [cash,frozen]), /not active/);
-  assert.throws(() => postJournalEntry(make('j6','ETB','usd'), [cash,usd]), /same currency/);
+  assert.throws(() => postJournalEntry(make('j6','ETB','usd'), [cash,usd]), /entry currency/);
 });
 test('does not allow posting a posted entry twice', () => {
   const draft = createJournalEntry({ id:'j7', ownerId:'owner-1', reference:'R7', currency:'ETB', lines:[
