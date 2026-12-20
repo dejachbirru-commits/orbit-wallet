@@ -60,7 +60,8 @@ begin
     where id = v_account_id
       and owner_id = v_owner_id
       and status = 'active'
-      and currency_code = v_entry.currency_code;
+      and currency_code = v_entry.currency_code
+    for share;
     if not found then
       raise exception 'Account is missing, inactive, not owned by caller, or uses a different currency.';
     end if;
