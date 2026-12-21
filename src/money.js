@@ -3,7 +3,7 @@ export function parseMinorUnits(value, decimals) {
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 6) {
     throw new Error('Currency decimal places must be an integer from 0 to 6.');
   }
-  if (typeof value !== 'string' || value !== value.trim() || !/^(0|[1-9]\\d*)(\\.\\d+)?$/.test(value)) {
+  if (typeof value !== 'string' || value !== value.trim() || !/^(0|[1-9]\d*)(\.\d+)?$/.test(value)) {
     throw new Error('Amount must be a positive decimal string.');
   }
   const normalized = value.trim();
