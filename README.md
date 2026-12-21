@@ -52,6 +52,6 @@ Without valid project configuration and applied migrations, database-backed work
 
 ## Current capabilities and safety
 
-This project is under active development and is **not audited or approved for production financial use**. The Ethereum wallet functionality targets Sepolia testnet; do not send real funds. Manual fiat entries are records, not bank balances or transferable money. Internal receive, conversion, lending, borrowing, aid, and exchange workflows are requests/offers, not settled transactions. Do not deposit or transfer real funds based on this prototype.
+This project is under active development and is **not audited or approved for production financial use**. Sepolia and other blockchain testnets are excluded from the current ORBIT release scope. No bank, mobile-money, remittance, cash-payout, or stored-value provider is currently connected. Manual fiat entries are records, not bank balances or transferable money. Internal receive, conversion, lending, borrowing, aid, and exchange workflows are requests/offers, not settled transactions. Do not deposit or transfer real funds based on this prototype.
 
 Before any production launch, ORBIT requires independent security review, secure key management and recovery validation, end-to-end payment-provider integrations, compliance and licensing review, monitoring, reconciliation, and comprehensive testing.
