@@ -50,6 +50,7 @@ alter table public.orbit_reserve_assets enable row level security;
 
 revoke all on public.orbit_currency_registry from anon, authenticated;
 grant select on public.orbit_currency_registry to anon, authenticated;
+grant all on public.orbit_currency_registry to service_role;
 drop policy if exists "Public can read ORBIT monetary framework" on public.orbit_currency_registry;
 create policy "Public can read ORBIT monetary framework"
   on public.orbit_currency_registry for select to anon, authenticated using (true);
