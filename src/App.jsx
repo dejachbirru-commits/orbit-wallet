@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { Globe2, Wallet, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, LogOut, RefreshCw } from 'lucide-react';
+import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, LogOut, RefreshCw } from 'lucide-react';
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
 const OrbitConnect = lazy(() => import('./OrbitConnect.jsx'));
@@ -14,6 +14,7 @@ const NAV = [
   { label: 'Payments', icon: CreditCard },
   { label: 'Phone payments', icon: RefreshCw },
   { label: 'Messages', icon: Globe2 },
+  { label: 'Lending', icon: Handshake },
   { label: 'Approvals', icon: ShieldCheck },
   { label: 'ORBIT Ledger', icon: Landmark }
 ];
@@ -95,9 +96,9 @@ export default function App() {
             <PhonePayments />
           </Suspense>
         )}
-        {['Messages', 'Approvals'].includes(tab) && (
+        {['Messages', 'Approvals', 'Lending'].includes(tab) && (
           <Suspense fallback={<p className="loading-panel">Opening ORBIT network…</p>}>
-            <OrbitConnect initialTab={tab} />
+            <OrbitConnect key={tab} initialTab={tab === 'Lending' ? 'Lending market' : tab} />
           </Suspense>
         )}
 
