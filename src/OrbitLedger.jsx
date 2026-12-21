@@ -55,7 +55,7 @@ export default function OrbitLedger() {
 
   useEffect(() => {
     if (!supabase) return;
-    supabase.from('orbit_system_accounts').select('account_key,display_name,account_class,currency_code,opening_balance_units,current_balance_units,account_status').eq('account_key','ORBIT_MAIN_TREASURY').maybeSingle().then(({data}) => setMainTreasury(data));
+    supabase.from('orbit_system_accounts').select('account_key,display_name,account_class,currency_code,opening_balance_units,current_balance_units,planned_allocation_units,account_status').eq('account_key','ORBIT_MAIN_TREASURY').maybeSingle().then(({data}) => setMainTreasury(data));
     supabase.from('orbit_currency_registry').select('currency_code,currency_name,max_supply_units,circulating_supply_units,target_valuation_currency,target_valuation_amount,reserve_target_currency,reserve_target_amount,verified_reserve_amount,issuance_enabled,valuation_status,reserve_status,framework_status').eq('currency_code','ORB').maybeSingle().then(({data,error:registryError}) => {
       if (registryError) setMonetaryError('Monetary framework details are temporarily unavailable.');
       else setMonetary(data);
@@ -167,7 +167,7 @@ export default function OrbitLedger() {
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className="card orbit-ledger-list">
       <h3>ORBIT Main Account</h3>
-      {mainTreasury ? <><article><b>{mainTreasury.display_name}</b><span>Account class: {mainTreasury.account_class} · Native currency: {mainTreasury.currency_code}</span><span>Opening balance: {Number(mainTreasury.opening_balance_units).toLocaleString()} ORB · Current ledger balance: {Number(mainTreasury.current_balance_units).toLocaleString()} ORB</span><span>Account status: {mainTreasury.account_status}</span></article><p className="muted">Central system treasury account; separate from customer wallets and reserve asset custody. It is provisioned with zero ORB until issuance is legally authorized.</p></> : <p className="muted">Main treasury account details are temporarily unavailable.</p>}
+      {mainTreasury ? <><article><b>{mainTreasury.display_name}</b><span>Account class: {mainTreasury.account_class} · Native currency: {mainTreasury.currency_code}</span><span>Planned initial allocation: {Number(mainTreasury.planned_allocation_units).toLocaleString()} ORB</span><span>Opening balance: {Number(mainTreasury.opening_balance_units).toLocaleString()} ORB · Current issued ledger balance: {Number(mainTreasury.current_balance_units).toLocaleString()} ORB</span><span>Account status: {mainTreasury.account_status}</span></article><p className="muted">Central system treasury account; the planned allocation is not issued, spendable, or a current balance. Issuance remains disabled.</p></> : <p className="muted">Main treasury account details are temporarily unavailable.</p>}
       <h3>ORBIT monetary framework · ORB</h3>
       {monetaryError && <p className="muted">{monetaryError}</p>}
       {!monetary && !monetaryError && <p className="muted">Loading monetary framework…</p>}
