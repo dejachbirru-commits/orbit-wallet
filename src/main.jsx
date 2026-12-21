@@ -33,11 +33,17 @@ class OrbitErrorBoundary extends React.Component {
   }
 }
 
-if ('serviceWorker' in navigator && import.meta.env.PROD && !window.Capacitor?.isNativePlatform?.()) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
-      .catch((error) => console.error('ORBIT offline setup failed:', error));
-  });
+// Disable the old cache-first PWA worker while startup performance is stabilized.
+// Remove previously cached app shells so GitHub Pages always serves the current build.
+if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
+  navigator.serviceWorker.getRegistrations()
+    .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
+    .catch((error) => console.warn('ORBIT service-worker cleanup:', error));
+  if ('caches' in window) {
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('orbit-')).map((key) => caches.delete(key))))
+      .catch((error) => console.warn('ORBIT cache cleanup:', error));
+  }
 }
 
 const rootElement = document.getElementById('root');
