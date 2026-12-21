@@ -31,7 +31,7 @@ begin
         workflow_type <> 'lend_offer'
         or (
           terms ? 'annual_rate_apr'
-          and (terms->>'annual_rate_apr') ~ '^[0-9]+(\\.[0-9]{1,4})?$'
+          and (terms->>'annual_rate_apr') ~ '^[0-9]+([.][0-9]{1,4})?$'
           and (terms->>'annual_rate_apr')::numeric between 15 and 100
         )
       ) not valid;
