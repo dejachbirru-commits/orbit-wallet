@@ -11,7 +11,7 @@ const supabase = configured ? createClient(supabaseUrl, supabaseAnonKey, {
 }) : null;
 
 const TYPES = ['personal','business','savings','investment','project','humanitarian','community','trade','lending','borrowing','treasury','escrow'];
-const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD'];
+const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD','ORB'];
 const CURRENCY_EXPONENT = { JPY: 0 }; // Other supported currencies use two minor-unit decimal places.
 const formatMinor = (value, code) => {
   const exponent = CURRENCY_EXPONENT[code] ?? 2;
@@ -37,6 +37,8 @@ export default function OrbitLedger() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [monetary, setMonetary] = useState(null);
+  const [monetaryError, setMonetaryError] = useState('');
 
   const loadData = useCallback(async () => {
     if (!supabase) return;
@@ -52,6 +54,10 @@ export default function OrbitLedger() {
 
   useEffect(() => {
     if (!supabase) return;
+    supabase.from('orbit_currency_registry').select('currency_code,currency_name,max_supply_units,circulating_supply_units,target_valuation_currency,target_valuation_amount,reserve_target_currency,reserve_target_amount,verified_reserve_amount,issuance_enabled,valuation_status,reserve_status,framework_status').eq('currency_code','ORB').maybeSingle().then(({data,error:registryError}) => {
+      if (registryError) setMonetaryError('Monetary framework details are temporarily unavailable.');
+      else setMonetary(data);
+    });
     supabase.auth.getSession().then(({data,error:sessionError}) => {
       if (sessionError) setError(sessionError.message);
       setSession(data?.session || null);
@@ -157,6 +163,17 @@ export default function OrbitLedger() {
     <div className="orbit-ledger-head"><div><h2>ORBIT Universal Ledger</h2><p className="muted">Owner-scoped accounts · balanced journal posting · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
+    <div className="card orbit-ledger-list">
+      <h3>ORBIT monetary framework · ORB</h3>
+      {monetaryError && <p className="muted">{monetaryError}</p>}
+      {!monetary && !monetaryError && <p className="muted">Loading monetary framework…</p>}
+      {monetary && <>
+        <article><b>{monetary.currency_name} ({monetary.currency_code})</b><span>Maximum supply: {Number(monetary.max_supply_units).toLocaleString()} ORB</span><span>Circulating supply: {Number(monetary.circulating_supply_units).toLocaleString()} ORB · Issuance: {monetary.issuance_enabled ? 'Enabled' : 'Disabled'}</span></article>
+        <article><b>USD valuation objective</b><span>{Number(monetary.target_valuation_amount).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})} · {monetary.valuation_status === 'target_only' ? 'Strategic target only; no live market price established' : 'Independent valuation recorded'}</span></article>
+        <article><b>Reserve objective</b><span>{Number(monetary.verified_reserve_amount).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2})} independently verified of {Number(monetary.reserve_target_amount).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})} target</span><span>Reserve status: {monetary.reserve_status} · Framework: {monetary.framework_status}</span></article>
+        <p className="muted">These are monetary policy targets, not customer funds, a guaranteed exchange rate, or proof of reserve assets. ORB issuance remains disabled.</p>
+      </>}
+    </div>
     {!session ? <form className="card" onSubmit={authenticate}>
       <h3>{mode === 'signin' ? 'Sign in to ORBIT' : 'Create ORBIT ledger access'}</h3>
       <label>Email</label><input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/>
