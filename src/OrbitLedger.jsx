@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { parseMinorUnits } from './money.js';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co';
@@ -12,7 +13,6 @@ const supabase = configured ? createClient(supabaseUrl, supabaseAnonKey, {
 const TYPES = ['personal','business','savings','investment','project','humanitarian','community','trade','lending','borrowing','treasury','escrow'];
 const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD'];
 const CURRENCY_EXPONENT = { JPY: 0 }; // Other supported currencies use two minor-unit decimal places.
-const minorUnitLabel = code => CURRENCY_EXPONENT[code] === 0 ? 'whole units' : 'cents / minor units';
 const formatMinor = (value, code) => {
   const exponent = CURRENCY_EXPONENT[code] ?? 2;
   return (Number(value || 0) / (10 ** exponent)).toLocaleString(undefined, {minimumFractionDigits: exponent, maximumFractionDigits: exponent});
@@ -104,9 +104,15 @@ export default function OrbitLedger() {
 
   async function postTransfer(event) {
     event.preventDefault(); setError(''); setNotice('');
-    const minor = Number(amount);
     if (!debitAccount || !creditAccount || debitAccount === creditAccount) return setError('Choose two different accounts.');
-    if (!Number.isSafeInteger(minor) || minor <= 0) return setError('Enter a positive whole number in the selected currency’s smallest unit.');
+    let minor;
+    try {
+      const exactMinor = parseMinorUnits(amount, CURRENCY_EXPONENT[ledgerCurrency] ?? 2);
+      if (exactMinor > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Amount exceeds the supported ledger limit.');
+      minor = Number(exactMinor);
+    } catch (e) {
+      return setError(e.message || 'Enter a valid positive amount for this currency.');
+    }
     if (!reference.trim()) return setError('Enter a unique journal reference.');
     setBusy(true);
     let entryId;
@@ -173,11 +179,11 @@ export default function OrbitLedger() {
           <label>Currency</label><select value={ledgerCurrency} onChange={e=>setLedgerCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
           <label>Debit account</label><select required value={debitAccount} onChange={e=>setDebitAccount(e.target.value)}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
           <label>Credit account</label><select required value={creditAccount} onChange={e=>setCreditAccount(e.target.value)}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          <label>Amount in {ledgerCurrency} ({minorUnitLabel(ledgerCurrency)})</label><input type="number" min="1" step="1" required value={amount} onChange={e=>setAmount(e.target.value)} placeholder="e.g. 12500"/>
+          <label>Amount ({ledgerCurrency})</label><input type="number" min="0.01" step={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "1" : "0.01"} required value={amount} onChange={e=>setAmount(e.target.value)} placeholder={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "e.g. 125" : "e.g. 125.00"}/>
           <label>Unique reference</label><input required value={reference} onChange={e=>setReference(e.target.value)} placeholder="ORBIT-2026-0001"/>
           <label>Description</label><input value={description} onChange={e=>setDescription(e.target.value)} maxLength="500"/>
           <button className="primary" disabled={busy || matchingAccounts.length < 2}>Post journal entry</button>
-          <p className="muted">Posting runs through the database transaction. Amounts are entered in minor units; displayed account totals are converted using the currency decimal scale.</p>
+          <p className="muted">Posting runs through the database transaction. Enter normal currency amounts; ORBIT converts them to exact integer minor units before posting.</p>
         </form>
       </div>
       <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_type} · {a.currency_code} · {a.status}</span><span>Net debit: {formatMinor(a.net_debit_minor, a.currency_code)} {a.currency_code} · {a.posted_entry_count} posted entries</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
