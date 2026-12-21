@@ -20,8 +20,10 @@ $$;
 revoke all on function private.orbit_can_read_journal_entry(uuid) from public,anon;
 grant execute on function private.orbit_can_read_journal_entry(uuid) to authenticated;
 drop policy if exists "Owners can read their ORBIT journal entries" on public.orbit_journal_entries;
+drop policy if exists "Participants can read ORBIT journal entries" on public.orbit_journal_entries;
 create policy "Participants can read ORBIT journal entries" on public.orbit_journal_entries for select to authenticated using (private.orbit_can_read_journal_entry(id));
 drop policy if exists "Owners can read ledger lines through owned entries" on public.orbit_ledger_lines;
+drop policy if exists "Participants can read ORBIT ledger lines" on public.orbit_ledger_lines;
 create policy "Participants can read ORBIT ledger lines" on public.orbit_ledger_lines for select to authenticated using (private.orbit_can_read_journal_entry(entry_id));
 
 create or replace function public.orbit_transfer_orb(
