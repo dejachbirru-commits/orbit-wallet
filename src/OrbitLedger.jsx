@@ -44,7 +44,13 @@ export default function OrbitLedger() {
       supabase.from('orbit_account_balances').select('account_id,name,account_type,currency_code,status,net_debit_minor,posted_entry_count').order('name',{ascending:true}),
       supabase.from('orbit_journal_entries').select('id,reference,description,currency_code,status,created_at,posted_at').order('created_at',{ascending:false}).limit(20)
     ]);
-    if (a.error) throw a.error;
+    if (a.error) {
+      const message = a.error.message || '';
+      if (a.error.code === 'PGRST205' || message.includes('orbit_account_balances')) {
+        throw new Error("ORBIT database setup is incomplete: Supabase cannot find public.orbit_account_balances. In your Supabase SQL Editor, apply supabase/migrations/202612210004_orbit_account_balances.sql. Then run: NOTIFY pgrst, 'reload schema'; and reload ORBIT. If the migration was already applied, run only the schema reload command. No funds have moved.");
+      }
+      throw a.error;
+    }
     if (e.error) throw e.error;
     setAccounts((a.data || []).map(row => ({...row,id:row.account_id})));
     setEntries(e.data || []);
