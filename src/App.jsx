@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, LogOut, RefreshCw } from 'lucide-react';
+import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X } from 'lucide-react';
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
 const OrbitConnect = lazy(() => import('./OrbitConnect.jsx'));
@@ -18,14 +18,18 @@ const NAV = [
   { label: 'Approvals', icon: ShieldCheck },
   { label: 'ORBIT Ledger', icon: Landmark }
 ];
+const MOBILE_PRIMARY = ['Accounts', 'Transfers', 'Receive', 'Payments'];
+const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
 
 export default function App() {
   const [tab, setTab] = useState('Accounts');
   const [notice, setNotice] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const openTab = (next) => {
     setTab(next);
     setNotice('');
+    setMoreOpen(false);
   };
 
   return (
@@ -109,6 +113,32 @@ export default function App() {
         </section>
         <footer>ORBIT · Multi-currency ledger foundation · Partner activation required for real-money services</footer>
       </main>
+
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        {NAV.filter(({ label }) => MOBILE_PRIMARY.includes(label)).map(({ label, icon: Icon }) => (
+          <button key={label} className={tab === label ? 'selected' : ''} onClick={() => openTab(label)}>
+            <Icon size={19} /><span>{label}</span>
+          </button>
+        ))}
+        <button className={moreOpen || MOBILE_MORE.some(({ label }) => label === tab) ? 'selected' : ''} onClick={() => setMoreOpen((open) => !open)} aria-expanded={moreOpen}>
+          {moreOpen ? <X size={19} /> : <MoreHorizontal size={19} />}<span>More</span>
+        </button>
+      </nav>
+      {moreOpen && (
+        <>
+          <button className="mobile-more-backdrop" aria-label="Close menu" onClick={() => setMoreOpen(false)} />
+          <section className="mobile-more-sheet" aria-label="More ORBIT sections">
+            <div className="mobile-more-heading"><b>More ORBIT services</b><button onClick={() => setMoreOpen(false)} aria-label="Close menu"><X size={18} /></button></div>
+            <div className="mobile-more-grid">
+              {MOBILE_MORE.map(({ label, icon: Icon }) => (
+                <button key={label} className={tab === label ? 'selected' : ''} onClick={() => openTab(label)}>
+                  <Icon size={19} /><span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }
