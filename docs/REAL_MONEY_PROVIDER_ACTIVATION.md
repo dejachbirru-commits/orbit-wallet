@@ -53,3 +53,18 @@ Before accepting or moving customer money on any corridor, obtain and retain:
 - Provider contract status, sandbox credentials, production approval and settlement-account arrangements.
 
 Never commit provider API keys, bank credentials, Supabase service-role keys, private keys or customer PII to GitHub. Put secrets only in the trusted server-side secret manager.
+
+## Universal receiving architecture
+
+- Migration 202612210011_orbit_inbound_payment_intents.sql adds server-managed inbound collection intents and a deduplicated provider event journal.
+- The receiving interface should let a customer select a supported source rail, enter an amount/currency, receive a provider-hosted payment instruction or checkout, and see status only after server-side provider verification.
+- Initial provider candidates: Chapa for its documented card, bank and wallet methods; AfroPay for advertised local collection and inbound remittance; direct Telebirr/M-PESA arrangements only where provider onboarding and API permissions support ORBIT's exact use case.
+- International bank/card/wallet sources must be enabled corridor by corridor with the receiving provider and authorized Ethiopian representative. Never infer that a sender can pay from any country just because a provider offers international coverage.
+- An inbound intent is not a balance. A successful callback must be signature-verified, matched to the expected provider account, amount, currency, merchant, intent and idempotency key, then reconciled to the actual settlement statement before any customer funds liability is credited.
+- Do not credit wallet balances from a browser redirect, screenshot, user-entered reference, unverified webhook, or a merchant checkout that settles to a different merchant account.
+
+## Receiving product phases
+
+1. Phase A: merchant collections for ORBIT's own legitimate goods/services through a contracted gateway, with settlement to ORBIT's verified business bank account.
+2. Phase B: customer inbound remittance into an account/wallet held by an authorized Ethiopian bank or payment-instrument issuer under an approved partner arrangement.
+3. Phase C: broader global source coverage by adding approved provider adapters and corridors after compliance and settlement sign-off.
