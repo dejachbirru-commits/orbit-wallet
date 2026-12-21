@@ -2,6 +2,7 @@
 -- This enables a controlled request/approval workflow only. It does not enable minting.
 create schema if not exists orbit_private;
 revoke all on schema orbit_private from public, anon, authenticated;
+grant usage on schema orbit_private to service_role;
 
 create table if not exists public.orbit_issuance_control (
   control_key text primary key check (control_key = 'ORB_INITIAL_ISSUANCE'),
