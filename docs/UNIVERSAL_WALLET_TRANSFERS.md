@@ -33,3 +33,10 @@ Start with one Ethiopia-origin corridor and one licensed Ethiopian bank/payment-
 
 ## Current implementation boundary
 Migration `202612210013_orbit_universal_transfer_routing.sql` adds server-managed beneficiary references and a disabled-by-default payout route registry. It attaches beneficiary references to external transfer orders. The frontend form is not connected to a payout API. No live route is enabled and no real money is moved by this change.
+
+
+## Account identity fields
+
+The transfer form now separates source and destination account details. It captures source country/currency, source wallet or bank type, account class, owner name, institution name, optional address and an optional source reference. Destination fields include country/currency, recipient owner name, account class, optional address, payout method, wallet/bank account type, institution/provider and destination reference.
+
+The browser currently validates these fields only; it does not connect to or independently read another wallet or bank. Account ownership and institution details must be verified through an authorized provider API, secure bank connection or partner-hosted verification flow. Account references are not submitted or saved by this form. The metadata migration adds constrained display fields for server-managed beneficiary and transfer records; raw account numbers and credentials must remain in a provider vault or approved secure tokenization flow.
