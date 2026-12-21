@@ -83,6 +83,7 @@ declare
   v_id uuid;
   v_cap numeric(30,0);
   v_circulating numeric(30,0);
+  v_workflow_enabled boolean;
 begin
   if p_requested_units is null or p_requested_units <= 0 then
     raise exception 'Requested ORB units must be positive';
@@ -92,6 +93,14 @@ begin
   end if;
   if length(trim(coalesce(p_requested_by,''))) = 0 then
     raise exception 'Requesting authority must be identified';
+  end if;
+
+  select workflow_enabled into v_workflow_enabled
+    from public.orbit_issuance_control
+   where control_key = 'ORB_INITIAL_ISSUANCE'
+   for update;
+  if not coalesce(v_workflow_enabled,false) then
+    raise exception 'Initial ORB issuance request workflow is disabled';
   end if;
 
   select max_supply_units, circulating_supply_units
