@@ -2,7 +2,13 @@
 
 ORBIT is an evolving wallet and financial-workspace project. The Android package is built automatically by GitHub Actions.
 
-## Install ORBIT on Android
+## Install ORBIT as a web app (Android)
+
+After the latest GitHub Pages deployment succeeds, open [ORBIT Wallet](https://dejachbirru-commits.github.io/orbit-wallet/) in **Chrome on Android**. Tap **Install ORBIT** in the page, or open Chrome's menu (⋮) and choose **Install app** / **Add to Home screen**. The installed web app opens in a standalone window. On iPhone or iPad, open the site in Safari, tap **Share**, then **Add to Home Screen**.
+
+The web app caches its application shell for offline startup, but blockchain balances, transactions, and connected services still require an internet connection. Do not assume offline financial data is current.
+
+## Install the Android APK
 
 **No Android Studio, coding, or command line is required.**
 
