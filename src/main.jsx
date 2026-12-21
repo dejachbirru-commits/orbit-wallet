@@ -1,6 +1,5 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import App from './App.jsx';
 import InstallApp from './InstallApp.jsx';
 import './style.css';
 
@@ -48,12 +47,35 @@ if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
-  createRoot(rootElement).render(
-    <OrbitErrorBoundary>
-      <InstallApp />
-      <App />
-    </OrbitErrorBoundary>
+  const root = createRoot(rootElement);
+  root.render(
+    <main style={{minHeight:'100vh',display:'grid',placeItems:'center',background:'#090d18',color:'#edf2ff',fontFamily:'system-ui,sans-serif'}}>
+      <section style={{textAlign:'center',padding:28}}>
+        <div style={{fontSize:28,fontWeight:800,letterSpacing:8}}>ORBIT</div>
+        <p style={{color:'#9eacc5'}}>Loading your wallet…</p>
+      </section>
+    </main>
   );
+  import('./App.jsx').then(({default: App}) => {
+    root.render(
+      <OrbitErrorBoundary>
+        <InstallApp />
+        <App />
+      </OrbitErrorBoundary>
+    );
+  }).catch((error) => {
+    console.error('ORBIT app bundle failed to load:', error);
+    root.render(
+      <main style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:24,background:'#090d18',color:'#edf2ff',fontFamily:'sans-serif'}}>
+        <section style={{maxWidth:440,padding:24,border:'1px solid #713d50',borderRadius:18,background:'#111a2b'}}>
+          <h1>ORBIT could not start</h1>
+          <p style={{color:'#b9c5d9'}}>The wallet app bundle did not load. Check your connection and retry.</p>
+          <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:12,color:'#ffb6c5'}}>{String(error?.message || error)}</pre>
+          <button onClick={() => window.location.reload()}>Retry</button>
+        </section>
+      </main>
+    );
+  });
 } else {
   document.body.innerHTML = '<main style="padding:24px;color:white;background:#090d18;font-family:sans-serif">ORBIT startup error: app root element is missing. Please reinstall the latest build.</main>';
 }
