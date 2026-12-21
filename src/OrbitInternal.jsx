@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {createClient} from '@supabase/supabase-js';
-import {RefreshCw,ShieldCheck,Store,ArrowLeftRight,Wallet,HandCoins} from 'lucide-react';
+import {RefreshCw,ShieldCheck,Store} from 'lucide-react';
 const db=createClient(import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgymszoif.supabase.co',import.meta.env.VITE_SUPABASE_ANON_KEY||'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const workspaces={
  Trade:['exchange_offer','Publish trade offer',true,'Offer goods, services, or ORB-denominated exchanges inside the ORBIT member network. A listing is not a settled trade.'],
