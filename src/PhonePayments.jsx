@@ -42,7 +42,7 @@ export default function PhonePayments(){
   if(!sourceName.trim()||!sourceOwner.trim())return setError('Enter the source institution or wallet name and the source account owner.');
   if(!recipientName.trim()||!recipient.trim())return setError('Enter the recipient account owner name and wallet ID, phone number or bank account reference.');
   if(method==='bank_account'&&!recipientInstitution.trim())return setError('Enter the destination bank name for a bank-account payout.');
-  if(!/^\\d+(\\.\\d{1,2})?$/.test(amount)||Number(amount)<=0)return setError('Enter a positive amount with no more than two decimal places.');
+  if(!/^\d+(\.\d{1,2})?$/.test(amount)||!Number.isFinite(Number(amount))||Number(amount)<=0)return setError('Enter a positive amount with no more than two decimal places.');
   setNotice('Source and destination details passed basic format checks. ORBIT has no enabled live route for this corridor. No transfer was created and no money moved. A contracted provider, verified source and beneficiary, and server-side quote are required.');
  }
  return <section className="phone-payments">
