@@ -33,16 +33,15 @@ class OrbitErrorBoundary extends React.Component {
   }
 }
 
-// Remove any old cache-first worker so the current Pages build is used.
+// Keep the web app installable and update its offline shell on GitHub Pages.
 if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
-  navigator.serviceWorker.getRegistrations()
-    .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
-    .catch((error) => console.warn('ORBIT service-worker cleanup:', error));
-  if ('caches' in window) {
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('orbit-')).map((key) => caches.delete(key))))
-      .catch((error) => console.warn('ORBIT cache cleanup:', error));
-  }
+  window.addEventListener('load', () => {
+    const base = import.meta.env.BASE_URL || './';
+    navigator.serviceWorker.register(`${base}sw.js`, {
+      scope: base,
+      updateViaCache: 'none'
+    }).catch((error) => console.warn('ORBIT offline support unavailable:', error));
+  }, { once: true });
 }
 
 const rootElement = document.getElementById('root');
