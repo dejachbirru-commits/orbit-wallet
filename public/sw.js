@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orbit-shell-v3';
+const CACHE_NAME = 'orbit-shell-v4';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './orbit-icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -25,7 +25,20 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  // Network-first keeps wallet code current while preserving a last-known shell offline.
+  // Hashed Vite assets are immutable: serve cached copies immediately on repeat visits.
+  if (url.pathname.includes('/assets/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok && response.type !== 'opaque') await cache.put(request, response.clone());
+      return response;
+    })());
+    return;
+  }
+
+  // Keep navigations fresh, with the last known app shell as an offline fallback.
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
@@ -40,17 +53,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache only successful same-origin GET responses; refresh them from the network first.
+  // For other same-origin resources, return cache immediately and refresh in the background.
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    try {
-      const response = await fetch(request);
-      if (response.ok && response.type !== 'opaque') await cache.put(request, response.clone());
+    const cached = await cache.match(request);
+    const refresh = fetch(request).then((response) => {
+      if (response.ok && response.type !== 'opaque') cache.put(request, response.clone());
       return response;
-    } catch {
-      const cached = await cache.match(request);
-      if (cached) return cached;
-      throw new Error('ORBIT resource is unavailable offline.');
-    }
+    }).catch(() => cached);
+    return cached || await refresh;
   })());
 });
