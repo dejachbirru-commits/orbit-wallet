@@ -4,6 +4,7 @@ import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard,
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
 const OrbitConnect = lazy(() => import('./OrbitConnect.jsx'));
 const OrbitInternal = lazy(() => import('./OrbitInternal.jsx'));
+const OrbitTransfers = lazy(() => import('./OrbitTransfers.jsx'));
 const ChapaPayments = lazy(() => import('./ChapaPayments.jsx'));
 const PhonePayments = lazy(() => import('./PhonePayments.jsx'));
 
@@ -40,7 +41,7 @@ export default function App() {
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger /></Suspense>}
         {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}
-        {tab === 'Transfers' && <section className="card"><h2>Internal and external transfers</h2><p>Member-to-member transfer requests are available in the ORBIT World workspace. Atomic ORB settlement remains gated until funded member balances and ledger posting are enabled.</p><p className="muted">No bank, mobile-money or cash settlement provider is activated in this environment.</p><button className="primary" onClick={() => openTab('Market')}>Open ORBIT World</button></section>}
+        {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
         {tab === 'Receive' && <Suspense fallback={<p className="loading-panel">Opening receiving workspace…</p>}><OrbitInternal tab="Receive" /></Suspense>}
         {tab === 'Payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><ChapaPayments /></Suspense>}
         {tab === 'Phone payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><PhonePayments /></Suspense>}
