@@ -228,7 +228,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   </section>;
 
   return <section className="orbit-ledger">
-    <div className="orbit-ledger-head"><div><h2>ORBIT General Ledger</h2><p className="muted">Owner-scoped accounts · balanced journal posting · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
+    <div className="orbit-ledger-head"><div><h2>ORBIT General Ledger</h2><p className="muted">Owner-scoped chart of accounts · multi-line double-entry journals · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className="orbit-account-actions" aria-label="Wallet actions">
