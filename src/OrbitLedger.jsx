@@ -10,7 +10,22 @@ const supabase = configured ? createClient(supabaseUrl, supabaseAnonKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 }) : null;
 
-const TYPES = ['personal','business','savings','investment','project','humanitarian','community','trade','lending','borrowing','treasury','escrow'];
+const TYPES = ['cash','bank','mobile_money','accounts_receivable','inventory','fixed_asset','prepaid_expense','loan_receivable','accounts_payable','customer_funds','loan_payable','equity','capital','retained_earnings','sales_revenue','service_revenue','advertising_revenue','commission_income','interest_income','donation_income','grant_income','other_income','operating_expense','entertainment','marketing','advertising','payroll','rent','utilities','travel','fees','taxes','takedown','refunds','other_expense','clearing','suspense','reserves','custom','personal','business','savings','investment','project','humanitarian','community','trade','lending','borrowing','treasury','escrow'];
+const ACCOUNT_CLASSES = ['asset','liability','equity','income','expense'];
+const DEFAULT_CLASS_BY_TYPE = {
+  cash:'asset', bank:'asset', mobile_money:'asset', accounts_receivable:'asset',
+  inventory:'asset', fixed_asset:'asset', prepaid_expense:'asset', loan_receivable:'asset',
+  personal:'liability', business:'liability', savings:'liability', customer_funds:'liability',
+  accounts_payable:'liability', loan_payable:'liability', borrowing:'liability', escrow:'liability',
+  equity:'equity', capital:'equity', retained_earnings:'equity',
+  sales_revenue:'income', service_revenue:'income', advertising_revenue:'income',
+  commission_income:'income', interest_income:'income', donation_income:'income',
+  grant_income:'income', other_income:'income',
+  operating_expense:'expense', entertainment:'expense', marketing:'expense', advertising:'expense',
+  payroll:'expense', rent:'expense', utilities:'expense', travel:'expense', fees:'expense',
+  taxes:'expense', takedown:'expense', refunds:'expense', other_expense:'expense'
+};
+const defaultNormalBalance = accountClass => ['liability','equity','income'].includes(accountClass) ? 'credit' : 'debit';
 const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD','ORB'];
 const CURRENCY_EXPONENT = { JPY: 0 }; // Other supported currencies use two minor-unit decimal places.
 const formatMinor = (value, code) => {
@@ -26,7 +41,11 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   const [accounts, setAccounts] = useState([]);
   const [entries, setEntries] = useState([]);
   const [name, setName] = useState('ORBIT Wallet');
-  const [type, setType] = useState('personal');
+  const [type, setType] = useState('cash');
+  const [accountClass, setAccountClass] = useState('asset');
+  const [normalBalance, setNormalBalance] = useState('debit');
+  const [accountCode, setAccountCode] = useState('');
+  const [journalLines, setJournalLines] = useState([{accountId:'',side:'debit',amount:''},{accountId:'',side:'credit',amount:''}]);
   const [accountCurrency, setAccountCurrency] = useState('ORB');
   const [ledgerCurrency, setLedgerCurrency] = useState('ETB');
   const [debitAccount, setDebitAccount] = useState('');
@@ -44,7 +63,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   const loadData = useCallback(async () => {
     if (!supabase) return;
     const [a, e] = await Promise.all([
-      supabase.from('orbit_account_balances').select('account_id,name,account_type,currency_code,status,net_debit_minor,posted_entry_count').order('name',{ascending:true}),
+      supabase.from('orbit_account_balances').select('account_id,name,account_type,account_class,normal_balance,account_code,currency_code,status,net_debit_minor,posted_entry_count').order('name',{ascending:true}),
       supabase.from('orbit_journal_entries').select('id,reference,description,currency_code,status,created_at,posted_at').order('created_at',{ascending:false}).limit(20)
     ]);
     if (a.error) throw a.error;
@@ -103,7 +122,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
       const {data:{user},error:userError} = await supabase.auth.getUser();
       if (userError) throw userError;
       if (!user) throw new Error('Your ORBIT session has expired. Sign in again.');
-      if (accountCurrency === 'ORB') {
+      if (accountCurrency === 'ORB' && type === 'personal') {
         const {data:existing,error:lookupError} = await supabase.from('orbit_accounts')
           .select('id').eq('owner_id',user.id).eq('currency_code','ORB').eq('status','active').limit(1);
         if (lookupError) throw lookupError;
@@ -114,35 +133,67 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
         }
       }
       const {error:insertError} = await supabase.from('orbit_accounts').insert({
-        owner_id:user.id, name:name.trim(), account_type:type, currency_code:accountCurrency,
+        owner_id:user.id, name:name.trim(), account_type:type, account_class:accountClass, normal_balance:normalBalance, account_code:accountCode.trim() || null, currency_code:accountCurrency,
         ...(accountCurrency === 'ORB' ? {metadata:{unit:'internal_ORB',opening_balance_minor:0}} : {})
       });
       if (insertError) throw insertError;
-      setName(accountCurrency === 'ORB' ? 'ORBIT Wallet' : '');
+      setName(accountCurrency === 'ORB' && type === 'personal' ? 'ORBIT Wallet' : '');
+      setAccountCode('');
       await loadData();
-      setNotice(accountCurrency === 'ORB'
+      setNotice(accountCurrency === 'ORB' && type === 'personal'
         ? 'Your ORBIT wallet was created with a zero opening balance. No ORB has been issued or credited.'
-        : 'Account created in the ORBIT ledger.');
+        : 'Ledger account created with a zero opening balance. Record its first real transaction through a balanced journal entry.');
     } catch(e) { setError(e.message || 'Account creation failed.'); }
     finally { setBusy(false); }
   }
 
+  function updateJournalLine(index, patch) {
+    setJournalLines(current => current.map((line, i) => i === index ? {...line, ...patch} : line));
+  }
+
+  function addJournalLine() {
+    setJournalLines(current => [...current, {accountId:'',side:'debit',amount:''}]);
+  }
+
+  function removeJournalLine(index) {
+    setJournalLines(current => current.length <= 2 ? current : current.filter((_, i) => i !== index));
+  }
+
   async function postTransfer(event) {
     event.preventDefault(); setError(''); setNotice('');
-    if (!debitAccount || !creditAccount || debitAccount === creditAccount) return setError('Choose two different accounts.');
-    let minor;
+    if (journalLines.length < 2) return setError('A journal entry needs at least two lines.');
+    let debitTotal = 0n;
+    let creditTotal = 0n;
+    let pLines;
     try {
-      const exactMinor = parseMinorUnits(amount, CURRENCY_EXPONENT[ledgerCurrency] ?? 2);
-      if (exactMinor > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Amount exceeds the supported ledger limit.');
-      minor = Number(exactMinor);
+      pLines = journalLines.map((line, index) => {
+        if (!line.accountId) throw new Error(`Choose an account for journal line ${index + 1}.`);
+        if (!matchingAccounts.some(account => account.id === line.accountId)) throw new Error('Every journal line must use an active account in the selected currency.');
+        const minor = parseMinorUnits(line.amount, CURRENCY_EXPONENT[ledgerCurrency] ?? 2);
+        if (minor <= 0n) throw new Error(`Enter a positive amount for journal line ${index + 1}.`);
+        if (minor > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('A journal line exceeds the supported amount limit.');
+        if (line.side === 'debit') debitTotal += minor;
+        else creditTotal += minor;
+        return {
+          account_id:line.accountId,
+          debit_minor:line.side === 'debit' ? minor.toString() : '0',
+          credit_minor:line.side === 'credit' ? minor.toString() : '0',
+          memo:description.trim()
+        };
+      });
     } catch (e) {
-      return setError(e.message || 'Enter a valid positive amount for this currency.');
+      return setError(e.message || 'Check the journal lines and amounts.');
+    }
+    if (debitTotal <= 0n || debitTotal !== creditTotal) {
+      return setError('The journal must balance exactly: total debits must equal total credits.');
     }
     if (!reference.trim()) return setError('Enter a unique journal reference.');
     setBusy(true);
     let entryId;
     try {
-      const {data:{user}} = await supabase.auth.getUser();
+      const {data:{user},error:authError} = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error('Your ORBIT session has expired. Sign in again.');
       const {data:header,error:headerError} = await supabase.from('orbit_journal_entries').insert({
         owner_id:user.id, reference:reference.trim(), description:description.trim(), currency_code:ledgerCurrency
       }).select('id').single();
@@ -150,17 +201,15 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
       entryId = header.id;
       const {error:postError} = await supabase.rpc('orbit_post_journal_entry', {
         p_entry_id:entryId,
-        p_lines:[
-          {account_id:debitAccount,debit_minor:minor,credit_minor:0,memo:description.trim()},
-          {account_id:creditAccount,debit_minor:0,credit_minor:minor,memo:description.trim()}
-        ]
+        p_lines:pLines
       });
       if (postError) throw postError;
-      setAmount(''); setReference(''); setDescription('');
+      setJournalLines([{accountId:'',side:'debit',amount:''},{accountId:'',side:'credit',amount:''}]);
+      setReference(''); setDescription('');
       await loadData();
-      setNotice('Balanced journal entry posted atomically.');
+      setNotice('Balanced multi-line journal entry posted. All debits and credits were checked by the database.');
     } catch(e) {
-      setError((e.message || 'Posting failed.') + (entryId ? ' The draft header was retained; no partial ledger lines should have been committed.' : ''));
+      setError((e.message || 'Posting failed.') + (entryId ? ' The draft header was retained for review; the database did not post partial ledger lines.' : ''));
     } finally { setBusy(false); }
   }
 
@@ -172,14 +221,14 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   }
 
   if (!configured) return <section className="card orbit-ledger">
-    <h2>ORBIT Universal Ledger</h2>
+    <h2>ORBIT General Ledger</h2>
     <p>Secure multi-account ledger workspace. Add the project's public publishable/anon key to activate authentication and persistent accounts.</p>
     <p className="muted">Required build settings: <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>. Never put a service-role key in browser settings.</p>
     <p className="muted">Apply all SQL migrations in <code>supabase/migrations</code> before enabling this module.</p>
   </section>;
 
   return <section className="orbit-ledger">
-    <div className="orbit-ledger-head"><div><h2>ORBIT Universal Ledger</h2><p className="muted">Owner-scoped accounts · balanced journal posting · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
+    <div className="orbit-ledger-head"><div><h2>ORBIT General Ledger</h2><p className="muted">Owner-scoped chart of accounts · multi-line double-entry journals · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className="orbit-account-actions" aria-label="Wallet actions">
@@ -216,23 +265,34 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
         <form className="card" onSubmit={createAccount}>
           <h3>Create your ORBIT wallet or another account</h3>
           <label>Account name</label><input value={name} onChange={e=>setName(e.target.value)} maxLength="120" required placeholder={accountCurrency === "ORB" ? "ORBIT Wallet" : "e.g. Family savings"}/>
-          <label>Account type</label><select value={type} onChange={e=>setType(e.target.value)}>{TYPES.map(x=><option key={x} value={x}>{x}</option>)}</select>
+          <label>Account category</label><select value={type} onChange={e=>{const nextType=e.target.value;const nextClass=DEFAULT_CLASS_BY_TYPE[nextType] || accountClass;setType(nextType);setAccountClass(nextClass);setNormalBalance(defaultNormalBalance(nextClass));}}>{TYPES.map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select>
+          <label>Accounting class</label><select value={accountClass} onChange={e=>{setAccountClass(e.target.value);setNormalBalance(["liability","equity","income"].includes(e.target.value) ? "credit" : "debit");}}>{ACCOUNT_CLASSES.map(x=><option key={x} value={x}>{x}</option>)}</select>
+          <label>Normal balance</label><select value={normalBalance} onChange={e=>setNormalBalance(e.target.value)}><option value="debit">Debit</option><option value="credit">Credit</option></select>
+          <label>Account code (optional)</label><input value={accountCode} onChange={e=>setAccountCode(e.target.value)} maxLength="40" placeholder="e.g. 6100" />
           <label>Currency</label><select value={accountCurrency} onChange={e=>setAccountCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
           <button className="primary" disabled={busy}>Create account</button>
         </form>
         <form className="card" onSubmit={postTransfer}>
           <h3>Post balanced journal entry</h3>
           <label>Currency</label><select value={ledgerCurrency} onChange={e=>setLedgerCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
-          <label>Debit account</label><select required value={debitAccount} onChange={e=>setDebitAccount(e.target.value)}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          <label>Credit account</label><select required value={creditAccount} onChange={e=>setCreditAccount(e.target.value)}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          <label>Amount ({ledgerCurrency})</label><input type="number" min="0.01" step={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "1" : "0.01"} required value={amount} onChange={e=>setAmount(e.target.value)} placeholder={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "e.g. 125" : "e.g. 125.00"}/>
+          <h4>Journal lines</h4>
+          {journalLines.map((line,index)=><div className="orbit-journal-line" key={index}>
+            <label>Account · line {index + 1}</label>
+            <select required value={line.accountId} onChange={e=>updateJournalLine(index,{accountId:e.target.value})}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.account_code ? a.account_code + ' · ' : ''}{a.name} ({a.account_class})</option>)}</select>
+            <label>Entry side</label>
+            <select value={line.side} onChange={e=>updateJournalLine(index,{side:e.target.value})}><option value="debit">Debit</option><option value="credit">Credit</option></select>
+            <label>Amount ({ledgerCurrency})</label>
+            <input type="number" min="0.01" step={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "1" : "0.01"} required value={line.amount} onChange={e=>updateJournalLine(index,{amount:e.target.value})} placeholder={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "e.g. 125" : "e.g. 125.00"}/>
+            <button type="button" onClick={()=>removeJournalLine(index)} disabled={journalLines.length <= 2}>Remove line</button>
+          </div>)}
+          <button type="button" onClick={addJournalLine}>Add journal line</button>
           <label>Unique reference</label><input required value={reference} onChange={e=>setReference(e.target.value)} placeholder="ORBIT-2026-0001"/>
           <label>Description</label><input value={description} onChange={e=>setDescription(e.target.value)} maxLength="500"/>
           <button className="primary" disabled={busy || matchingAccounts.length < 2}>Post journal entry</button>
           <p className="muted">Posting runs through the database transaction. Enter normal currency amounts; ORBIT converts them to exact integer minor units before posting.</p>
         </form>
       </div>
-      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_type} · {a.currency_code} · {a.status}</span><span>Ledger balance: {formatMinor(-Number(a.net_debit_minor), a.currency_code)} {a.currency_code} · {a.posted_entry_count} posted entries</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
+      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_code ? a.account_code + ' · ' : ''}{a.account_type.replaceAll('_',' ')} · {a.account_class} · {a.currency_code} · {a.status}</span><span>Ledger balance: {formatMinor(a.normal_balance === 'credit' ? -Number(a.net_debit_minor) : Number(a.net_debit_minor), a.currency_code)} {a.currency_code} · {a.account_class} · {a.normal_balance}-normal · {a.posted_entry_count} posted entries</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
       <div className="card orbit-ledger-list"><h3>Recent journal entries</h3>{entries.length ? entries.map(e=><article key={e.id}><b>{e.reference}</b><span>{e.description || 'No description'} · {e.currency_code} · {e.status}</span><small>{new Date(e.created_at).toLocaleString()}</small></article>) : <p className="muted">No journal entries yet.</p>}</div>
     </>}
   </section>;
