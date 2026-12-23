@@ -15,6 +15,7 @@ const OrbitTransfers = lazy(() => import('./OrbitTransfers.jsx'));
 const ChapaPayments = lazy(() => import('./ChapaPayments.jsx'));
 const OrbitGlobalCommerce = lazy(() => import('./OrbitGlobalCommerce.jsx'));
 const PhonePayments = lazy(() => import('./PhonePayments.jsx'));
+const PhoneAddress = lazy(() => import('./PhoneAddress.jsx'));
 const OrbitExchange = lazy(() => import('./OrbitExchange.jsx'));
 
 const NAV = [
@@ -28,6 +29,7 @@ const NAV = [
   { label: 'Receive', icon: ArrowDownToLine },
   { label: 'Payments', icon: CreditCard },
   { label: 'Phone payments', icon: RefreshCw },
+  { label: 'Phone address', icon: CreditCard },
   { label: 'Messages', icon: Globe2 },
   { label: 'Lending', icon: Handshake },
   { label: 'Approvals', icon: ShieldCheck },
@@ -158,6 +160,7 @@ export default function App() {
         {tab === 'Receive' && <Suspense fallback={<p className="loading-panel">Opening receiving workspace…</p>}><OrbitInternal tab="Receive" /></Suspense>}
         {tab === 'Payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><ChapaPayments /></Suspense>}
         {tab === 'Phone payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><PhonePayments /></Suspense>}
+        {tab === 'Phone address' && <Suspense fallback={<p className="loading-panel">Opening phone verification…</p>}><PhoneAddress session={session} /></Suspense>}
         {tab === 'Lending' && <Suspense fallback={<p className="loading-panel">Opening lending workspace…</p>}><OrbitInternal tab="Lending" /></Suspense>}
         {['Messages', 'Approvals'].includes(tab) && <Suspense fallback={<p className="loading-panel">Opening ORBIT network…</p>}><OrbitConnect key={tab} initialTab={tab} /></Suspense>}
         <section className="card" style={{ marginTop: 20 }}><h3><ShieldCheck size={17}/> ORBIT service status</h3><p>Sepolia and Bitcoin testnet customer flows remain excluded. ORB is an internal unit. The ETB 795 reference quote is indicative only; it is not a live executable exchange rate. Planned treasury allocation is not a spendable balance.</p><p className="muted">Live cash settlement, external transfers and lending disbursement require authorized partners, required approvals, verified funds and successful end-to-end tests.</p></section>
