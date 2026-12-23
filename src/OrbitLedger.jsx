@@ -137,12 +137,12 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
         ...(accountCurrency === 'ORB' ? {metadata:{unit:'internal_ORB',opening_balance_minor:0}} : {})
       });
       if (insertError) throw insertError;
-      setName(accountCurrency === 'ORB' ? 'ORBIT Wallet' : '');
+      setName(accountCurrency === 'ORB' && type === 'personal' ? 'ORBIT Wallet' : '');
       setAccountCode('');
       await loadData();
-      setNotice(accountCurrency === 'ORB'
+      setNotice(accountCurrency === 'ORB' && type === 'personal'
         ? 'Your ORBIT wallet was created with a zero opening balance. No ORB has been issued or credited.'
-        : 'Account created in the ORBIT ledger.');
+        : 'Ledger account created with a zero opening balance. Record its first real transaction through a balanced journal entry.');
     } catch(e) { setError(e.message || 'Account creation failed.'); }
     finally { setBusy(false); }
   }
