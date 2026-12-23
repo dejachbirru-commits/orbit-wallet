@@ -6,6 +6,7 @@ import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard,
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
 const OrbitRevenueEngine = lazy(() => import('./OrbitRevenueEngine.jsx'));
+const OrbitSecurityCenter = lazy(() => import('./OrbitSecurityCenter.jsx'));
 const OrbitConnect = lazy(() => import('./OrbitConnect.jsx'));
 const OrbitInternal = lazy(() => import('./OrbitInternal.jsx'));
 const OrbitTransfers = lazy(() => import('./OrbitTransfers.jsx'));
@@ -27,7 +28,8 @@ const NAV = [
   { label: 'Lending', icon: Handshake },
   { label: 'Approvals', icon: ShieldCheck },
   { label: 'ORBIT Ledger', icon: Landmark },
-  { label: 'Revenue Engine', icon: Landmark }
+  { label: 'Revenue Engine', icon: Landmark },
+  { label: 'Security', icon: ShieldCheck }
 ];
 const MOBILE_PRIMARY = ['Home', 'Accounts', 'Market', 'Transfers'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
@@ -41,6 +43,9 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState('');
+  const [mfaChecking, setMfaChecking] = useState(false);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaCheckError, setMfaCheckError] = useState('');
   const [tab, setTab] = useState('Home');
   const [notice, setNotice] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
@@ -65,6 +70,32 @@ export default function App() {
     return () => { alive = false; subscription.unsubscribe(); };
   }, []);
 
+
+  useEffect(() => {
+    if (!session?.access_token) {
+      setMfaRequired(false);
+      setMfaChecking(false);
+      setMfaCheckError('');
+      return;
+    }
+    let active = true;
+    setMfaChecking(true);
+    setMfaCheckError('');
+    authClient.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        setMfaCheckError(error.message || 'Could not verify your authentication level.');
+        return;
+      }
+      setMfaRequired(data?.nextLevel === 'aal2' && data?.currentLevel !== 'aal2');
+    }).catch((error) => {
+      if (active) setMfaCheckError(error.message || 'Could not verify your authentication level.');
+    }).finally(() => {
+      if (active) setMfaChecking(false);
+    });
+    return () => { active = false; };
+  }, [session?.access_token]);
+
   async function signOut() {
     setAuthError('');
     const { error } = await authClient.auth.signOut();
@@ -78,6 +109,10 @@ export default function App() {
     <OrbitAuthGate title="Welcome to ORBIT" description="Sign in or create your ORBIT member account to access the wallet, accounts, marketplace and transfers." onAuthenticated={setSession} />
   </div>;
 
+
+  if (mfaChecking) return <main className="orbit-auth-loading"><p>Checking your additional account protection…</p></main>;
+  if (mfaCheckError) return <main className="orbit-auth-loading"><section className="card"><h2>Security check unavailable</h2><p>{mfaCheckError}</p><button type="button" onClick={signOut}>Sign out</button></section></main>;
+  if (mfaRequired) return <Suspense fallback={<main className="orbit-auth-loading"><p>Opening secure verification…</p></main>}><OrbitSecurityCenter session={session} requireMfa onVerified={() => setMfaRequired(false)} /></Suspense>;
   return (
     <div className="layout">
       <main>
@@ -89,6 +124,7 @@ export default function App() {
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'Revenue Engine' && <Suspense fallback={<p className="loading-panel">Opening private revenue console…</p>}><OrbitRevenueEngine session={session} /></Suspense>}
+        {tab === 'Security' && <Suspense fallback={<p className="loading-panel">Opening security centre…</p>}><OrbitSecurityCenter session={session} /></Suspense>}
         {tab === 'Prosperity' && <Suspense fallback={<p className="loading-panel">Opening community prosperity hub…</p>}><OrbitInternal tab="Aid" /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
