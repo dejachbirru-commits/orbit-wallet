@@ -17,6 +17,8 @@ alter table public.orbit_currency_registry
   drop constraint if exists orbit_currency_registry_reserve_target_currency_check;
 alter table public.orbit_currency_registry
   add constraint orbit_currency_registry_reserve_target_currency_check check (reserve_target_currency = 'ETB');
+alter table public.orbit_currency_registry
+  drop constraint if exists orbit_orb_reserve_not_overstated;
 
 update public.orbit_currency_registry
    set unit_backing_currency = 'ETB',
