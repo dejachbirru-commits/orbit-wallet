@@ -10,18 +10,20 @@ alter table public.orbit_currency_registry
 alter table public.orbit_currency_registry
   drop constraint if exists orbit_currency_registry_circulating_supply_units_check;
 
-alter table public.orbit_currency_registry
-  add constraint orbit_currency_registry_max_supply_units_check
-    check (max_supply_units = 3000000000000),
-  add constraint orbit_currency_registry_circulating_supply_units_check
-    check (circulating_supply_units >= 0 and circulating_supply_units <= max_supply_units);
-
+-- Normalize the existing ORB registry row before adding the stricter checks.
+-- Adding the max-supply check first would reject a legacy row still capped at 1T.
 update public.orbit_currency_registry
    set max_supply_units = 3000000000000,
        issuance_enabled = false,
        framework_status = 'active',
        updated_at = now()
  where currency_code = 'ORB';
+
+alter table public.orbit_currency_registry
+  add constraint orbit_currency_registry_max_supply_units_check
+    check (max_supply_units = 3000000000000),
+  add constraint orbit_currency_registry_circulating_supply_units_check
+    check (circulating_supply_units >= 0 and circulating_supply_units <= max_supply_units);
 
 -- The constitution is a singleton. Its row can be read by its owner but cannot
 -- be updated or deleted through normal application/database roles.
