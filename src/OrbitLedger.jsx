@@ -106,8 +106,8 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   useEffect(() => {
     if (!session) { setAccounts([]); setEntries([]); setOpeningSupply(null); return; }
     loadData().catch(e => setError(e.message || 'Could not load ORBIT ledger data.'));
-    supabase.from('orbit_treasury_issuances').select('id,issuance_code,currency_code,amount_minor,journal_entry_id,created_at').eq('owner_id',session.user.id).maybeSingle()
-      .then(({data,error:issueError}) => { if (!issueError) setOpeningSupply(data || null); });
+    supabase.from('orbit_internal_monetary_lock').select('*').eq('owner_id',session.user.id).maybeSingle()
+      .then(({data,error:lockError}) => { if (!lockError) setOpeningSupply(data || null); });
   }, [session, loadData]);
 
   const matchingAccounts = useMemo(
@@ -268,28 +268,41 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
 
   async function activateOpeningSupply() {
     if (!session || supplyBusy || openingSupply) return;
-    const confirmed = window.confirm('Initialize the one-time 1,000,000,000,000 ORB internal opening-supply ledger entry? This is not ETB, cash, reserves, or customer wallet funds.');
+    const confirmed = window.confirm('Lock ORBIT internal monetary settings permanently: 3,000,000,000,000 ORB total supply, allocated once to your primary ORBIT wallet, with an internal reference of ETB 795 per ORB? This is an internal ORBIT ledger denomination, not external cash or redemption.');
     if (!confirmed) return;
     setSupplyBusy(true); setError(''); setNotice('');
     try {
-      const {data,error:rpcError} = await supabase.rpc('orbit_initialize_opening_supply');
+      const {data:rpcRows,error:rpcError} = await supabase.rpc('orbit_lock_internal_monetary_system');
       if (rpcError) throw rpcError;
-      const {data:verified,error:verifyError} = await supabase.from('orbit_treasury_issuances')
-        .select('id,issuance_code,currency_code,amount_minor,journal_entry_id,created_at')
-        .eq('owner_id',session.user.id).maybeSingle();
-      if (verifyError) throw verifyError;
-      if (!verified || !data?.length || verified.journal_entry_id !== data[0].journal_id || verified.amount_minor !== data[0].amount_minor) {
-        throw new Error('The database did not return a matching saved issuance record. Treat the supply as unverified.');
+      const {data:locked,error:lockError} = await supabase.from('orbit_internal_monetary_lock')
+        .select('*').eq('owner_id',session.user.id).maybeSingle();
+      if (lockError) throw lockError;
+      const rpcRow = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+      if (!locked || !rpcRow || locked.personal_wallet_account_id !== rpcRow.personal_wallet_account_id ||
+          locked.personal_allocation_journal_id !== rpcRow.personal_allocation_journal_id ||
+          Number(locked.fixed_total_supply_units) !== 3000000000000 ||
+          Number(locked.fixed_personal_allocation_units) !== 3000000000000 ||
+          Number(locked.internal_reference_rate) !== 795) {
+        throw new Error('The immutable monetary lock could not be verified against the database response.');
       }
-      const {data:entry,error:entryError} = await supabase.from('orbit_journal_entries')
-        .select('id,reference,status,currency_code,posted_at').eq('id',verified.journal_entry_id).maybeSingle();
+      const [{data:entry,error:entryError},{data:walletBalance,error:balanceError}] = await Promise.all([
+        supabase.from('orbit_journal_entries').select('id,reference,status,currency_code,posted_at')
+          .eq('id',locked.personal_allocation_journal_id).maybeSingle(),
+        supabase.from('orbit_account_balances')
+          .select('account_id,normal_balance,total_debits_minor,total_credits_minor')
+          .eq('account_id',locked.personal_wallet_account_id).maybeSingle()
+      ]);
       if (entryError) throw entryError;
-      if (!entry || entry.status !== 'posted' || entry.currency_code !== 'ORB') throw new Error('The saved opening journal could not be verified as posted.');
-      setOpeningSupply(verified);
+      if (balanceError) throw balanceError;
+      if (!entry || entry.status !== 'posted' || entry.currency_code !== 'ORB' || !walletBalance ||
+          BigInt(walletBalance.total_credits_minor || 0) - BigInt(walletBalance.total_debits_minor || 0) !== 300000000000000n) {
+        throw new Error('The 3-trillion ORB personal allocation is not yet verified as a posted wallet balance.');
+      }
+      setOpeningSupply(locked);
       await loadData();
-      setNotice('Opening supply verified in the ORBIT database: 1,000,000,000,000 internal ORB. This is not a customer wallet credit or fiat reserve.');
+      setNotice('ORBIT internal monetary constitution locked and verified: 3 trillion ORB allocated to your primary wallet. The ETB 795 figure is the fixed internal reference denomination.');
     } catch(e) {
-      setError((e.message || 'Opening supply initialization failed.') + ' If the migration is not applied yet, apply it in Supabase SQL Editor, then retry.');
+      setError((e.message || 'Internal monetary lock failed.') + ' Confirm that the new migration is applied in Supabase and that your session has the required authenticator assurance level.');
     } finally { setSupplyBusy(false); }
   }
 
@@ -342,11 +355,18 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
       <p className="muted">Authentication is handled by your configured Supabase project. Enable email authentication and configure its confirmation policy in Supabase.</p>
     </form> : <>
       <div className="card orbit-ledger-list">
-        <h3>Official ORBIT opening supply</h3>
-        <p className="muted">One-time internal ORB control-ledger issuance. It does not create ETB, external reserves, redemption rights, or spendable member balances.</p>
-        {openingSupply && treasuryAccount && <article className="orbit-treasury-balance"><b>Treasury ledger balance</b><strong>{formatMinor(treasuryBalanceMinor, 'ORB')} ORB</strong><span>Verified from posted ledger lines · {treasuryAccount.name}</span><small>This is an internal treasury control balance, not a customer wallet balance or externally backed funds.</small></article>}
-        {openingSupply ? <article><b>1,000,000,000,000 ORB · INITIALIZED</b><span>Reference: {openingSupply.issuance_code}</span><span>Database record: {openingSupply.id}</span><span>Journal: {openingSupply.journal_entry_id}</span><small>{new Date(openingSupply.created_at).toLocaleString()}</small></article> :
-          <><p className="muted">Not yet confirmed for this account. Apply the opening-supply SQL migration in Supabase before activating.</p><button type="button" className="primary" onClick={activateOpeningSupply} disabled={supplyBusy}>{supplyBusy ? 'Verifying ledger issuance…' : 'Initialize 1 trillion ORB opening supply'}</button></>}
+        <h3>ORBIT internal monetary constitution</h3>
+        <p className="muted">A one-time, immutable internal ORB configuration with a balanced personal-wallet allocation. This is an ORBIT ledger denomination, not external cash or a redemption promise.</p>
+        {openingSupply ? <article>
+          <b>3,000,000,000,000 ORB · LOCKED</b>
+          <span>Personal allocation: 3,000,000,000,000 ORB</span>
+          <span>Internal reference: 1 ORB = ETB 795</span>
+          <span>Primary wallet: {openingSupply.personal_wallet_account_id}</span>
+          <span>Allocation journal: {openingSupply.personal_allocation_journal_id}</span>
+          <small>Locked at {new Date(openingSupply.locked_at).toLocaleString()}. Ordinary application updates and deletion are blocked.</small>
+        </article> :
+          <><p className="muted">Not yet locked. Apply the immutable internal monetary constitution migration in Supabase, then activate it once from this signed-in owner session.</p>
+          <button type="button" className="primary" onClick={activateOpeningSupply} disabled={supplyBusy}>{supplyBusy ? 'Locking and verifying internal ledger…' : 'Lock 3 trillion ORB and allocate to my wallet'}</button></>}
       </div>
       <div className="orbit-ledger-stats"><article><small>ACCOUNTS</small><strong>{accounts.length}</strong></article><article><small>POSTED ENTRIES</small><strong>{entries.filter(e=>e.status==='posted').length}</strong></article><article><small>SESSION</small><strong>Secure</strong></article></div>
       <div className="orbit-ledger-grid">
