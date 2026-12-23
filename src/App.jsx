@@ -31,9 +31,6 @@ export default function App() {
 
   return (
     <div className="layout">
-      <aside><div className="brand"><Globe2 /><b>ORBIT</b></div><nav aria-label="Main navigation">
-        {NAV.map(({ label, icon: Icon }) => <button key={label} className={tab === label ? 'selected' : ''} onClick={() => openTab(label)}><Icon size={16} /> {label}</button>)}
-      </nav><div className="muted" style={{ padding: 12, fontSize: 12 }}>ORBIT World · Internal member economy</div></aside>
       <main>
         <header><div><small>ORBIT WORLD FINANCIAL NETWORK</small><h1>{tab}</h1></div><span aria-label="Current environment">Internal marketplace stage</span></header>
         <section className="bank-welcome"><div><span className="bank-eyebrow">ONE FINANCIAL WORKSPACE</span><h2>Your money. Your world.</h2><p>Build your member economy with ORB listings, account records and secure financial workflows.</p></div><div className="bank-seal"><Globe2 size={48}/><span>ORBIT</span><small>YOUR WORLD</small></div></section>
