@@ -46,16 +46,13 @@ export default function OrbitSecurityCenter({ session, requireMfa = false, requi
   async function beginEnrollment() {
     setBusy(true); setError(''); setNotice('');
     try {
-      const { data: existing, error: listError } = await db.auth.mfa.listFactors();
-      if (listError) throw listError;
-      for (const factor of (existing?.totp || []).filter(f => f.status !== 'verified')) {
-        const { error: removeError } = await db.auth.mfa.unenroll({ factorId: factor.id });
-        if (removeError) throw new Error('ORBIT could not clear an unfinished authenticator setup. Sign out and sign back in, then retry. Details: ' + removeError.message);
-      }
+      const { data: cleanup, error: cleanupError } = await db.functions.invoke('orbit-cleanup-unverified-mfa', { body: {} });
+      if (cleanupError) throw new Error('ORBIT could not safely clear the unfinished authenticator setup. ' + cleanupError.message);
+      if (cleanup?.error) throw new Error(cleanup.error);
       const { data: remaining, error: refreshError } = await db.auth.mfa.listFactors();
       if (refreshError) throw refreshError;
-      if ((remaining?.totp || []).some(f => f.status !== 'verified')) {
-        throw new Error('An unfinished authenticator record is still present. Please retry setup or contact ORBIT support; do not delete a verified factor.');
+      if ((remaining?.totp || []).some(f => f.status !== 'verified' && f.friendly_name === 'ORBIT Wallet')) {
+        throw new Error('An unfinished ORBIT authenticator record is still present. No verified factor was changed; please retry in a moment.');
       }
       const { data, error: enrollError } = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'ORBIT Wallet' });
       if (enrollError) throw enrollError;
