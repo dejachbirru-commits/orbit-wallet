@@ -650,3 +650,26 @@ body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#0
 .orbit-journal-line{display:grid;gap:8px;margin:12px 0;padding:14px;border:1px solid var(--border,#d6dce4);border-radius:14px;background:var(--card,#fff)}
 .orbit-journal-line button{justify-self:start}
 .orbit-ledger h4{margin:14px 0 6px}
+
+/* ORBIT adaptive trust engine */
+.orbit-trust-engine{display:grid;gap:16px;margin-top:18px}
+.orbit-trust-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:22px;border:1px solid var(--border,#d6dce4);border-radius:18px;background:linear-gradient(120deg,#14243b,#263e62);color:#f5f8ff}
+.orbit-trust-hero span{font-size:10px;letter-spacing:1.5px;color:#b9c9ed}
+.orbit-trust-hero h2{margin:8px 0;font-size:24px}
+.orbit-trust-hero p{margin:0;color:#c3d0e4;font-size:12px;max-width:570px;line-height:1.6}
+.orbit-trust-score{width:86px;height:86px;flex:0 0 86px;border:1px solid #7188ad;border-radius:50%;display:grid;align-content:center;justify-items:center}
+.orbit-trust-score b{font-size:27px}.orbit-trust-score small{font-size:8px;letter-spacing:1px}
+.orbit-trust-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.orbit-trust-check{display:flex;align-items:center;gap:11px;padding:14px;border:1px solid var(--border,#d6dce4);border-radius:13px;background:var(--card,#fff);min-width:0}
+.orbit-trust-check>span{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#e8f6ef;color:#14794e;flex:0 0 34px}
+.orbit-trust-check>span.trust-warn{background:#fff3df;color:#a46608}
+.orbit-trust-check>div{display:grid;gap:4px;min-width:0;flex:1}.orbit-trust-check b{font-size:12px}.orbit-trust-check small{font-size:10px;color:var(--muted,#718096);line-height:1.4}
+.orbit-trust-check strong{font-size:9px;letter-spacing:.5px;color:var(--muted,#718096)}
+.orbit-trust-actions{display:grid;gap:12px}
+.orbit-trust-actions>div:first-child{display:flex;align-items:flex-start;gap:11px}
+.orbit-trust-actions>div:first-child>div{display:grid;gap:5px}
+.orbit-trust-actions small{font-size:11px;color:var(--muted,#718096);line-height:1.5}
+.orbit-trust-actions button{justify-self:start;display:inline-flex;align-items:center;gap:7px}
+.orbit-trust-locked{display:flex;align-items:flex-start;gap:8px;padding:12px;border-radius:11px;background:#fff4e3;color:#81530c;font-size:11px;line-height:1.5}
+.orbit-trust-foot{display:flex;align-items:center;gap:7px;color:var(--muted,#718096);font-size:10px}
+@media(max-width:600px){.orbit-trust-grid{grid-template-columns:1fr}.orbit-trust-hero{padding:17px}.orbit-trust-score{width:70px;height:70px;flex-basis:70px}.orbit-trust-hero h2{font-size:20px}}
