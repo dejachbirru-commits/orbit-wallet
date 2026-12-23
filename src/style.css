@@ -457,73 +457,42 @@ body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#0
 @media(max-width:760px){.orbit-app-auth{padding:14px}.layout header{align-items:center}.orbit-global-signout{padding:9px 11px;font-size:12px}}
 
 
-/* Hotfix: the legacy .layout nav rule sets height:100%, which stretched the phone dock to the full viewport. */
-@media screen and (max-width:760px){
-  .layout > nav.mobile-bottom-nav{
-    height:calc(66px + env(safe-area-inset-bottom)) !important;
-    min-height:0 !important;
-    max-height:calc(66px + env(safe-area-inset-bottom)) !important;
-    display:grid !important;
-    grid-template-columns:repeat(5,minmax(0,1fr)) !important;
-    align-items:stretch !important;
-    justify-content:stretch !important;
-    overflow:visible !important;
-    gap:3px !important;
-  }
-  .layout > nav.mobile-bottom-nav > button{
-    height:52px !important;
-    min-height:52px !important;
-    max-height:52px !important;
-    flex:none !important;
-    align-self:center !important;
-    margin:0 !important;
-  }
-}
 
-
-/* Navigation repair v2: never inherit the legacy full-height .layout nav on any viewport. */
-.layout > nav.mobile-bottom-nav{
-  position:fixed!important;
-  z-index:1000!important;
-  left:0!important;
-  right:0!important;
-  bottom:0!important;
-  top:auto!important;
-  width:100%!important;
-  height:66px!important;
-  min-height:66px!important;
-  max-height:66px!important;
-  display:grid!important;
-  grid-template-columns:repeat(5,minmax(0,1fr))!important;
-  align-items:center!important;
-  justify-content:stretch!important;
-  gap:3px!important;
-  padding:5px 5px!important;
-  overflow:hidden!important;
+/* ORBIT navigation: one compact, fixed dock; isolate it from legacy sidebar rules. */
+.layout{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:100vh;min-height:100dvh;overflow-x:clip;padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
+.layout>aside{display:none!important}
+.layout>main{display:block!important;width:100%!important;max-width:1180px!important;min-width:0!important;margin:0 auto!important}
+.layout>nav.mobile-bottom-nav{
+ position:fixed!important;inset:auto 0 0 0!important;top:auto!important;z-index:1000!important;
+ display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+ align-items:center!important;justify-content:stretch!important;gap:4px!important;
+ width:100%!important;height:calc(66px + env(safe-area-inset-bottom))!important;
+ min-height:calc(66px + env(safe-area-inset-bottom))!important;max-height:calc(66px + env(safe-area-inset-bottom))!important;
+ margin:0!important;padding:5px 6px calc(5px + env(safe-area-inset-bottom))!important;
+ overflow:hidden!important;border:1px solid #cbb77b30!important;border-bottom:0!important;
+ border-radius:14px 14px 0 0!important;background:rgba(9,13,24,.97)!important;
+ backdrop-filter:blur(14px)!important;box-sizing:border-box!important
 }
-.layout > nav.mobile-bottom-nav > button{
-  position:static!important;
-  display:flex!important;
-  flex:initial!important;
-  width:100%!important;
-  height:52px!important;
-  min-height:52px!important;
-  max-height:52px!important;
-  min-width:0!important;
-  margin:0!important;
-  padding:5px 2px!important;
-  flex-direction:column!important;
-  align-items:center!important;
-  justify-content:center!important;
-  white-space:nowrap!important;
-  border-radius:10px!important;
+.layout>nav.mobile-bottom-nav>button{
+ position:static!important;display:flex!important;flex-direction:column!important;
+ align-items:center!important;justify-content:center!important;gap:3px!important;
+ width:100%!important;min-width:0!important;height:52px!important;min-height:52px!important;max-height:52px!important;
+ margin:0!important;padding:4px 2px!important;flex:none!important;white-space:nowrap!important;
+ border:1px solid transparent!important;border-radius:10px!important;background:transparent!important;
+ color:#91a0ba!important;font-size:10px!important;line-height:1.1!important;overflow:hidden!important
 }
-.layout > nav.mobile-bottom-nav > button.selected{
-  box-shadow:none!important;
-  border:1px solid #dfc58a30!important;
-  background:#dfc58a12!important;
-}
-.layout{padding-bottom:82px!important}
+.layout>nav.mobile-bottom-nav>button.selected{border-color:#dfc58a40!important;background:#dfc58a14!important;color:#f2dfb5!important}
 @media(min-width:761px){
-  .layout > nav.mobile-bottom-nav{left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(100%,760px)!important;border:1px solid #cbb77b30!important;border-bottom:0!important;border-radius:16px 16px 0 0!important}
+ .layout>main{padding:28px!important}
+ .layout>nav.mobile-bottom-nav{left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(100%,760px)!important}
+}
+@media(max-width:760px){
+ #root{display:block!important;width:100%!important;min-width:0!important}
+ .layout>main{padding:20px 14px!important}
+ .layout>nav.mobile-bottom-nav{left:0!important;right:0!important;width:100%!important;transform:none!important}
+ .mobile-more-sheet{left:10px!important;right:10px!important;width:auto!important;max-width:none!important}
+}
+@media(max-width:360px){
+ .layout>main{padding-left:10px!important;padding-right:10px!important}
+ .layout>nav.mobile-bottom-nav>button{font-size:9px!important}
 }
