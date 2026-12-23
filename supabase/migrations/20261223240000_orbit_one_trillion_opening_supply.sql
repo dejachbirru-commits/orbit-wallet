@@ -34,6 +34,10 @@ declare
   v_amount bigint := 100000000000000;
 begin
   if v_owner is null then raise exception 'Sign in to ORBIT before initializing its opening supply.'; end if;
+
+  -- Serialize concurrent activation attempts across all signed-in users.
+  perform pg_advisory_xact_lock(73190420261223);
+
   if exists (select 1 from public.orbit_treasury_issuances) then
     raise exception 'ORBIT opening supply has already been initialized. No additional issuance is permitted by this operation.';
   end if;
