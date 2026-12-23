@@ -533,3 +533,24 @@ body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#0
 .orbit-commerce-capabilities span{border:1px solid var(--line,#e1e4eb);border-radius:999px;padding:7px 11px;font-size:.8rem}
 .orbit-global-commerce .future-hero>div:last-child{display:flex;align-items:center;gap:8px;flex-direction:column}
 @media(max-width:600px){.orbit-commerce-grid{grid-template-columns:1fr}.orbit-commerce-card p{min-height:0}.orbit-commerce-filters{grid-template-columns:1fr}.orbit-global-commerce .future-hero{gap:12px}}
+
+/* ORBIT World hub */
+.orbit-world-platform-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.orbit-world-platform{display:flex;align-items:center;gap:11px;margin:0!important;padding:13px!important;background:#101a2b!important;border:1px solid #293750!important;border-radius:14px!important;min-width:0}
+.orbit-world-platform-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:#1b2942;flex:none}
+.orbit-world-platform>div:nth-child(2){flex:1;min-width:0;display:grid;gap:4px}
+.orbit-world-platform b{font-size:13px}
+.orbit-world-platform small{font-size:10px;color:#91a0ba}
+.orbit-world-platform button{padding:8px;background:#1b2942}
+.orbit-world-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.orbit-world-action{display:grid;justify-items:start;gap:8px;text-align:left;padding:17px;border-radius:15px;background:linear-gradient(145deg,#172944,#111a2b);border:1px solid #30415d}
+.orbit-world-action svg{color:#a9bcff}
+.orbit-world-action b{font-size:13px}
+.orbit-world-action small{font-size:10px;color:#91a0ba;line-height:1.5}
+.orbit-world-earn-list{display:grid;gap:0}
+.orbit-world-earn-list>div{display:flex;align-items:flex-start;gap:12px;padding:14px 0;border-bottom:1px solid #293750}
+.orbit-world-earn-list>div>svg{color:#a9bcff;flex:none;margin-top:2px}
+.orbit-world-earn-list span{display:grid;gap:5px}
+.orbit-world-earn-list b{font-size:12px}
+.orbit-world-earn-list small{font-size:11px;color:#91a0ba;line-height:1.55}
+@media(max-width:560px){.orbit-world-platform-grid{grid-template-columns:1fr}.orbit-world-action-grid{grid-template-columns:1fr 1fr}.orbit-world-action{padding:13px}}
