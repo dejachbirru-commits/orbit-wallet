@@ -8,6 +8,20 @@ const supabase = url && anon ? createClient(url, anon, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 }) : null;
 
+async function readableFunctionError(error, fallback) {
+  const response = error?.context;
+  if (response && typeof response.json === 'function') {
+    try {
+      const payload = await response.clone().json();
+      const message = payload?.error || payload?.message;
+      if (typeof message === 'string' && message.trim()) return message.trim();
+    } catch {
+      // Keep the safe fallback when the function did not return JSON.
+    }
+  }
+  return error?.message || fallback;
+}
+
 export default function ChapaPayments() {
   const [session, setSession] = useState(null);
   const [mode, setMode] = useState('signin');
@@ -51,7 +65,7 @@ export default function ChapaPayments() {
         setNotice(data?.status === 'paid' ? 'Chapa payment verified successfully.' : (data?.message || 'Payment is not yet verified.'));
         return loadOrders();
       })
-      .catch(e => setError(e.message || 'Could not verify payment.'))
+      .catch(async e => setError(await readableFunctionError(e, 'Could not verify payment.')))
       .finally(() => {
         setBusy(false);
         const next = new URL(window.location.href);
@@ -87,7 +101,7 @@ export default function ChapaPayments() {
       if (!data?.checkout_url) throw new Error(data?.error || 'Checkout link was not returned.');
       await loadOrders();
       window.location.assign(data.checkout_url);
-    } catch (e) { setError(e.message || 'Could not start payment.'); setBusy(false); }
+    } catch (e) { setError(await readableFunctionError(e, 'Could not start payment.')); setBusy(false); }
   }
 
   async function verify(tx_ref) {
@@ -97,7 +111,7 @@ export default function ChapaPayments() {
       if (invokeError) throw invokeError;
       setNotice(data?.message || ('Payment status: ' + data?.status));
       await loadOrders();
-    } catch (e) { setError(e.message || 'Verification failed.'); }
+    } catch (e) { setError(await readableFunctionError(e, 'Verification failed.')); }
     finally { setBusy(false); }
   }
 
