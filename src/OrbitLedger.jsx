@@ -195,6 +195,16 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
     if (debitTotal <= 0n || debitTotal !== creditTotal) {
       return setError('The journal must balance exactly: total debits must equal total credits.');
     }
+    const accountSides = new Map();
+    for (const line of pLines) {
+      const totals = accountSides.get(line.account_id) || { debit: 0n, credit: 0n };
+      totals.debit += BigInt(line.debit_minor);
+      totals.credit += BigInt(line.credit_minor);
+      accountSides.set(line.account_id, totals);
+    }
+    if ([...accountSides.values()].some(totals => totals.debit > 0n && totals.credit > 0n)) {
+      return setError('A journal cannot debit and credit the same account. Choose a distinct destination account so the transaction has a real ledger effect.');
+    }
     const journalReference = reference.trim() || createJournalReference();
     setReference(journalReference);
     setBusy(true);
@@ -213,9 +223,26 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
         p_lines:pLines
       });
       if (postError) throw postError;
-      const postedAt = new Date().toISOString();
-      const receiptLines = pLines.map((line, index) => ({ account: matchingAccounts.find(a => a.id === line.account_id)?.name || 'Ledger account', side: line.debit_minor !== '0' ? 'Debit' : 'Credit', amount: formatMinor(line.debit_minor !== '0' ? line.debit_minor : line.credit_minor, ledgerCurrency) + ' ' + ledgerCurrency }));
-      setReceipt({ receiptNo: journalReference, reference: journalReference, type: 'Internal ledger journal', currency: ledgerCurrency, amount: formatMinor(debitTotal.toString(), ledgerCurrency) + ' ' + ledgerCurrency, description: description.trim() || 'Internal wallet transaction', status: 'POSTED', timestamp: postedAt, lines: receiptLines });
+      const [{data:postedEntry,error:postedEntryError},{data:savedLines,error:savedLinesError}] = await Promise.all([
+        supabase.from('orbit_journal_entries').select('id,reference,description,currency_code,status,created_at,posted_at').eq('id',entryId).single(),
+        supabase.from('orbit_ledger_lines').select('entry_id,account_id,debit_minor,credit_minor,memo').eq('entry_id',entryId)
+      ]);
+      if (postedEntryError) throw new Error('The journal may have posted, but ORBIT could not verify its saved entry: '+postedEntryError.message);
+      if (savedLinesError) throw new Error('The journal may have posted, but ORBIT could not verify its saved ledger lines: '+savedLinesError.message);
+      const savedDebits = (savedLines || []).reduce((sum,line)=>sum+BigInt(line.debit_minor||0),0n);
+      const savedCredits = (savedLines || []).reduce((sum,line)=>sum+BigInt(line.credit_minor||0),0n);
+      const savedAccountSides = new Map();
+      for (const line of savedLines || []) {
+        const totals = savedAccountSides.get(line.account_id) || {debit:0n,credit:0n};
+        totals.debit += BigInt(line.debit_minor||0);
+        totals.credit += BigInt(line.credit_minor||0);
+        savedAccountSides.set(line.account_id,totals);
+      }
+      if (postedEntry.status !== 'posted' || postedEntry.currency_code !== ledgerCurrency || savedLines?.length < 2 || savedDebits !== debitTotal || savedCredits !== creditTotal || [...savedAccountSides.values()].some(totals=>totals.debit>0n&&totals.credit>0n)) {
+        throw new Error('The saved journal failed ORBIT verification. No receipt was issued; refresh the ledger and inspect the entry.');
+      }
+      const receiptLines = savedLines.map(line => ({ account: matchingAccounts.find(a => a.id === line.account_id)?.name || 'Ledger account', side: BigInt(line.debit_minor||0)>0n ? 'Debit' : 'Credit', amount: formatMinor(BigInt(line.debit_minor||0)>0n ? line.debit_minor : line.credit_minor, ledgerCurrency) + ' ' + ledgerCurrency }));
+      setReceipt({ receiptNo: postedEntry.reference, reference: postedEntry.reference, type: 'Internal ledger journal', currency: ledgerCurrency, amount: formatMinor(savedDebits.toString(), ledgerCurrency) + ' ' + ledgerCurrency, description: postedEntry.description || 'Internal wallet transaction', status: 'POSTED', timestamp: postedEntry.posted_at || postedEntry.created_at, lines: receiptLines });
       setJournalLines([{accountId:'',side:'debit',amount:''},{accountId:'',side:'credit',amount:''}]);
       setReference(createJournalReference()); setDescription('');
       await loadData();
