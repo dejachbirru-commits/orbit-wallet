@@ -45,6 +45,7 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [mfaChecking, setMfaChecking] = useState(false);
   const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaEnrollmentRequired, setMfaEnrollmentRequired] = useState(false);
   const [mfaCheckError, setMfaCheckError] = useState('');
   const [tab, setTab] = useState('Home');
   const [notice, setNotice] = useState('');
@@ -74,6 +75,7 @@ export default function App() {
   useEffect(() => {
     if (!session?.access_token) {
       setMfaRequired(false);
+      setMfaEnrollmentRequired(false);
       setMfaChecking(false);
       setMfaCheckError('');
       return;
@@ -81,13 +83,27 @@ export default function App() {
     let active = true;
     setMfaChecking(true);
     setMfaCheckError('');
-    authClient.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data, error }) => {
+    Promise.all([
+      authClient.auth.mfa.listFactors(),
+      authClient.auth.mfa.getAuthenticatorAssuranceLevel()
+    ]).then(([factorResult, assuranceResult]) => {
       if (!active) return;
-      if (error) {
-        setMfaCheckError(error.message || 'Could not verify your authentication level.');
+      if (factorResult.error) {
+        setMfaCheckError(factorResult.error.message || 'Could not check authenticator setup.');
         return;
       }
-      setMfaRequired(data?.nextLevel === 'aal2' && data?.currentLevel !== 'aal2');
+      if (assuranceResult.error) {
+        setMfaCheckError(assuranceResult.error.message || 'Could not verify your authentication level.');
+        return;
+      }
+      const hasVerifiedAuthenticator = (factorResult.data?.totp || []).some(factor => factor.status === 'verified');
+      if (!hasVerifiedAuthenticator) {
+        setMfaEnrollmentRequired(true);
+        setMfaRequired(false);
+        return;
+      }
+      setMfaEnrollmentRequired(false);
+      setMfaRequired(assuranceResult.data?.nextLevel === 'aal2' && assuranceResult.data?.currentLevel !== 'aal2');
     }).catch((error) => {
       if (active) setMfaCheckError(error.message || 'Could not verify your authentication level.');
     }).finally(() => {
@@ -112,6 +128,7 @@ export default function App() {
 
   if (mfaChecking) return <main className="orbit-auth-loading"><p>Checking your additional account protection…</p></main>;
   if (mfaCheckError) return <main className="orbit-auth-loading"><section className="card"><h2>Security check unavailable</h2><p>{mfaCheckError}</p><button type="button" onClick={signOut}>Sign out</button></section></main>;
+  if (mfaEnrollmentRequired) return <Suspense fallback={<main className="orbit-auth-loading"><p>Preparing required account protection…</p></main>}><OrbitSecurityCenter session={session} requireEnrollment onVerified={() => { setMfaEnrollmentRequired(false); setMfaRequired(false); }} /></Suspense>;
   if (mfaRequired) return <Suspense fallback={<main className="orbit-auth-loading"><p>Opening secure verification…</p></main>}><OrbitSecurityCenter session={session} requireMfa onVerified={() => setMfaRequired(false)} /></Suspense>;
   return (
     <div className="layout">
