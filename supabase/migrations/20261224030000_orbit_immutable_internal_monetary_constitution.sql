@@ -18,7 +18,6 @@ alter table public.orbit_currency_registry
 
 update public.orbit_currency_registry
    set max_supply_units = 3000000000000,
-       circulating_supply_units = 3000000000000,
        issuance_enabled = false,
        framework_status = 'active',
        updated_at = now()
@@ -179,6 +178,12 @@ begin
     jsonb_build_object('account_id', v_supply, 'debit_minor', v_total, 'credit_minor', 0, 'memo', 'Allocate fixed internal ORB supply to owner wallet'),
     jsonb_build_object('account_id', v_wallet, 'debit_minor', 0, 'credit_minor', v_total, 'memo', 'Owner primary wallet fixed internal ORB allocation')
   ));
+
+  -- Circulating supply changes only after the personal allocation journal is posted.
+  update public.orbit_currency_registry
+     set circulating_supply_units = 3000000000000,
+         updated_at = now()
+   where currency_code = 'ORB';
 
   insert into public.orbit_internal_monetary_lock(
     lock_key, owner_id, currency_code, fixed_total_supply_units,
