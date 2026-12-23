@@ -673,3 +673,31 @@ body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#0
 .orbit-trust-locked{display:flex;align-items:flex-start;gap:8px;padding:12px;border-radius:11px;background:#fff4e3;color:#81530c;font-size:11px;line-height:1.5}
 .orbit-trust-foot{display:flex;align-items:center;gap:7px;color:var(--muted,#718096);font-size:10px}
 @media(max-width:600px){.orbit-trust-grid{grid-template-columns:1fr}.orbit-trust-hero{padding:17px}.orbit-trust-score{width:70px;height:70px;flex-basis:70px}.orbit-trust-hero h2{font-size:20px}}
+
+/* ORBIT ledger journal: dark, compact, responsive accounting workspace */
+.orbit-ledger form.card:has(.orbit-journal-intro){max-width:none;padding:clamp(17px,3vw,26px);background:linear-gradient(150deg,#121f33,#0d1728);border-color:#34445f}
+.orbit-journal-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 12px}
+.orbit-journal-intro h4{margin:0!important;font-size:16px}
+.orbit-journal-intro p{margin:5px 0 0;color:#8fa2bf;font-size:11px}
+.orbit-journal-intro>span{flex:none;padding:6px 10px;border:1px solid #344966;border-radius:20px;background:#1b2b43;color:#c4d2eb;font-size:10px}
+.orbit-journal-line{display:grid;gap:7px;margin:10px 0;padding:14px;border:1px solid #34445d;border-radius:14px;background:linear-gradient(145deg,#17253a,#111c2e);color:#e8eef9}
+.orbit-journal-line-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1px}
+.orbit-journal-line-head>b{font-size:11px;letter-spacing:1px;color:#aebfdb}
+.orbit-journal-line-head>span{padding:4px 8px;border-radius:6px;font-size:9px;font-weight:800;letter-spacing:.7px}
+.orbit-journal-line-head .debit{background:#233b5a;color:#b9d5ff}
+.orbit-journal-line-head .credit{background:#214238;color:#a8e8ce}
+.orbit-journal-line label{margin:5px 0 2px!important;color:#9fb0ca!important;font-size:10px!important;font-weight:650}
+.orbit-journal-line select,.orbit-journal-line input{min-width:0;width:100%;height:44px;padding:10px 12px;border:1px solid #354967;border-radius:10px;background:#091525;color:#f0f4fc;font-size:12px}
+.orbit-journal-fields{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:10px}
+.orbit-journal-remove{justify-self:end!important;margin:2px 0 0!important;padding:6px 9px!important;border:1px solid #5b3b48!important;background:#291d2a!important;color:#d9aeb7!important;font-size:10px!important}
+.orbit-journal-remove:disabled{opacity:.35}
+.orbit-journal-add-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 16px;padding:10px 12px;border:1px dashed #405474;border-radius:11px}
+.orbit-journal-add-row>span{color:#8fa2bf;font-size:10px;line-height:1.4}
+.orbit-journal-add-row button{flex:none;margin:0!important;padding:8px 11px!important;border:1px solid #bda66f!important;background:#d7bd8314!important;color:#e7d5a5!important;font-size:11px}
+.orbit-journal-balance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 18px}
+.orbit-journal-balance>div{display:grid;gap:6px;min-width:0;padding:11px;border:1px solid #34445d;border-radius:10px;background:#0b1626}
+.orbit-journal-balance small{font-size:8px;letter-spacing:.8px;color:#8fa2bf}
+.orbit-journal-balance b{font-size:11px;overflow-wrap:anywhere;color:#e8eef9}
+.orbit-journal-balance-status{border-color:#a58e5a66!important;background:#d7bd830d!important}
+.orbit-journal-balance-status b{color:#e6d3a2}
+@media(max-width:430px){.orbit-journal-line{padding:11px}.orbit-journal-fields{grid-template-columns:1fr 1fr;gap:8px}.orbit-journal-balance{gap:5px}.orbit-journal-balance>div{padding:8px 6px}.orbit-journal-balance b{font-size:9px}.orbit-journal-balance small{font-size:7px}.orbit-journal-add-row{align-items:flex-start;flex-direction:column}}
