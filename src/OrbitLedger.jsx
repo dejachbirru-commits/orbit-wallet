@@ -67,6 +67,8 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   const [mainTreasury, setMainTreasury] = useState(null);
   const [monetaryError, setMonetaryError] = useState('');
   const [receipt, setReceipt] = useState(null);
+  const [openingSupply, setOpeningSupply] = useState(null);
+  const [supplyBusy, setSupplyBusy] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!supabase) return;
@@ -96,8 +98,10 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   }, []);
 
   useEffect(() => {
-    if (!session) { setAccounts([]); setEntries([]); return; }
+    if (!session) { setAccounts([]); setEntries([]); setOpeningSupply(null); return; }
     loadData().catch(e => setError(e.message || 'Could not load ORBIT ledger data.'));
+    supabase.from('orbit_treasury_issuances').select('id,issuance_code,currency_code,amount_minor,journal_entry_id,created_at').eq('owner_id',session.user.id).maybeSingle()
+      .then(({data,error:issueError}) => { if (!issueError) setOpeningSupply(data || null); });
   }, [session, loadData]);
 
   const matchingAccounts = useMemo(
@@ -252,6 +256,33 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
     } finally { setBusy(false); }
   }
 
+  async function activateOpeningSupply() {
+    if (!session || supplyBusy || openingSupply) return;
+    const confirmed = window.confirm('Initialize the one-time 1,000,000,000,000 ORB internal opening-supply ledger entry? This is not ETB, cash, reserves, or customer wallet funds.');
+    if (!confirmed) return;
+    setSupplyBusy(true); setError(''); setNotice('');
+    try {
+      const {data,error:rpcError} = await supabase.rpc('orbit_initialize_opening_supply');
+      if (rpcError) throw rpcError;
+      const {data:verified,error:verifyError} = await supabase.from('orbit_treasury_issuances')
+        .select('id,issuance_code,currency_code,amount_minor,journal_entry_id,created_at')
+        .eq('owner_id',session.user.id).maybeSingle();
+      if (verifyError) throw verifyError;
+      if (!verified || !data?.length || verified.journal_entry_id !== data[0].journal_id || verified.amount_minor !== data[0].amount_minor) {
+        throw new Error('The database did not return a matching saved issuance record. Treat the supply as unverified.');
+      }
+      const {data:entry,error:entryError} = await supabase.from('orbit_journal_entries')
+        .select('id,reference,status,currency_code,posted_at').eq('id',verified.journal_entry_id).maybeSingle();
+      if (entryError) throw entryError;
+      if (!entry || entry.status !== 'posted' || entry.currency_code !== 'ORB') throw new Error('The saved opening journal could not be verified as posted.');
+      setOpeningSupply(verified);
+      await loadData();
+      setNotice('Opening supply verified in the ORBIT database: 1,000,000,000,000 internal ORB. This is not a customer wallet credit or fiat reserve.');
+    } catch(e) {
+      setError((e.message || 'Opening supply initialization failed.') + ' If the migration is not applied yet, apply it in Supabase SQL Editor, then retry.');
+    } finally { setSupplyBusy(false); }
+  }
+
   async function signOut() {
     setBusy(true);
     const {error:signOutError} = await supabase.auth.signOut();
@@ -300,6 +331,12 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
       <button type="button" onClick={()=>{setMode(mode === 'signin' ? 'signup' : 'signin');setError('');setNotice('');}}>{mode === 'signin' ? 'Create an account' : 'Back to sign in'}</button>
       <p className="muted">Authentication is handled by your configured Supabase project. Enable email authentication and configure its confirmation policy in Supabase.</p>
     </form> : <>
+      <div className="card orbit-ledger-list">
+        <h3>Official ORBIT opening supply</h3>
+        <p className="muted">One-time internal ORB control-ledger issuance. It does not create ETB, external reserves, redemption rights, or spendable member balances.</p>
+        {openingSupply ? <article><b>1,000,000,000,000 ORB · INITIALIZED</b><span>Reference: {openingSupply.issuance_code}</span><span>Database record: {openingSupply.id}</span><span>Journal: {openingSupply.journal_entry_id}</span><small>{new Date(openingSupply.created_at).toLocaleString()}</small></article> :
+          <><p className="muted">Not yet confirmed for this account. Apply the opening-supply SQL migration in Supabase before activating.</p><button type="button" className="primary" onClick={activateOpeningSupply} disabled={supplyBusy}>{supplyBusy ? 'Verifying ledger issuance…' : 'Initialize 1 trillion ORB opening supply'}</button></>}
+      </div>
       <div className="orbit-ledger-stats"><article><small>ACCOUNTS</small><strong>{accounts.length}</strong></article><article><small>POSTED ENTRIES</small><strong>{entries.filter(e=>e.status==='posted').length}</strong></article><article><small>SESSION</small><strong>Secure</strong></article></div>
       <div className="orbit-ledger-grid">
         <form className="card" onSubmit={createAccount}>
