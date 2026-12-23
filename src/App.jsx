@@ -15,6 +15,7 @@ const OrbitTransfers = lazy(() => import('./OrbitTransfers.jsx'));
 const ChapaPayments = lazy(() => import('./ChapaPayments.jsx'));
 const OrbitGlobalCommerce = lazy(() => import('./OrbitGlobalCommerce.jsx'));
 const PhonePayments = lazy(() => import('./PhonePayments.jsx'));
+const OrbitExchange = lazy(() => import('./OrbitExchange.jsx'));
 
 const NAV = [
   { label: 'Home', icon: Globe2 },
@@ -23,6 +24,7 @@ const NAV = [
   { label: 'Global commerce', icon: Globe2 },
   { label: 'Prosperity', icon: Handshake },
   { label: 'Transfers', icon: ArrowLeftRight },
+  { label: 'Exchange', icon: RefreshCw },
   { label: 'Receive', icon: ArrowDownToLine },
   { label: 'Payments', icon: CreditCard },
   { label: 'Phone payments', icon: RefreshCw },
@@ -152,12 +154,13 @@ export default function App() {
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
         {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
+        {tab === 'Exchange' && <Suspense fallback={<p className="loading-panel">Opening exchange desk…</p>}><OrbitExchange /></Suspense>}
         {tab === 'Receive' && <Suspense fallback={<p className="loading-panel">Opening receiving workspace…</p>}><OrbitInternal tab="Receive" /></Suspense>}
         {tab === 'Payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><ChapaPayments /></Suspense>}
         {tab === 'Phone payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><PhonePayments /></Suspense>}
         {tab === 'Lending' && <Suspense fallback={<p className="loading-panel">Opening lending workspace…</p>}><OrbitInternal tab="Lending" /></Suspense>}
         {['Messages', 'Approvals'].includes(tab) && <Suspense fallback={<p className="loading-panel">Opening ORBIT network…</p>}><OrbitConnect key={tab} initialTab={tab} /></Suspense>}
-        <section className="card" style={{ marginTop: 20 }}><h3><ShieldCheck size={17}/> ORBIT service status</h3><p>Sepolia and Bitcoin testnet customer flows remain excluded. ORB is an internal unit with no assumed exchange rate; planned treasury allocation is not a spendable balance.</p><p className="muted">Live cash settlement, external transfers and lending disbursement require authorized partners, required approvals, verified funds and successful end-to-end tests.</p></section>
+        <section className="card" style={{ marginTop: 20 }}><h3><ShieldCheck size={17}/> ORBIT service status</h3><p>Sepolia and Bitcoin testnet customer flows remain excluded. ORB is an internal unit. The ETB 795 reference quote is indicative only; it is not a live executable exchange rate. Planned treasury allocation is not a spendable balance.</p><p className="muted">Live cash settlement, external transfers and lending disbursement require authorized partners, required approvals, verified funds and successful end-to-end tests.</p></section>
         <footer>ORBIT · Internal marketplace and ledger foundation · External partner activation required for real-money services</footer>
       </main>
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
