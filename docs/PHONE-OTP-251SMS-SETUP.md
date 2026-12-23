@@ -1,47 +1,47 @@
-# ORBIT phone OTP — 251SMS setup
+# ORBIT phone OTP — AfroMessage setup
 
-This integration sends Supabase Auth phone OTPs through 251SMS. It does not enable external wallet payments or mobile-money payouts.
+ORBIT uses Supabase Auth to generate and verify the OTP. AfroMessage is the SMS transport that delivers the Supabase-generated code. This keeps code verification inside Supabase Auth.
 
-## 1. Provider prerequisites
-1. Create an organization account at https://251sms.com/.
-2. Complete provider onboarding and register an approved ORBIT sender ID. Ethiopia requires an approved alphanumeric sender ID for A2P traffic.
-3. Obtain an API key and ensure the account has SMS credits.
-4. Confirm with 251SMS that the account and sender ID are approved for transactional OTP traffic.
+## 1. AfroMessage account
+1. Open https://www.afromessage.com/ and create an account.
+2. Verify the account and generate an API token in the dashboard.
+3. Request/verify an ORBIT sender name. The API documentation says sender names must be verified for normal use.
+4. Copy the account's Identifier ID if your account uses multiple identifiers. It is optional when the default identifier is sufficient.
+5. Ensure the account has SMS balance/credits.
 
-## 2. Set Edge Function secrets
-In the Supabase project for ORBIT, open Edge Functions / Secrets and add:
-- `SMS251_API_KEY`: the private 251SMS API key
-- `SMS251_SENDER_ID`: the exact approved sender ID
-- `SEND_SMS_HOOK_SECRET`: a new Standard Webhooks secret in the format `v1,whsec_<base64-secret>`
+## 2. Set Supabase Edge Function secrets
+In the ORBIT Supabase project, open Edge Functions → Secrets and add:
+- `AFROMESSAGE_TOKEN`: private AfroMessage API token
+- `AFROMESSAGE_SENDER`: approved sender name
+- `AFROMESSAGE_IDENTIFIER_ID`: optional Identifier ID
+- `SEND_SMS_HOOK_SECRET`: the exact Standard Webhooks secret configured for the Supabase Auth hook, format `v1,whsec_<base64-secret>`
 
-Generate a hook secret in a trusted terminal with:
+Never put API tokens or hook secrets in GitHub, frontend code, or chat.
+
+## 3. Deploy the Edge Function
+From the repository root, with Supabase CLI linked to project `yreldfrbqpocgymszoif`:
 ```sh
-echo "v1,whsec_$(openssl rand -base64 32)"
-```
-Never put any of these secrets in GitHub, frontend code, or chat.
-
-## 3. Deploy the function
-From the repository root, with the Supabase CLI linked to the ORBIT project:
-```sh
+supabase secrets set AFROMESSAGE_TOKEN='...' AFROMESSAGE_SENDER='...' AFROMESSAGE_IDENTIFIER_ID='...' SEND_SMS_HOOK_SECRET='v1,whsec_...'
 supabase functions deploy orbit-send-sms --no-verify-jwt
-supabase secrets set SEND_SMS_HOOK_SECRET='v1,whsec_...' SMS251_API_KEY='...' SMS251_SENDER_ID='...'
 ```
-Set secrets before testing. The function verifies Supabase's Standard Webhooks signature and does not log OTPs or API keys.
+Omit `AFROMESSAGE_IDENTIFIER_ID` if it is not needed.
 
-## 4. Enable the Supabase Auth hook
+## 4. Configure Supabase Auth
 In Supabase Dashboard:
 1. Authentication → Hooks → Send SMS.
 2. Choose HTTP Hook.
 3. Endpoint: `https://yreldfrbqpocgymszoif.supabase.co/functions/v1/orbit-send-sms`
 4. Set the hook secret to the exact same `SEND_SMS_HOOK_SECRET`.
 5. Save and enable the hook.
+6. Authentication → Providers → Phone: enable phone authentication and keep automatic phone confirmation disabled.
 
-Also open Authentication → Providers → Phone and enable phone authentication. Keep automatic phone confirmation disabled so Supabase actually issues an OTP.
+## 5. Test
+Use ORBIT Phone address with a number you control. Request a code, check the AfroMessage delivery status, then enter the code in ORBIT. Supabase must confirm the phone before ORBIT marks it verified.
 
-## 5. Test safely
-Use the ORBIT Phone address screen and request a code for a phone number you control. Confirm provider delivery status, then enter the OTP in ORBIT. Do not use a real customer number without consent. Do not mark the address verified until Supabase confirms it.
-
-## Important
-- The 251SMS API request shape is based on the provider's published example: POST `/api/v3/sms/send`, Bearer API key, recipient, sender_id, type and message.
-- Provider account approval, sender ID approval, credits, Supabase secrets, and dashboard hook activation are external prerequisites; a repository commit alone does not activate SMS.
-- This verifies ownership of a phone number on the ORBIT Supabase Auth user. It does not by itself create phone-based recipient lookup, Telebirr integration, bank connectivity, or external payouts.
+## Implementation notes
+- The Edge Function verifies Supabase's signed Standard Webhooks request.
+- It forwards Supabase's OTP through AfroMessage `POST https://api.afromessage.com/api/send` using Bearer authentication and JSON `sender`, `to`, `message`, and optional `from`.
+- It checks the provider's `acknowledge === "success"` response before returning success to Supabase.
+- The API token is server-side only; never embed it in the Android app or web frontend.
+- This verifies phone ownership for ORBIT login/phone address. It does not itself connect Telebirr, other banks, or external payment rails.
+- Provider account verification, sender approval, SMS balance, Supabase secrets, Edge Function deployment, and Auth hook activation remain required before real SMS delivery.
