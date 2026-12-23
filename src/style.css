@@ -512,3 +512,24 @@ body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#0
 @media(prefers-reduced-motion:reduce){.oh-spin{animation:none!important}.oh-feature{transition:none!important}}
 
 .orbit-account-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 20px}.orbit-account-actions button{justify-content:center;min-height:48px;background:#1b2942;border:1px solid #3a4c6b}.orbit-monetary-details{margin:12px 0 18px}.orbit-monetary-details summary{cursor:pointer;color:#b8c7e2;font-weight:650;padding:4px}.orbit-monetary-details .orbit-ledger-list{margin-top:16px}@media(max-width:520px){.orbit-account-actions{grid-template-columns:1fr}.orbit-account-actions button{width:100%}}
+
+
+/* ORBIT Global Commerce Hub */
+.orbit-commerce-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 18px}
+.orbit-commerce-filters label{display:grid;gap:6px;font-size:.85rem;font-weight:650}
+.orbit-commerce-filters select{width:100%;min-height:44px;border:1px solid var(--line,#d9dce5);border-radius:12px;padding:8px 12px;background:var(--surface,#fff);color:inherit}
+.orbit-commerce-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.orbit-commerce-card{min-width:0;border:1px solid var(--line,#e1e4eb);border-radius:16px;padding:15px;background:var(--surface,#fff);display:flex;flex-direction:column;gap:10px}
+.orbit-commerce-card-head{display:flex;align-items:center;gap:10px}
+.orbit-commerce-card-head>span:last-child{display:grid;gap:3px}
+.orbit-commerce-card-head small{opacity:.68;font-size:.76rem}
+.orbit-commerce-icon{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:rgba(87,111,190,.12)}
+.orbit-commerce-card p{font-size:.86rem;line-height:1.45;opacity:.78;min-height:38px;margin:0}
+.orbit-commerce-link{display:flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;min-height:42px;border-radius:11px;padding:9px 12px}
+.orbit-commerce-docs{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;font-size:.78rem;opacity:.82}
+.orbit-commerce-status{display:flex;align-items:center;gap:9px;margin:12px 0}
+.orbit-commerce-status-dot{width:9px;height:9px;border-radius:50%;background:#d69b35;box-shadow:0 0 0 4px rgba(214,155,53,.13)}
+.orbit-commerce-capabilities{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.orbit-commerce-capabilities span{border:1px solid var(--line,#e1e4eb);border-radius:999px;padding:7px 11px;font-size:.8rem}
+.orbit-global-commerce .future-hero>div:last-child{display:flex;align-items:center;gap:8px;flex-direction:column}
+@media(max-width:600px){.orbit-commerce-grid{grid-template-columns:1fr}.orbit-commerce-card p{min-height:0}.orbit-commerce-filters{grid-template-columns:1fr}.orbit-global-commerce .future-hero{gap:12px}}
