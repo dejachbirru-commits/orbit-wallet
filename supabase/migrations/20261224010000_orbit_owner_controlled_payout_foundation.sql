@@ -8,7 +8,7 @@ create table if not exists public.orbit_payout_beneficiaries (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
   display_name text not null check (length(trim(display_name)) between 1 and 160),
-  phone_e164 text not null check (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+  phone_e164 text not null check (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
   network_code text not null check (network_code in ('ethio_telecom', 'safaricom_et')),
   country_code char(2) not null default 'ET' check (country_code = 'ET'),
   currency_code char(3) not null default 'ETB' check (currency_code = 'ETB'),
