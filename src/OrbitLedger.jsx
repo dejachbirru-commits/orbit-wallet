@@ -221,14 +221,14 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   }
 
   if (!configured) return <section className="card orbit-ledger">
-    <h2>ORBIT Universal Ledger</h2>
+    <h2>ORBIT General Ledger</h2>
     <p>Secure multi-account ledger workspace. Add the project's public publishable/anon key to activate authentication and persistent accounts.</p>
     <p className="muted">Required build settings: <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>. Never put a service-role key in browser settings.</p>
     <p className="muted">Apply all SQL migrations in <code>supabase/migrations</code> before enabling this module.</p>
   </section>;
 
   return <section className="orbit-ledger">
-    <div className="orbit-ledger-head"><div><h2>ORBIT Universal Ledger</h2><p className="muted">Owner-scoped accounts · balanced journal posting · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
+    <div className="orbit-ledger-head"><div><h2>ORBIT General Ledger</h2><p className="muted">Owner-scoped accounts · balanced journal posting · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className="orbit-account-actions" aria-label="Wallet actions">
