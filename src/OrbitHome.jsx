@@ -1,13 +1,15 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {createClient} from '@supabase/supabase-js';
-import {ArrowDownToLine,ArrowLeftRight,ArrowUpRight,Globe2,Landmark,RefreshCw,ShieldCheck,ShoppingBag,Sparkles,Wallet,Users,HandCoins} from 'lucide-react';
+import {ArrowDownToLine,ArrowLeftRight,ArrowUpRight,Globe2,Landmark,RefreshCw,ShieldCheck,ShoppingBag,Sparkles,Wallet,Users,HandCoins,Heart} from 'lucide-react';
 const db=createClient(import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgymszoif.supabase.co',import.meta.env.VITE_SUPABASE_ANON_KEY||'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const tiles=[
  {label:'My wallets',detail:'Accounts and balances',tab:'Accounts',Icon:Wallet},
  {label:'Send ORB',detail:'Member-to-member transfers',tab:'Transfers',Icon:ArrowLeftRight},
  {label:'Receive',detail:'Requests and incoming activity',tab:'Receive',Icon:ArrowDownToLine},
  {label:'World market',detail:'Buy, sell and discover',tab:'Market',Icon:ShoppingBag},
+ {label:'Community prosperity',detail:'Create aid and project funding calls',tab:'Prosperity',Icon:Heart},
  {label:'Lending',detail:'Offers and borrowing requests',tab:'Lending',Icon:HandCoins},
+ {label:'Skills & services',detail:'Offer work, goods and services in the member market',tab:'Market',Icon:Users},
  {label:'People & messages',detail:'Connect across ORBIT',tab:'Messages',Icon:Users},
  {label:'Approvals',detail:'Review protected workflows',tab:'Approvals',Icon:ShieldCheck},
  {label:'ORBIT ledger',detail:'Transactions and records',tab:'ORBIT Ledger',Icon:Landmark}
@@ -25,7 +27,7 @@ export default function OrbitHome({session,onNavigate}){
   <div className="oh-overview-head"><div><span className="oh-label">YOUR FINANCIAL OVERVIEW</span><h3>At a glance</h3></div><button className="oh-refresh" onClick={load} disabled={busy}><RefreshCw size={15} className={busy?'oh-spin':''}/> Refresh</button></div>
   <div className="oh-stats"><article className="oh-stat oh-stat-main"><span>AVAILABLE ORB LEDGER BALANCE</span><strong>{money(orbBalance)} <small>ORB</small></strong><p>{orb.length} active ORB wallet{orb.length===1?'':'s'} · Calculated from posted ledger entries</p></article><article className="oh-stat"><span>YOUR ACCOUNTS</span><strong>{accounts.length}</strong><p>Across all enabled currencies</p></article><article className="oh-stat"><span>ACCOUNT STATUS</span><strong className="oh-status"><i/> Connected</strong><p>Signed in as {session?.user?.email||'ORBIT member'}</p></article></div>
   <div className="oh-overview-head"><div><span className="oh-label">THE ORBIT ECOSYSTEM</span><h3>Everything in one place</h3></div></div>
-  <div className="oh-feature-grid">{tiles.map(({label,detail,tab,Icon})=><button className="oh-feature" key={tab} onClick={()=>onNavigate(tab)}><span className="oh-feature-icon"><Icon size={20}/></span><span className="oh-feature-copy"><b>{label}</b><small>{detail}</small></span><ArrowUpRight className="oh-feature-arrow" size={17}/></button>)}</div>
+  <div className="oh-feature-grid">{tiles.map(({label,detail,tab,Icon})=><button className="oh-feature" key={label} onClick={()=>onNavigate(tab)}><span className="oh-feature-icon"><Icon size={20}/></span><span className="oh-feature-copy"><b>{label}</b><small>{detail}</small></span><ArrowUpRight className="oh-feature-arrow" size={17}/></button>)}</div>
   <div className="oh-footnote"><ShieldCheck size={17}/><p><b>Designed around trust.</b> Your balances reflect posted ledger activity. ORB is an internal-use unit; no external cash value or redemption is implied. Protected treasury issuance remains subject to independent approvals.</p></div>
  </section>;
 }
