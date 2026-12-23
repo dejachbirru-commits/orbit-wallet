@@ -2,3 +2,6 @@ project_id = "orbit-wallet"
 
 [functions.chapa-callback]
 verify_jwt = false
+
+[functions.orbit-send-sms]
+verify_jwt = false
