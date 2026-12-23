@@ -29,6 +29,12 @@ const DEFAULT_CLASS_BY_TYPE = {
 const defaultNormalBalance = accountClass => ['liability','equity','income'].includes(accountClass) ? 'credit' : 'debit';
 const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD','ORB'];
 const CURRENCY_EXPONENT = { JPY: 0 }; // Other supported currencies use two minor-unit decimal places.
+const createJournalReference = () => {
+  const token = typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID().replaceAll('-', '').slice(0, 16).toUpperCase()
+    : Math.random().toString(36).slice(2, 18).toUpperCase();
+  return 'ORBIT-JRN-' + new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14) + '-' + token;
+};
 const formatMinor = (value, code) => {
   const exponent = CURRENCY_EXPONENT[code] ?? 2;
   return (Number(value || 0) / (10 ** exponent)).toLocaleString(undefined, {minimumFractionDigits: exponent, maximumFractionDigits: exponent});
@@ -52,7 +58,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   const [debitAccount, setDebitAccount] = useState('');
   const [creditAccount, setCreditAccount] = useState('');
   const [amount, setAmount] = useState('');
-  const [reference, setReference] = useState('');
+  const [reference, setReference] = useState(createJournalReference);
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -189,7 +195,8 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
     if (debitTotal <= 0n || debitTotal !== creditTotal) {
       return setError('The journal must balance exactly: total debits must equal total credits.');
     }
-    if (!reference.trim()) return setError('Enter a unique journal reference.');
+    const journalReference = reference.trim() || createJournalReference();
+    setReference(journalReference);
     setBusy(true);
     let entryId;
     try {
@@ -197,7 +204,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
       if (authError) throw authError;
       if (!user) throw new Error('Your ORBIT session has expired. Sign in again.');
       const {data:header,error:headerError} = await supabase.from('orbit_journal_entries').insert({
-        owner_id:user.id, reference:reference.trim(), description:description.trim(), currency_code:ledgerCurrency
+        owner_id:user.id, reference:journalReference, description:description.trim(), currency_code:ledgerCurrency
       }).select('id').single();
       if (headerError) throw headerError;
       entryId = header.id;
@@ -208,9 +215,9 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
       if (postError) throw postError;
       const postedAt = new Date().toISOString();
       const receiptLines = pLines.map((line, index) => ({ account: matchingAccounts.find(a => a.id === line.account_id)?.name || 'Ledger account', side: line.debit_minor !== '0' ? 'Debit' : 'Credit', amount: formatMinor(line.debit_minor !== '0' ? line.debit_minor : line.credit_minor, ledgerCurrency) + ' ' + ledgerCurrency }));
-      setReceipt({ receiptNo: 'OR-' + reference.trim(), reference: reference.trim(), type: 'Internal ledger journal', currency: ledgerCurrency, amount: formatMinor(debitTotal.toString(), ledgerCurrency) + ' ' + ledgerCurrency, description: description.trim() || 'Internal wallet transaction', status: 'POSTED', timestamp: postedAt, lines: receiptLines });
+      setReceipt({ receiptNo: journalReference, reference: journalReference, type: 'Internal ledger journal', currency: ledgerCurrency, amount: formatMinor(debitTotal.toString(), ledgerCurrency) + ' ' + ledgerCurrency, description: description.trim() || 'Internal wallet transaction', status: 'POSTED', timestamp: postedAt, lines: receiptLines });
       setJournalLines([{accountId:'',side:'debit',amount:''},{accountId:'',side:'credit',amount:''}]);
-      setReference(''); setDescription('');
+      setReference(createJournalReference()); setDescription('');
       await loadData();
       setNotice('Transaction posted successfully. Your ORBIT receipt is ready.');
     } catch(e) {
@@ -298,7 +305,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
             <div><small>TOTAL CREDITS</small><b>{journalLines.filter(x=>x.side==='credit').reduce((s,x)=>s+(Number(x.amount)||0),0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} {ledgerCurrency}</b></div>
             <div className="orbit-journal-balance-status"><small>BALANCE CHECK</small><b>{Math.abs(journalLines.filter(x=>x.side==='debit').reduce((s,x)=>s+(Number(x.amount)||0),0)-journalLines.filter(x=>x.side==='credit').reduce((s,x)=>s+(Number(x.amount)||0),0))<0.0000001 && journalLines.some(x=>Number(x.amount)>0) ? 'Balanced' : 'Not balanced'}</b></div>
           </div>
-          <label>Unique reference</label><input required value={reference} onChange={e=>setReference(e.target.value)} placeholder="ORBIT-2026-0001"/>
+          <label>System-generated unique reference</label><input value={reference} readOnly aria-readonly="true"/><small className="muted">ORBIT generates a unique reference automatically for each journal entry.</small>
           <label>Description (optional)</label><input value={description} onChange={e=>setDescription(e.target.value)} maxLength="500" placeholder="e.g. Internal account transfer"/><small className="muted">The transaction status is assigned automatically by the database after a successful post. Do not type “Posted” here.</small>
           <button className="primary" disabled={busy || matchingAccounts.length < 2}>Post journal entry</button>
           {matchingAccounts.length < 2 && <p className="error" role="status">Posting is unavailable for {ledgerCurrency}: only {matchingAccounts.length} active account(s) are available in this currency. Create or activate a second {ledgerCurrency} account, or select a currency with at least two active accounts.</p>}
