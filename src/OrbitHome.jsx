@@ -29,7 +29,7 @@ export default function OrbitHome({session,onNavigate}){
    <button onClick={()=>onNavigate('Receive')}><ArrowDownToLine size={17}/><b>Receive</b><small>Request ORB</small></button>
    <button onClick={()=>onNavigate('Market')}><ShoppingBag size={17}/><b>Explore market</b><small>Goods & services</small></button>
   </div>
-  {error&&<p className="error" role="alert">{error}</p>
+  {error&&<p className="error" role="alert">{error}</p>}
   <div className="oh-overview-head"><div><span className="oh-label">YOUR FINANCIAL OVERVIEW</span><h3>At a glance</h3></div><button className="oh-refresh" onClick={load} disabled={busy} aria-label="Refresh wallet balances"><RefreshCw size={15} className={busy?'oh-spin':''}/> Refresh</button></div>
   <div className="oh-stats"><article className="oh-stat oh-stat-main"><span>AVAILABLE ORB LEDGER BALANCE</span><strong>{money(orbBalance)} <small>ORB</small></strong><p>{orb.length} active ORB wallet{orb.length===1?'':'s'} · Calculated from posted ledger entries</p></article><article className="oh-stat"><span>YOUR ACCOUNTS</span><strong>{accounts.length}</strong><p>Across all enabled currencies</p></article><article className="oh-stat"><span>ACCOUNT STATUS</span><strong className="oh-status"><i/> Connected</strong><p>Signed in as {session?.user?.email||'ORBIT member'}</p></article></div>
   <div className="oh-overview-head"><div><span className="oh-label">THE ORBIT ECOSYSTEM</span><h3>Everything in one place</h3></div></div>
