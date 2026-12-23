@@ -293,7 +293,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
             <div className="orbit-journal-balance-status"><small>BALANCE CHECK</small><b>{Math.abs(journalLines.filter(x=>x.side==='debit').reduce((s,x)=>s+(Number(x.amount)||0),0)-journalLines.filter(x=>x.side==='credit').reduce((s,x)=>s+(Number(x.amount)||0),0))<0.0000001 && journalLines.some(x=>Number(x.amount)>0) ? 'Balanced' : 'Not balanced'}</b></div>
           </div>
           <label>Unique reference</label><input required value={reference} onChange={e=>setReference(e.target.value)} placeholder="ORBIT-2026-0001"/>
-          <label>Description</label><input value={description} onChange={e=>setDescription(e.target.value)} maxLength="500"/>
+          <label>Description (optional)</label><input value={description} onChange={e=>setDescription(e.target.value)} maxLength="500" placeholder="e.g. Internal account transfer"/><small className="muted">The transaction status is assigned automatically by the database after a successful post. Do not type “Posted” here.</small>
           <button className="primary" disabled={busy || matchingAccounts.length < 2}>Post journal entry</button>
           <p className="muted">Posting runs through the database transaction. Enter normal currency amounts; ORBIT converts them to exact integer minor units before posting.</p>
         </form>
