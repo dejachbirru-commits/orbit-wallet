@@ -435,3 +435,14 @@ body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#0
   .layout > main { display: block !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin: 0 !important; }
   .mobile-bottom-nav { display: grid !important; position: fixed !important; left: 0 !important; right: 0 !important; width: 100% !important; }
 }
+
+
+/* ORBIT unified navigation: the legacy sidebar is removed from the DOM. */
+.layout > aside { display: none !important; }
+.layout { display: block !important; width: 100%; min-width: 0; max-width: 100%; padding-bottom: 82px; }
+.layout > main { width: 100%; min-width: 0; max-width: 100%; margin: 0 auto; }
+.mobile-bottom-nav { display: grid !important; position: fixed !important; z-index: 1000 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100% !important; grid-template-columns: repeat(5,minmax(0,1fr)) !important; }
+@media (min-width: 761px) {
+  .layout > main { max-width: 1180px; margin: 0 auto; padding: 28px; }
+  .mobile-bottom-nav { left: 50% !important; right: auto !important; transform: translateX(-50%); max-width: 760px; border: 1px solid #cbb77b30; border-bottom: 0; border-radius: 16px 16px 0 0; }
+}
