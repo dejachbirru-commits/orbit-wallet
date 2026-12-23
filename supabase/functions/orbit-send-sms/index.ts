@@ -10,11 +10,12 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   const hookSecret = Deno.env.get("SEND_SMS_HOOK_SECRET");
-  const apiKey = Deno.env.get("SMS251_API_KEY");
-  const senderId = Deno.env.get("SMS251_SENDER_ID");
+  const apiToken = Deno.env.get("AFROMESSAGE_TOKEN");
+  const sender = Deno.env.get("AFROMESSAGE_SENDER");
+  const identifierId = Deno.env.get("AFROMESSAGE_IDENTIFIER_ID");
 
-  if (!hookSecret || !apiKey || !senderId) {
-    console.error("SMS hook configuration is incomplete");
+  if (!hookSecret || !apiToken || !sender) {
+    console.error("AfroMessage SMS hook configuration is incomplete");
     return json({ error: "SMS service is not configured" }, 500);
   }
 
@@ -35,31 +36,33 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const response = await fetch("https://api.251sms.com/api/v3/sms/send", {
+    const payload: Record<string, string> = {
+      sender,
+      to: phone,
+      message: `Your ORBIT verification code is: ${otp}. Do not share this code with anyone.`,
+    };
+    if (identifierId) payload.from = identifierId;
+
+    const response = await fetch("https://api.afromessage.com/api/send", {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${apiKey}`,
+        "Authorization": `Bearer ${apiToken}`,
         "Content-Type": "application/json",
         "Accept": "application/json",
       },
-      body: JSON.stringify({
-        recipient: phone,
-        sender_id: senderId,
-        type: "plain",
-        message: `Your ORBIT verification code is: ${otp}. Do not share this code with anyone.`,
-      }),
-      signal: AbortSignal.timeout(4000),
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10000),
     });
 
     const result = await response.json().catch(() => ({}));
-    if (!response.ok || result?.status !== "success") {
-      console.error("251SMS rejected an OTP request", { httpStatus: response.status });
+    if (!response.ok || result?.acknowledge !== "success") {
+      console.error("AfroMessage rejected an OTP request", { httpStatus: response.status });
       return json({ error: "SMS provider could not accept the message" }, 502);
     }
 
     return json({});
   } catch (error) {
-    console.error("251SMS request failed", error instanceof Error ? error.name : "unknown");
+    console.error("AfroMessage request failed", error instanceof Error ? error.name : "unknown");
     return json({ error: "SMS delivery request failed" }, 502);
   }
 });
