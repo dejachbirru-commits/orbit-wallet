@@ -17,8 +17,8 @@ export default function PhoneAddress({ session }) {
 
   async function sendCode() {
     setBusy(true); setError(''); setMessage('');
-    const normalized = phone.replace(/[\\s()-]/g, '');
-    if (!/^\\+[1-9]\\d{7,14}$/.test(normalized)) {
+    const normalized = phone.replace(/[\s()-]/g, '');
+    if (!/^\+[1-9]\d{7,14}$/.test(normalized)) {
       setError('Enter a valid international number, such as +251918871908.');
       setBusy(false); return;
     }
@@ -30,7 +30,7 @@ export default function PhoneAddress({ session }) {
 
   async function verifyCode() {
     setBusy(true); setError(''); setMessage('');
-    const normalized = phone.replace(/[\\s()-]/g, '');
+    const normalized = phone.replace(/[\s()-]/g, '');
     const { data, error: verifyError } = await supabase.auth.verifyOtp({ phone: normalized, token: otp.trim(), type: 'phone_change' });
     if (verifyError) setError(verifyError.message);
     else if (data?.user?.phone_confirmed_at) {
