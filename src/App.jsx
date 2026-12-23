@@ -82,8 +82,8 @@ export default function App() {
         <section className="bank-welcome"><div><span className="bank-eyebrow">ONE FINANCIAL WORKSPACE</span><h2>Your money. Your world.</h2><p>Build your member economy with ORB listings, account records and secure financial workflows.</p></div><div className="bank-seal"><Globe2 size={48}/><span>ORBIT</span><small>YOUR WORLD</small></div></section>
         {notice && <p className="notice" role="status">{notice}</p>}
         {tab === 'Home' && <OrbitHome session={session} onNavigate={openTab} />}
-        {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger /></Suspense>}
-        {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger /></Suspense>}
+        {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
+        {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'Prosperity' && <Suspense fallback={<p className="loading-panel">Opening community prosperity hub…</p>}><OrbitInternal tab="Aid" /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}
         {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}

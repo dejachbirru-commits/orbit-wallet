@@ -18,7 +18,7 @@ const formatMinor = (value, code) => {
   return (Number(value || 0) / (10 ** exponent)).toLocaleString(undefined, {minimumFractionDigits: exponent, maximumFractionDigits: exponent});
 };
 
-export default function OrbitLedger() {
+export default function OrbitLedger({ onNavigate = () => {} }) {
   const [session, setSession] = useState(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -182,19 +182,27 @@ export default function OrbitLedger() {
     <div className="orbit-ledger-head"><div><h2>ORBIT Universal Ledger</h2><p className="muted">Owner-scoped accounts · balanced journal posting · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
-    <div className="card orbit-ledger-list">
-      <h3>ORBIT Main Account</h3>
-      {mainTreasury ? <><article><b>{mainTreasury.display_name}</b><span>Account class: {mainTreasury.account_class} · Native currency: {mainTreasury.currency_code}</span><span>Planned initial allocation: {Number(mainTreasury.planned_allocation_units).toLocaleString()} ORB</span><span>Opening balance: {Number(mainTreasury.opening_balance_units).toLocaleString()} ORB · Current issued ledger balance: {Number(mainTreasury.current_balance_units).toLocaleString()} ORB</span><span>Account status: {mainTreasury.account_status}</span></article><p className="muted">Central system treasury account; the planned allocation is not issued, spendable, or a current balance. Issuance remains disabled.</p></> : <p className="muted">Main treasury account details are temporarily unavailable.</p>}
-      <h3>ORBIT monetary framework · ORB</h3>
-      {monetaryError && <p className="muted">{monetaryError}</p>}
-      {!monetary && !monetaryError && <p className="muted">Loading monetary framework…</p>}
-      {monetary && <>
-        <article><b>{monetary.currency_name} ({monetary.currency_code})</b><span>Maximum supply: {Number(monetary.max_supply_units).toLocaleString()} ORB</span><span>Circulating supply: {Number(monetary.circulating_supply_units).toLocaleString()} ORB · Issuance: {monetary.issuance_enabled ? 'Enabled' : 'Disabled'}</span></article>
-        <article><b>USD valuation objective</b><span>{Number(monetary.target_valuation_amount).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})} · {monetary.valuation_status === 'target_only' ? 'Strategic target only; no live market price established' : 'Independent valuation recorded'}</span></article>
-        <article><b>Reserve objective</b><span>{Number(monetary.verified_reserve_amount).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2})} independently verified of {Number(monetary.reserve_target_amount).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})} target</span><span>Reserve status: {monetary.reserve_status} · Framework: {monetary.framework_status}</span></article>
-        <p className="muted">These are monetary policy targets, not customer funds, a guaranteed exchange rate, or proof of reserve assets. ORB issuance remains disabled.</p>
-      </>}
+    <div className="orbit-account-actions" aria-label="Wallet actions">
+      <button type="button" onClick={() => onNavigate('Transfers')}>Send ORB</button>
+      <button type="button" onClick={() => onNavigate('Receive')}>Request ORB</button>
+      <button type="button" onClick={() => onNavigate('Market')}>Open marketplace</button>
     </div>
+    <details className="card orbit-monetary-details">
+      <summary>ORBIT treasury and monetary policy details</summary>
+      <div className="orbit-ledger-list">
+        <h3>ORBIT Main Treasury</h3>
+        {mainTreasury ? <><article><b>{mainTreasury.display_name}</b><span>Account class: {mainTreasury.account_class} · Currency: {mainTreasury.currency_code}</span><span>Planned allocation: {Number(mainTreasury.planned_allocation_units).toLocaleString()} ORB</span><span>Opening balance: {Number(mainTreasury.opening_balance_units).toLocaleString()} ORB · Current issued ledger balance: {Number(mainTreasury.current_balance_units).toLocaleString()} ORB</span><span>Status: {mainTreasury.account_status}</span></article><p className="muted">A planned allocation is not issued or spendable. It is not a member wallet balance.</p></> : <p className="muted">Treasury details are temporarily unavailable.</p>}
+        <h3>ORB monetary framework</h3>
+        {monetaryError && <p className="muted">{monetaryError}</p>}
+        {!monetary && !monetaryError && <p className="muted">Loading monetary framework…</p>}
+        {monetary && <>
+          <article><b>{monetary.currency_name} ({monetary.currency_code})</b><span>Maximum supply: {Number(monetary.max_supply_units).toLocaleString()} ORB</span><span>Circulating supply: {Number(monetary.circulating_supply_units).toLocaleString()} ORB · Issuance: {monetary.issuance_enabled ? 'Enabled' : 'Disabled'}</span></article>
+          <article><b>USD valuation objective</b><span>{Number(monetary.target_valuation_amount).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})} · {monetary.valuation_status === 'target_only' ? 'Strategic target only; no live market price established' : 'Independent valuation recorded'}</span></article>
+          <article><b>Reserve objective</b><span>{Number(monetary.verified_reserve_amount).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2})} independently verified of {Number(monetary.reserve_target_amount).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})} target</span><span>Reserve status: {monetary.reserve_status} · Framework: {monetary.framework_status}</span></article>
+          <p className="muted">Targets are not customer funds, a guaranteed exchange rate, or proof of reserve assets.</p>
+        </>}
+      </div>
+    </details>
     {!session ? <form className="card" onSubmit={authenticate}>
       <h3>{mode === 'signin' ? 'Sign in to ORBIT' : 'Create ORBIT ledger access'}</h3>
       <label>Email</label><input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/>
