@@ -25,9 +25,9 @@ export default function OrbitLedger() {
   const [mode, setMode] = useState('signin');
   const [accounts, setAccounts] = useState([]);
   const [entries, setEntries] = useState([]);
-  const [name, setName] = useState('');
+  const [name, setName] = useState('ORBIT Wallet');
   const [type, setType] = useState('personal');
-  const [accountCurrency, setAccountCurrency] = useState('ETB');
+  const [accountCurrency, setAccountCurrency] = useState('ORB');
   const [ledgerCurrency, setLedgerCurrency] = useState('ETB');
   const [debitAccount, setDebitAccount] = useState('');
   const [creditAccount, setCreditAccount] = useState('');
@@ -100,12 +100,29 @@ export default function OrbitLedger() {
     if (!name.trim()) return setError('Enter an account name.');
     setBusy(true); setError(''); setNotice('');
     try {
-      const {data:{user}} = await supabase.auth.getUser();
+      const {data:{user},error:userError} = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error('Your ORBIT session has expired. Sign in again.');
+      if (accountCurrency === 'ORB') {
+        const {data:existing,error:lookupError} = await supabase.from('orbit_accounts')
+          .select('id').eq('owner_id',user.id).eq('currency_code','ORB').eq('status','active').limit(1);
+        if (lookupError) throw lookupError;
+        if (existing?.length) {
+          await loadData();
+          setNotice('Your ORB wallet already exists. Open Transfers to view its balance and send ORB.');
+          return;
+        }
+      }
       const {error:insertError} = await supabase.from('orbit_accounts').insert({
-        owner_id:user.id, name:name.trim(), account_type:type, currency_code:accountCurrency
+        owner_id:user.id, name:name.trim(), account_type:type, currency_code:accountCurrency,
+        ...(accountCurrency === 'ORB' ? {metadata:{unit:'internal_ORB',opening_balance_minor:0}} : {})
       });
       if (insertError) throw insertError;
-      setName(''); await loadData(); setNotice('Account created in the ORBIT ledger.');
+      setName(accountCurrency === 'ORB' ? 'ORBIT Wallet' : '');
+      await loadData();
+      setNotice(accountCurrency === 'ORB'
+        ? 'Your ORBIT wallet was created with a zero opening balance. No ORB has been issued or credited.'
+        : 'Account created in the ORBIT ledger.');
     } catch(e) { setError(e.message || 'Account creation failed.'); }
     finally { setBusy(false); }
   }
@@ -189,8 +206,8 @@ export default function OrbitLedger() {
       <div className="orbit-ledger-stats"><article><small>ACCOUNTS</small><strong>{accounts.length}</strong></article><article><small>POSTED ENTRIES</small><strong>{entries.filter(e=>e.status==='posted').length}</strong></article><article><small>SESSION</small><strong>Secure</strong></article></div>
       <div className="orbit-ledger-grid">
         <form className="card" onSubmit={createAccount}>
-          <h3>Create purpose-specific account</h3>
-          <label>Account name</label><input value={name} onChange={e=>setName(e.target.value)} maxLength="120" required placeholder="e.g. Family savings"/>
+          <h3>Create your ORBIT wallet or another account</h3>
+          <label>Account name</label><input value={name} onChange={e=>setName(e.target.value)} maxLength="120" required placeholder={accountCurrency === "ORB" ? "ORBIT Wallet" : "e.g. Family savings"}/>
           <label>Account type</label><select value={type} onChange={e=>setType(e.target.value)}>{TYPES.map(x=><option key={x} value={x}>{x}</option>)}</select>
           <label>Currency</label><select value={accountCurrency} onChange={e=>setAccountCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
           <button className="primary" disabled={busy}>Create account</button>
