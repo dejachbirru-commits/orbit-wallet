@@ -1,4 +1,6 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
+import OrbitAuthGate from './OrbitAuthGate.jsx';
 import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X, Store } from 'lucide-react';
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
@@ -22,17 +24,58 @@ const NAV = [
 ];
 const MOBILE_PRIMARY = ['Accounts', 'Market', 'Transfers', 'Receive'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
+const authClient = createClient(
+  import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co',
+  import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',
+  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
+);
 
 export default function App() {
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState('');
   const [tab, setTab] = useState('Accounts');
   const [notice, setNotice] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const openTab = (next) => { setTab(next); setNotice(''); setMoreOpen(false); };
 
+  useEffect(() => {
+    let alive = true;
+    authClient.auth.getSession().then(({ data, error }) => {
+      if (!alive) return;
+      if (error) setAuthError(error.message);
+      setSession(data?.session || null);
+      setAuthLoading(false);
+    }).catch((error) => {
+      if (!alive) return;
+      setAuthError(error.message || 'Could not verify your ORBIT session.');
+      setAuthLoading(false);
+    });
+    const { data: { subscription } } = authClient.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession || null);
+      setAuthError('');
+    });
+    return () => { alive = false; subscription.unsubscribe(); };
+  }, []);
+
+  async function signOut() {
+    setAuthError('');
+    const { error } = await authClient.auth.signOut();
+    if (error) setAuthError(error.message || 'Could not sign out.');
+    else { setSession(null); setTab('Accounts'); setMoreOpen(false); }
+  }
+
+  if (authLoading) return <main className="orbit-auth-loading"><p>Checking your secure ORBIT session…</p></main>;
+  if (!session) return <div className="orbit-app-auth">
+    {authError && <p className="error" role="alert">{authError}</p>}
+    <OrbitAuthGate title="Welcome to ORBIT" description="Sign in or create your ORBIT member account to access the wallet, accounts, marketplace and transfers." onAuthenticated={setSession} />
+  </div>;
+
   return (
     <div className="layout">
       <main>
-        <header><div><small>ORBIT WORLD FINANCIAL NETWORK</small><h1>{tab}</h1></div><span aria-label="Current environment">Internal marketplace stage</span></header>
+        <header><div><small>ORBIT WORLD FINANCIAL NETWORK</small><h1>{tab}</h1><small className="orbit-session-email">Signed in: {session.user?.email || 'ORBIT member'}</small></div><button type="button" className="orbit-global-signout" onClick={signOut}>Sign out</button></header>
+        {authError && <p className="error" role="alert">{authError}</p>}
         <section className="bank-welcome"><div><span className="bank-eyebrow">ONE FINANCIAL WORKSPACE</span><h2>Your money. Your world.</h2><p>Build your member economy with ORB listings, account records and secure financial workflows.</p></div><div className="bank-seal"><Globe2 size={48}/><span>ORBIT</span><small>YOUR WORLD</small></div></section>
         {notice && <p className="notice" role="status">{notice}</p>}
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger /></Suspense>}
