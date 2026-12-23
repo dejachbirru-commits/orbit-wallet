@@ -17,9 +17,9 @@ const tiles=[
 ];
 export default function OrbitHome({session,onNavigate}){
  const [accounts,setAccounts]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const load=useCallback(async()=>{if(!session?.user?.id)return;setBusy(true);setError('');try{const {data,error}=await db.from('orbit_account_balances').select('account_id,name,currency_code,status,normal_balance,total_debits_minor,total_credits_minor').eq('owner_id',session.user.id).order('name');if(error)throw error;setAccounts(data||[]);}catch(e){setError(e.message||'Could not load your wallet summary.');}finally{setBusy(false);}},[session?.user?.id]);
+ const load=useCallback(async()=>{if(!session?.user?.id)return;setBusy(true);setError('');try{const {data,error}=await db.from('orbit_account_balances').select('account_id,name,account_type,currency_code,status,normal_balance,total_debits_minor,total_credits_minor').eq('owner_id',session.user.id).order('name');if(error)throw error;setAccounts(data||[]);}catch(e){setError(e.message||'Could not load your wallet summary.');}finally{setBusy(false);}},[session?.user?.id]);
  useEffect(()=>{load();},[load]);
- const orb=accounts.filter(a=>a.currency_code==='ORB'&&a.status==='active');
+ const orb=accounts.filter(a=>a.currency_code==='ORB'&&a.status==='active'&&a.account_type==='personal');
  const orbBalanceMinor=orb.reduce((sum,a)=>sum+(a.normal_balance==='credit' ? BigInt(a.total_credits_minor||0)-BigInt(a.total_debits_minor||0) : BigInt(a.total_debits_minor||0)-BigInt(a.total_credits_minor||0)),0n);
  const moneyMinor=n=>{const negative=n<0n;const value=negative?-n:n;return (negative?'-':'')+(value/100n).toLocaleString()+'.'+(value%100n).toString().padStart(2,'0');};
  return <section className="oh-home">
@@ -33,9 +33,9 @@ export default function OrbitHome({session,onNavigate}){
   </div>
   {error&&<p className="error" role="alert">{error}</p>}
   <div className="oh-overview-head"><div><span className="oh-label">YOUR FINANCIAL OVERVIEW</span><h3>At a glance</h3></div><button className="oh-refresh" onClick={load} disabled={busy} aria-label="Refresh wallet balances"><RefreshCw size={15} className={busy?'oh-spin':''}/> Refresh</button></div>
-  <div className="oh-stats"><article className="oh-stat oh-stat-main"><span>AVAILABLE ORB LEDGER BALANCE</span><strong>{moneyMinor(orbBalanceMinor)} <small>ORB</small></strong><p>{orb.length} active ORB wallet{orb.length===1?'':'s'} · Calculated from posted ledger entries</p></article><article className="oh-stat"><span>YOUR ACCOUNTS</span><strong>{accounts.length}</strong><p>Across all enabled currencies</p></article><article className="oh-stat"><span>ACCOUNT STATUS</span><strong className="oh-status"><i/> Connected</strong><p>Signed in as {session?.user?.email||'ORBIT member'}</p></article></div>
+  <div className="oh-stats"><article className="oh-stat oh-stat-main"><span>AVAILABLE ORB WALLET BALANCE</span><strong>{moneyMinor(orbBalanceMinor)} <small>ORB</small></strong><p>{orb.length} active ORB wallet{orb.length===1?'':'s'} · Actual internal balance from posted personal-wallet ledger entries</p></article><article className="oh-stat"><span>YOUR ACCOUNTS</span><strong>{accounts.length}</strong><p>Across all enabled currencies</p></article><article className="oh-stat"><span>ACCOUNT STATUS</span><strong className="oh-status"><i/> Connected</strong><p>Signed in as {session?.user?.email||'ORBIT member'}</p></article></div>
   <div className="oh-overview-head"><div><span className="oh-label">THE ORBIT ECOSYSTEM</span><h3>Everything in one place</h3></div></div>
   <div className="oh-feature-grid">{tiles.map(({label,detail,tab,Icon})=><button className="oh-feature" key={label} onClick={()=>onNavigate(tab)} aria-label={`${label}: ${detail}`}><span className="oh-feature-icon"><Icon size={20}/></span><span className="oh-feature-copy"><b>{label}</b><small>{detail}</small></span><ArrowUpRight className="oh-feature-arrow" size={17}/></button>)}</div>
-  <div className="oh-footnote"><ShieldCheck size={17}/><p><b>Designed around trust.</b> Your balances reflect posted ledger activity. ORB is an internal-use unit; no external cash value or redemption is implied. Protected treasury issuance remains subject to independent approvals.</p></div>
+  <div className="oh-footnote"><ShieldCheck size={17}/><p><b>Designed around trust.</b> Your available ORB balance is the posted balance in your personal ORB wallet accounts. External exchange value is undetermined; no ETB or foreign-currency equivalent or redemption is implied. Protected treasury issuance remains subject to independent approvals.</p></div>
  </section>;
 }
