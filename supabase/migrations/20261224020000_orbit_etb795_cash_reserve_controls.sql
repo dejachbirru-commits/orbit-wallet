@@ -13,6 +13,11 @@ alter table public.orbit_currency_registry
   add column if not exists backing_policy_status text not null default 'proposed'
     check (backing_policy_status in ('proposed','verification_pending','verified','suspended'));
 
+alter table public.orbit_currency_registry
+  drop constraint if exists orbit_currency_registry_reserve_target_currency_check;
+alter table public.orbit_currency_registry
+  add constraint orbit_currency_registry_reserve_target_currency_check check (reserve_target_currency = 'ETB');
+
 update public.orbit_currency_registry
    set unit_backing_currency = 'ETB',
        unit_backing_amount = 795,
