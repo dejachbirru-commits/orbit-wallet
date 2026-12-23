@@ -13,7 +13,7 @@ const platforms=[
 export default function OrbitWorldHub({session,onNavigate}){
  const [query,setQuery]=useState('');
  const [message,setMessage]=useState('');
- const inviteUrl=useMemo(()=>{const base=window.location.origin+window.location.pathname;return base+'?ref='+encodeURIComponent(session?.user?.id||'invite');},[session]);
+ const inviteUrl=useMemo(()=>{const base=window.location.origin+window.location.pathname;return base+'?ref=orbit-invite';},[session]);
  const openSearch=(platform)=>{const url=platform.search?platform.search(query.trim()||'Ethiopia'):platform.url;window.open(url,'_blank','noopener,noreferrer');};
  async function copyInvite(){try{await navigator.clipboard.writeText(inviteUrl);setMessage('Invitation link copied. Referral tracking activates after the referral service is connected.');}catch{setMessage(inviteUrl);}}
  async function shareInvite(){if(navigator.share){try{await navigator.share({title:'Join ORBIT World',text:'Connect, trade and discover opportunities with ORBIT.',url:inviteUrl});}catch{}}else copyInvite();}
@@ -33,7 +33,7 @@ export default function OrbitWorldHub({session,onNavigate}){
   <div className="orbit-world-action-grid">
    <button type="button" className="orbit-world-action" onClick={()=>onNavigate('Market')}><ShoppingBag size={23}/><b>Buy & sell</b><small>Open the ORBIT member marketplace</small></button>
    <button type="button" className="orbit-world-action" onClick={()=>onNavigate('Global commerce')}><Globe2 size={23}/><b>Global shopping</b><small>Explore Ethiopian and global stores</small></button>
-   <button type="button" className="orbit-world-action" onClick={()=>onNavigate('Prosperity')}><Briefcase size={23}/><b>Jobs & opportunities</b><small>Open community opportunities</small></button>
+   <button type="button" className="orbit-world-action" onClick={()=>onNavigate('Prosperity')}><Briefcase size={23}/><b>Community projects</b><small>Open ORBIT prosperity and funding listings</small></button>
    <button type="button" className="orbit-world-action" onClick={()=>onNavigate('Transfers')}><Gift size={23}/><b>Wallet & rewards</b><small>View ORB account and transfer tools</small></button>
   </div>
   <div className="card">
@@ -46,7 +46,7 @@ export default function OrbitWorldHub({session,onNavigate}){
    <div className="oc-panel-head"><h3><Pickaxe size={18}/> Earn, watch & contribute</h3><span className="muted">Reward centre</span></div>
    <div className="orbit-world-earn-list">
     <div><PlayCircle size={19}/><span><b>Watch & learn</b><small>Discover public videos on connected platforms. No automatic payment for views.</small></span></div>
-    <div><Briefcase size={19}/><span><b>Work & deliver</b><small>Earn from real jobs, services and completed customer orders.</small></span></div>
+    <div><Briefcase size={19}/><span><b>Work & deliver</b><small>Sell goods and services in ORBIT. A dedicated jobs board and employer matching are still being built.</small></span></div>
     <div><Users size={19}/><span><b>Refer & grow</b><small>Invite tracking and payouts are pending the referral ledger.</small></span></div>
     <div><Pickaxe size={19}/><span><b>Mining & activity</b><small>Phone-based crypto mining is not enabled. Future rewards must come from a disclosed, funded programme—not fabricated coins or battery-draining background work.</small></span></div>
    </div>
