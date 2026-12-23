@@ -15,6 +15,7 @@ export default function OrbitSecurityCenter({ session, requireMfa = false, requi
   const [isOwner, setIsOwner] = useState(false);
   const [factors, setFactors] = useState([]);
   const [qr, setQr] = useState('');
+  const [setupSecret, setSetupSecret] = useState('');
   const [factorId, setFactorId] = useState('');
   const [code, setCode] = useState('');
   const [challengeId, setChallengeId] = useState('');
@@ -44,15 +45,22 @@ export default function OrbitSecurityCenter({ session, requireMfa = false, requi
   async function beginEnrollment() {
     setBusy(true); setError(''); setNotice('');
     try {
-      const { data: existing } = await db.auth.mfa.listFactors();
+      const { data: existing, error: listError } = await db.auth.mfa.listFactors();
+      if (listError) throw listError;
       for (const factor of (existing?.totp || []).filter(f => f.status !== 'verified')) {
         const { error: removeError } = await db.auth.mfa.unenroll({ factorId: factor.id });
-        if (removeError) throw removeError;
+        if (removeError) throw new Error('ORBIT could not clear an unfinished authenticator setup. Sign out and sign back in, then retry. Details: ' + removeError.message);
+      }
+      const { data: remaining, error: refreshError } = await db.auth.mfa.listFactors();
+      if (refreshError) throw refreshError;
+      if ((remaining?.totp || []).some(f => f.status !== 'verified')) {
+        throw new Error('An unfinished authenticator record is still present. Please retry setup or contact ORBIT support; do not delete a verified factor.');
       }
       const { data, error: enrollError } = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'ORBIT Wallet' });
       if (enrollError) throw enrollError;
       setFactorId(data.id);
       setQr(data.totp.qr_code);
+      setSetupSecret(data.totp.secret || '');
       setChallengeId('');
       setNotice('Scan this QR code with an authenticator app, then enter its current six-digit code.');
     } catch (e) { setError(e.message || 'Could not start authenticator setup.'); }
@@ -76,7 +84,7 @@ export default function OrbitSecurityCenter({ session, requireMfa = false, requi
       }
       const { error: verifyError } = await db.auth.mfa.verify({ factorId: activeFactorId, challengeId: challenge, code: code.trim() });
       if (verifyError) throw verifyError;
-      setQr(''); setCode(''); setChallengeId(''); setFactorId('');
+      setQr(''); setSetupSecret(''); setCode(''); setChallengeId(''); setFactorId('');
       setNotice('Authenticator verified. This session now has the stronger authentication level.');
       await load();
       onVerified?.();
@@ -113,7 +121,19 @@ export default function OrbitSecurityCenter({ session, requireMfa = false, requi
       <p>{requireEnrollment ? 'ORBIT requires an authenticator app before you can open the wallet or post transactions. This protects your balance if your password is stolen.' : 'Enter your six-digit authenticator code before opening the wallet.'}</p>
       {error && <p className="error" role="alert">{error}</p>}
       {requireEnrollment && !qr && <button className="primary" type="button" onClick={beginEnrollment} disabled={busy}>{busy ? 'Preparing secure setup…' : 'Set up authenticator'}</button>}
-      {qr && <div className="orbit-security-enroll"><p>Scan this QR code with your authenticator app:</p><img src={qr} alt="Authenticator setup QR code"/></div>}
+      {qr && <div className="orbit-security-enroll">
+        <p>Scan this QR code with your authenticator app:</p>
+        <img src={qr} alt="Authenticator setup QR code"/>
+        {setupSecret && <div className="orbit-security-manual-key">
+          <p><b>Can't scan? Enter setup key manually.</b></p>
+          <label htmlFor="orbit-mfa-secret">Account name</label>
+          <input id="orbit-mfa-account" readOnly value="ORBIT Wallet"/>
+          <label htmlFor="orbit-mfa-secret">Your key (secret)</label>
+          <input id="orbit-mfa-secret" readOnly value={setupSecret} onFocus={e => e.target.select()} autoComplete="off"/>
+          <button type="button" onClick={() => navigator.clipboard?.writeText(setupSecret).then(() => setNotice('Setup key copied. Keep it private.')).catch(() => setError('Copy was unavailable. Select and copy the key manually.'))}>Copy setup key</button>
+          <p>In Google Authenticator choose Enter a setup key, then select Time based. This key is private: never send or screenshot it.</p>
+        </div>}
+      </div>}
       {(!requireEnrollment || qr) && <form onSubmit={verifyCode} className="orbit-security-form">
         <label htmlFor="orbit-mfa-code">Six-digit authenticator code</label>
         <input id="orbit-mfa-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength="6" required value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0,6))} placeholder="000000"/>
@@ -135,7 +155,7 @@ export default function OrbitSecurityCenter({ session, requireMfa = false, requi
     <div className="card orbit-security-card">
       <div className="orbit-security-section-title"><LockKeyhole/><div><h3>Two-factor authentication</h3><p>Use an authenticator app to add a second login factor.</p></div></div>
       {verifiedFactor ? <p className="orbit-security-good"><CheckCircle2 size={17}/> Authenticator is enabled for this account.</p> : <><p className="muted">Not enabled yet. Add an authenticator app such as Google Authenticator, Microsoft Authenticator or 1Password.</p><button type="button" className="primary" onClick={beginEnrollment} disabled={busy}>Set up authenticator</button></>}
-      {qr && <div className="orbit-security-enroll"><p>Scan this code in your authenticator app:</p><img src={qr} alt="Authenticator setup QR code"/><form onSubmit={verifyCode}><label htmlFor="orbit-enroll-code">Six-digit code</label><input id="orbit-enroll-code" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" required value={code} onChange={e => setCode(e.target.value.replace(/\D/g,'').slice(0,6))}/><button className="primary" type="submit" disabled={busy || code.length !== 6}>Confirm authenticator</button></form></div>}
+      {qr && <div className="orbit-security-enroll"><p>Scan this code in your authenticator app:</p><img src={qr} alt="Authenticator setup QR code"/>{setupSecret && <div className="orbit-security-manual-key"><label htmlFor="orbit-security-secret">Your key (secret)</label><input id="orbit-security-secret" readOnly value={setupSecret} onFocus={e => e.target.select()} autoComplete="off"/><button type="button" onClick={() => navigator.clipboard?.writeText(setupSecret).then(() => setNotice('Setup key copied. Keep it private.')).catch(() => setError('Copy was unavailable. Select and copy the key manually.'))}>Copy setup key</button><p>Use Time based in your authenticator app. Keep this key private.</p></div>}<form onSubmit={verifyCode}><label htmlFor="orbit-enroll-code">Six-digit code</label><input id="orbit-enroll-code" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" required value={code} onChange={e => setCode(e.target.value.replace(/\D/g,'').slice(0,6))}/><button className="primary" type="submit" disabled={busy || code.length !== 6}>Confirm authenticator</button></form></div>}
     </div>
     <div className="card orbit-security-card">
       <div className="orbit-security-section-title"><Smartphone/><div><h3>Session protection</h3><p>Revoke other active sessions if you suspect another device has access.</p></div></div>
