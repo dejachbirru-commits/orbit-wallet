@@ -1,13 +1,15 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {createClient} from '@supabase/supabase-js';
-import {ArrowDownToLine,ArrowLeftRight,ArrowUpRight,Globe2,Landmark,RefreshCw,ShieldCheck,ShoppingBag,Sparkles,Wallet,Users,HandCoins} from 'lucide-react';
+import {ArrowDownToLine,ArrowLeftRight,ArrowUpRight,Globe2,Landmark,RefreshCw,ShieldCheck,ShoppingBag,Sparkles,Wallet,Users,HandCoins,Heart} from 'lucide-react';
 const db=createClient(import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgymszoif.supabase.co',import.meta.env.VITE_SUPABASE_ANON_KEY||'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const tiles=[
  {label:'My wallets',detail:'Accounts and balances',tab:'Accounts',Icon:Wallet},
  {label:'Send ORB',detail:'Member-to-member transfers',tab:'Transfers',Icon:ArrowLeftRight},
  {label:'Receive',detail:'Requests and incoming activity',tab:'Receive',Icon:ArrowDownToLine},
  {label:'World market',detail:'Buy, sell and discover',tab:'Market',Icon:ShoppingBag},
+ {label:'Community prosperity',detail:'Create aid and project funding calls',tab:'Prosperity',Icon:Heart},
  {label:'Lending',detail:'Offers and borrowing requests',tab:'Lending',Icon:HandCoins},
+ {label:'Skills & services',detail:'Offer work, goods and services in the member market',tab:'Market',Icon:Users},
  {label:'People & messages',detail:'Connect across ORBIT',tab:'Messages',Icon:Users},
  {label:'Approvals',detail:'Review protected workflows',tab:'Approvals',Icon:ShieldCheck},
  {label:'ORBIT ledger',detail:'Transactions and records',tab:'ORBIT Ledger',Icon:Landmark}
