@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { parseMinorUnits } from './money.js';
 import { createClient } from '@supabase/supabase-js';
+import OrbitReceipt from './OrbitReceipt.jsx';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co';
 // Supabase publishable keys are intended for browser use; access remains governed by RLS.
@@ -59,6 +60,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   const [monetary, setMonetary] = useState(null);
   const [mainTreasury, setMainTreasury] = useState(null);
   const [monetaryError, setMonetaryError] = useState('');
+  const [receipt, setReceipt] = useState(null);
 
   const loadData = useCallback(async () => {
     if (!supabase) return;
@@ -160,7 +162,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   }
 
   async function postTransfer(event) {
-    event.preventDefault(); setError(''); setNotice('');
+    event.preventDefault(); setError(''); setNotice(''); setReceipt(null);
     if (journalLines.length < 2) return setError('A journal entry needs at least two lines.');
     let debitTotal = 0n;
     let creditTotal = 0n;
@@ -204,10 +206,13 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
         p_lines:pLines
       });
       if (postError) throw postError;
+      const postedAt = new Date().toISOString();
+      const receiptLines = pLines.map((line, index) => ({ account: matchingAccounts.find(a => a.id === line.account_id)?.name || 'Ledger account', side: line.debit_minor !== '0' ? 'Debit' : 'Credit', amount: formatMinor(line.debit_minor !== '0' ? line.debit_minor : line.credit_minor, ledgerCurrency) + ' ' + ledgerCurrency }));
+      setReceipt({ receiptNo: 'OR-' + reference.trim(), reference: reference.trim(), type: 'Internal ledger journal', currency: ledgerCurrency, amount: formatMinor(debitTotal.toString(), ledgerCurrency) + ' ' + ledgerCurrency, description: description.trim() || 'Internal wallet transaction', status: 'POSTED', timestamp: postedAt, lines: receiptLines });
       setJournalLines([{accountId:'',side:'debit',amount:''},{accountId:'',side:'credit',amount:''}]);
       setReference(''); setDescription('');
       await loadData();
-      setNotice('Balanced multi-line journal entry posted. All debits and credits were checked by the database.');
+      setNotice('Transaction posted successfully. Your ORBIT receipt is ready.');
     } catch(e) {
       setError((e.message || 'Posting failed.') + (entryId ? ' The draft header was retained for review; the database did not post partial ledger lines.' : ''));
     } finally { setBusy(false); }
@@ -231,6 +236,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
     <div className="orbit-ledger-head"><div><h2>ORBIT General Ledger</h2><p className="muted">Owner-scoped chart of accounts · multi-line double-entry journals · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
+    {receipt && <OrbitReceipt receipt={receipt} />}
     <div className="orbit-account-actions" aria-label="Wallet actions">
       <button type="button" onClick={() => onNavigate('Transfers')}>Send ORB</button>
       <button type="button" onClick={() => onNavigate('Receive')}>Request ORB</button>
