@@ -12,6 +12,20 @@ const supabase = configured ? createClient(supabaseUrl, supabaseAnonKey, {
 
 const TYPES = ['cash','bank','mobile_money','accounts_receivable','inventory','fixed_asset','prepaid_expense','loan_receivable','accounts_payable','customer_funds','loan_payable','equity','capital','retained_earnings','sales_revenue','service_revenue','advertising_revenue','commission_income','interest_income','donation_income','grant_income','other_income','operating_expense','entertainment','marketing','advertising','payroll','rent','utilities','travel','fees','taxes','takedown','refunds','other_expense','clearing','suspense','reserves','custom','personal','business','savings','investment','project','humanitarian','community','trade','lending','borrowing','treasury','escrow'];
 const ACCOUNT_CLASSES = ['asset','liability','equity','income','expense'];
+const DEFAULT_CLASS_BY_TYPE = {
+  cash:'asset', bank:'asset', mobile_money:'asset', accounts_receivable:'asset',
+  inventory:'asset', fixed_asset:'asset', prepaid_expense:'asset', loan_receivable:'asset',
+  personal:'liability', business:'liability', savings:'liability', customer_funds:'liability',
+  accounts_payable:'liability', loan_payable:'liability', borrowing:'liability', escrow:'liability',
+  equity:'equity', capital:'equity', retained_earnings:'equity',
+  sales_revenue:'income', service_revenue:'income', advertising_revenue:'income',
+  commission_income:'income', interest_income:'income', donation_income:'income',
+  grant_income:'income', other_income:'income',
+  operating_expense:'expense', entertainment:'expense', marketing:'expense', advertising:'expense',
+  payroll:'expense', rent:'expense', utilities:'expense', travel:'expense', fees:'expense',
+  taxes:'expense', takedown:'expense', refunds:'expense', other_expense:'expense'
+};
+const defaultNormalBalance = accountClass => ['liability','equity','income'].includes(accountClass) ? 'credit' : 'debit';
 const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD','ORB'];
 const CURRENCY_EXPONENT = { JPY: 0 }; // Other supported currencies use two minor-unit decimal places.
 const formatMinor = (value, code) => {
@@ -251,7 +265,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
         <form className="card" onSubmit={createAccount}>
           <h3>Create your ORBIT wallet or another account</h3>
           <label>Account name</label><input value={name} onChange={e=>setName(e.target.value)} maxLength="120" required placeholder={accountCurrency === "ORB" ? "ORBIT Wallet" : "e.g. Family savings"}/>
-          <label>Account category</label><select value={type} onChange={e=>setType(e.target.value)}>{TYPES.map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select>
+          <label>Account category</label><select value={type} onChange={e=>{const nextType=e.target.value;const nextClass=DEFAULT_CLASS_BY_TYPE[nextType] || accountClass;setType(nextType);setAccountClass(nextClass);setNormalBalance(defaultNormalBalance(nextClass));}}>{TYPES.map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select>
           <label>Accounting class</label><select value={accountClass} onChange={e=>{setAccountClass(e.target.value);setNormalBalance(["liability","equity","income"].includes(e.target.value) ? "credit" : "debit");}}>{ACCOUNT_CLASSES.map(x=><option key={x} value={x}>{x}</option>)}</select>
           <label>Normal balance</label><select value={normalBalance} onChange={e=>setNormalBalance(e.target.value)}><option value="debit">Debit</option><option value="credit">Credit</option></select>
           <label>Account code (optional)</label><input value={accountCode} onChange={e=>setAccountCode(e.target.value)} maxLength="40" placeholder="e.g. 6100" />
