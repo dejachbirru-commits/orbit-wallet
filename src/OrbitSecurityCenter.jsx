@@ -7,7 +7,7 @@ const db = createClient(
   import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX'
 );
 
-export default function OrbitSecurityCenter({ session, requireMfa = false, onVerified }) {
+export default function OrbitSecurityCenter({ session, requireMfa = false, requireEnrollment = false, onVerified }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -44,6 +44,11 @@ export default function OrbitSecurityCenter({ session, requireMfa = false, onVer
   async function beginEnrollment() {
     setBusy(true); setError(''); setNotice('');
     try {
+      const { data: existing } = await db.auth.mfa.listFactors();
+      for (const factor of (existing?.totp || []).filter(f => f.status !== 'verified')) {
+        const { error: removeError } = await db.auth.mfa.unenroll({ factorId: factor.id });
+        if (removeError) throw removeError;
+      }
       const { data, error: enrollError } = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'ORBIT Wallet' });
       if (enrollError) throw enrollError;
       setFactorId(data.id);
@@ -100,18 +105,20 @@ export default function OrbitSecurityCenter({ session, requireMfa = false, onVer
   const openEvents = events.filter(e => e.status === 'open').length;
   const verifiedFactor = factors.some(f => f.status === 'verified');
 
-  if (requireMfa) return <main className="orbit-security-gate">
+  if (requireMfa || requireEnrollment) return <main className="orbit-security-gate">
     <section className="card orbit-security-card">
       <div className="orbit-security-icon"><LockKeyhole size={30}/></div>
-      <span className="orbit-security-kicker">ADDITIONAL VERIFICATION REQUIRED</span>
-      <h1>Protect your ORBIT wallet</h1>
-      <p>This account has authenticator protection enabled. Verify your six-digit authenticator code before opening the wallet.</p>
+      <span className="orbit-security-kicker">{requireEnrollment ? 'WALLET SETUP SECURITY REQUIRED' : 'ADDITIONAL VERIFICATION REQUIRED'}</span>
+      <h1>{requireEnrollment ? 'Set up wallet protection' : 'Verify your identity'}</h1>
+      <p>{requireEnrollment ? 'ORBIT requires an authenticator app before you can open the wallet or post transactions. This protects your balance if your password is stolen.' : 'Enter your six-digit authenticator code before opening the wallet.'}</p>
       {error && <p className="error" role="alert">{error}</p>}
-      <form onSubmit={verifyCode} className="orbit-security-form">
-        <label htmlFor="orbit-mfa-code">Authenticator code</label>
+      {requireEnrollment && !qr && <button className="primary" type="button" onClick={beginEnrollment} disabled={busy}>{busy ? 'Preparing secure setup…' : 'Set up authenticator'}</button>}
+      {qr && <div className="orbit-security-enroll"><p>Scan this QR code with your authenticator app:</p><img src={qr} alt="Authenticator setup QR code"/></div>}
+      {(!requireEnrollment || qr) && <form onSubmit={verifyCode} className="orbit-security-form">
+        <label htmlFor="orbit-mfa-code">Six-digit authenticator code</label>
         <input id="orbit-mfa-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength="6" required value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0,6))} placeholder="000000"/>
-        <button className="primary" type="submit" disabled={busy || code.length !== 6}>{busy ? 'Verifying…' : 'Verify and open wallet'}</button>
-      </form>
+        <button className="primary" type="submit" disabled={busy || code.length !== 6}>{busy ? 'Verifying…' : requireEnrollment ? 'Enable protection and open wallet' : 'Verify and open wallet'}</button>
+      </form>}
       <button type="button" className="orbit-security-link" onClick={() => db.auth.signOut()}>Sign out instead</button>
     </section>
   </main>;
