@@ -561,3 +561,42 @@ body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#0
 .orbit-revenue-status{padding:5px 8px;border-radius:20px;background:#26354c}
 .orbit-revenue-safety ul{padding-left:19px;color:#aab7cc;font-size:12px;line-height:1.8}
 @media(max-width:650px){.orbit-revenue-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.orbit-revenue-total-grid{grid-template-columns:1fr}.orbit-revenue-hero{align-items:flex-start;flex-direction:column}.orbit-revenue-form-row{grid-template-columns:1fr}}
+
+/* ORBIT security and fraud protection */
+.orbit-security{display:grid;gap:14px}
+.orbit-security-hero{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:22px;border:1px solid #34465e;border-radius:18px;background:linear-gradient(135deg,#132f38,#111b2c)}
+.orbit-security-hero>div>span,.orbit-security-kicker{font-size:10px;letter-spacing:.14em;color:#9be2d3;font-weight:800}
+.orbit-security-hero h2{margin:8px 0;font-size:25px}
+.orbit-security-hero p{margin:0;color:#aab7cc;font-size:13px}
+.orbit-security-hero button,.orbit-security-event-actions button{display:inline-flex;align-items:center;gap:7px}
+.orbit-security-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.orbit-security-stats article{display:grid;gap:7px;padding:15px;border:1px solid #293750;border-radius:14px;background:#111c2e}
+.orbit-security-stats svg{width:21px;color:#9be2d3}
+.orbit-security-stats b{font-size:22px}
+.orbit-security-stats span{font-size:11px;color:#91a0ba}
+.orbit-security-card{display:grid;gap:12px}
+.orbit-security-section-title{display:flex;align-items:flex-start;gap:11px}
+.orbit-security-section-title>svg{color:#9be2d3;flex:0 0 auto}
+.orbit-security-section-title h3{margin:0 0 4px}
+.orbit-security-section-title p{margin:0;color:#91a0ba;font-size:12px}
+.orbit-security-good{display:flex;align-items:center;gap:8px;color:#83d9b8;font-size:13px}
+.orbit-security-enroll{display:grid;justify-items:start;gap:12px;padding:14px;border-radius:12px;background:#101a2b}
+.orbit-security-enroll img{width:190px;max-width:100%;background:#fff;padding:8px;border-radius:8px}
+.orbit-security-enroll form,.orbit-security-form{display:grid;gap:10px;width:100%}
+.orbit-security-enroll label,.orbit-security-form label{font-size:12px;color:#aab7cc}
+.orbit-security-enroll input,.orbit-security-form input{width:100%;max-width:340px}
+.orbit-security-event{display:grid;gap:7px;padding:13px 0;border-bottom:1px solid #293750}
+.orbit-security-event-top,.orbit-security-event-actions{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.orbit-security-event-top>span:last-child,.orbit-security-event small{font-size:11px;color:#91a0ba}
+.orbit-security-severity,.orbit-security-state{font-size:10px;padding:4px 8px;border-radius:20px;background:#26354c;text-transform:uppercase}
+.severity-high,.severity-critical{background:#572d36;color:#ffc0c8}
+.severity-medium{background:#57482d;color:#ffe0a0}
+.severity-low{background:#24483e;color:#a4e5ca}
+.orbit-security-note ul{padding-left:19px;color:#aab7cc;font-size:12px;line-height:1.8}
+.orbit-security-gate{min-height:100vh;display:grid;place-items:center;padding:20px;background:#0b1220}
+.orbit-security-gate .orbit-security-card{width:min(100%,460px);padding:26px}
+.orbit-security-icon{width:58px;height:58px;display:grid;place-items:center;border-radius:18px;background:#193c3c;color:#9be2d3}
+.orbit-security-gate h1{margin:12px 0 8px}
+.orbit-security-gate p{color:#aab7cc}
+.orbit-security-link{margin-top:12px;background:transparent;color:#aab7cc}
+@media(max-width:650px){.orbit-security-stats article{padding:11px}.orbit-security-stats b{font-size:18px}.orbit-security-hero{align-items:flex-start;flex-direction:column}}
