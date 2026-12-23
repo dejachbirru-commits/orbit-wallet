@@ -275,17 +275,23 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
         <form className="card" onSubmit={postTransfer}>
           <h3>Post balanced journal entry</h3>
           <label>Currency</label><select value={ledgerCurrency} onChange={e=>setLedgerCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
-          <h4>Journal lines</h4>
+          <div className="orbit-journal-intro"><div><h4>Journal lines</h4><p>Each entry must have matching debit and credit totals.</p></div><span>{journalLines.length} lines</span></div>
           {journalLines.map((line,index)=><div className="orbit-journal-line" key={index}>
-            <label>Account · line {index + 1}</label>
-            <select required value={line.accountId} onChange={e=>updateJournalLine(index,{accountId:e.target.value})}><option value="">Select account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.account_code ? a.account_code + ' · ' : ''}{a.name} ({a.account_class})</option>)}</select>
-            <label>Entry side</label>
-            <select value={line.side} onChange={e=>updateJournalLine(index,{side:e.target.value})}><option value="debit">Debit</option><option value="credit">Credit</option></select>
-            <label>Amount ({ledgerCurrency})</label>
-            <input type="number" min="0.01" step={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "1" : "0.01"} required value={line.amount} onChange={e=>updateJournalLine(index,{amount:e.target.value})} placeholder={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "e.g. 125" : "e.g. 125.00"}/>
-            <button type="button" onClick={()=>removeJournalLine(index)} disabled={journalLines.length <= 2}>Remove line</button>
+            <div className="orbit-journal-line-head"><b>Line {String(index + 1).padStart(2,'0')}</b><span className={line.side === 'debit' ? 'debit' : 'credit'}>{line.side.toUpperCase()}</span></div>
+            <label>Ledger account</label>
+            <select required value={line.accountId} onChange={e=>updateJournalLine(index,{accountId:e.target.value})}><option value="">Choose an active {ledgerCurrency} account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.account_code ? a.account_code + ' · ' : ''}{a.name} ({a.account_class})</option>)}</select>
+            <div className="orbit-journal-fields">
+              <div><label>Entry side</label><select value={line.side} onChange={e=>updateJournalLine(index,{side:e.target.value})}><option value="debit">Debit</option><option value="credit">Credit</option></select></div>
+              <div><label>Amount · {ledgerCurrency}</label><input type="number" min="0.01" step={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "1" : "0.01"} required value={line.amount} onChange={e=>updateJournalLine(index,{amount:e.target.value})} placeholder={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "0" : "0.00"}/></div>
+            </div>
+            <button className="orbit-journal-remove" type="button" onClick={()=>removeJournalLine(index)} disabled={journalLines.length <= 2}>Remove</button>
           </div>)}
-          <button type="button" onClick={addJournalLine}>Add journal line</button>
+          <div className="orbit-journal-add-row"><span>Add another debit or credit line when needed.</span><button type="button" onClick={addJournalLine}>＋ Add line</button></div>
+          <div className="orbit-journal-balance">
+            <div><small>TOTAL DEBITS</small><b>{journalLines.filter(x=>x.side==='debit').reduce((s,x)=>s+(Number(x.amount)||0),0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} {ledgerCurrency}</b></div>
+            <div><small>TOTAL CREDITS</small><b>{journalLines.filter(x=>x.side==='credit').reduce((s,x)=>s+(Number(x.amount)||0),0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} {ledgerCurrency}</b></div>
+            <div className="orbit-journal-balance-status"><small>BALANCE CHECK</small><b>{Math.abs(journalLines.filter(x=>x.side==='debit').reduce((s,x)=>s+(Number(x.amount)||0),0)-journalLines.filter(x=>x.side==='credit').reduce((s,x)=>s+(Number(x.amount)||0),0))<0.0000001 && journalLines.some(x=>Number(x.amount)>0) ? 'Balanced' : 'Not balanced'}</b></div>
+          </div>
           <label>Unique reference</label><input required value={reference} onChange={e=>setReference(e.target.value)} placeholder="ORBIT-2026-0001"/>
           <label>Description</label><input value={description} onChange={e=>setDescription(e.target.value)} maxLength="500"/>
           <button className="primary" disabled={busy || matchingAccounts.length < 2}>Post journal entry</button>
