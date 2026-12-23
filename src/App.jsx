@@ -8,6 +8,7 @@ const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
 const OrbitRevenueEngine = lazy(() => import('./OrbitRevenueEngine.jsx'));
 const OrbitAdvertisingConnectHub = lazy(() => import('./OrbitAdvertisingConnectHub.jsx'));
 const OrbitSecurityCenter = lazy(() => import('./OrbitSecurityCenter.jsx'));
+const OrbitTrustEngine = lazy(() => import('./OrbitTrustEngine.jsx'));
 const OrbitConnect = lazy(() => import('./OrbitConnect.jsx'));
 const OrbitInternal = lazy(() => import('./OrbitInternal.jsx'));
 const OrbitTransfers = lazy(() => import('./OrbitTransfers.jsx'));
@@ -31,7 +32,8 @@ const NAV = [
   { label: 'ORBIT Ledger', icon: Landmark },
   { label: 'Revenue Engine', icon: Landmark },
   { label: 'Ad Connect Hub', icon: Megaphone },
-  { label: 'Security', icon: ShieldCheck }
+  { label: 'Security', icon: ShieldCheck },
+  { label: 'Trust Engine', icon: ShieldCheck }
 ];
 const MOBILE_PRIMARY = ['Home', 'Accounts', 'Market', 'Transfers'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
@@ -145,6 +147,7 @@ export default function App() {
         {tab === 'Revenue Engine' && <Suspense fallback={<p className="loading-panel">Opening private revenue console…</p>}><OrbitRevenueEngine session={session} /></Suspense>}
         {tab === 'Ad Connect Hub' && <Suspense fallback={<p className="loading-panel">Opening advertising connection hub…</p>}><OrbitAdvertisingConnectHub /></Suspense>}
         {tab === 'Security' && <Suspense fallback={<p className="loading-panel">Opening security centre…</p>}><OrbitSecurityCenter session={session} /></Suspense>}
+        {tab === 'Trust Engine' && <Suspense fallback={<p className="loading-panel">Starting adaptive trust checks…</p>}><OrbitTrustEngine session={session} /></Suspense>}
         {tab === 'Prosperity' && <Suspense fallback={<p className="loading-panel">Opening community prosperity hub…</p>}><OrbitInternal tab="Aid" /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
