@@ -5,6 +5,7 @@ const db=createClient(import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgy
 const tiles=[
  {label:'My wallets',detail:'Accounts and balances',tab:'Accounts',Icon:Wallet},
  {label:'Send ORB',detail:'Member-to-member transfers',tab:'Transfers',Icon:ArrowLeftRight},
+ {label:'Pay by phone',detail:'Register and verify a phone payment address',tab:'Phone address',Icon:Zap},
  {label:'Receive',detail:'Requests and incoming activity',tab:'Receive',Icon:ArrowDownToLine},
  {label:'World market',detail:'Buy, sell and discover',tab:'Market',Icon:ShoppingBag},
  {label:'Community prosperity',detail:'Create aid and project funding calls',tab:'Prosperity',Icon:Heart},
@@ -27,6 +28,7 @@ export default function OrbitHome({session,onNavigate}){
    <span><Zap size={14}/> ONE-TAP ACCESS</span>
    <button onClick={()=>onNavigate('Accounts')}><Wallet size={17}/><b>My wallet</b><small>Balances & accounts</small></button>
    <button onClick={()=>onNavigate('Receive')}><ArrowDownToLine size={17}/><b>Receive</b><small>Request ORB</small></button>
+   <button onClick={()=>onNavigate('Phone address')}><Zap size={17}/><b>Pay by phone</b><small>Verify payment number</small></button>
    <button onClick={()=>onNavigate('Market')}><ShoppingBag size={17}/><b>Explore market</b><small>Goods & services</small></button>
   </div>
   {error&&<p className="error" role="alert">{error}</p>}
