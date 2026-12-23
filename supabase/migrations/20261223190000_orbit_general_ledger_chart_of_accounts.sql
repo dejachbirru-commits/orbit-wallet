@@ -53,6 +53,11 @@ normal_balance = case
   else 'debit'
 end;
 
+-- Member wallet accounts are customer-balance ledgers: incoming credits increase the available balance.
+update public.orbit_accounts
+set account_class = 'liability', normal_balance = 'credit'
+where account_type = 'personal';
+
 create unique index if not exists orbit_accounts_owner_currency_code_uidx
   on public.orbit_accounts(owner_id, currency_code, account_code)
   where account_code is not null;
