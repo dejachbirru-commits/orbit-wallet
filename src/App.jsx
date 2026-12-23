@@ -2,10 +2,11 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import OrbitAuthGate from './OrbitAuthGate.jsx';
 import OrbitHome from './OrbitHome.jsx';
-import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X, Store } from 'lucide-react';
+import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X, Store, Megaphone } from 'lucide-react';
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
 const OrbitRevenueEngine = lazy(() => import('./OrbitRevenueEngine.jsx'));
+const OrbitAdvertisingConnectHub = lazy(() => import('./OrbitAdvertisingConnectHub.jsx'));
 const OrbitSecurityCenter = lazy(() => import('./OrbitSecurityCenter.jsx'));
 const OrbitConnect = lazy(() => import('./OrbitConnect.jsx'));
 const OrbitInternal = lazy(() => import('./OrbitInternal.jsx'));
@@ -29,6 +30,7 @@ const NAV = [
   { label: 'Approvals', icon: ShieldCheck },
   { label: 'ORBIT Ledger', icon: Landmark },
   { label: 'Revenue Engine', icon: Landmark },
+  { label: 'Ad Connect Hub', icon: Megaphone },
   { label: 'Security', icon: ShieldCheck }
 ];
 const MOBILE_PRIMARY = ['Home', 'Accounts', 'Market', 'Transfers'];
@@ -141,6 +143,7 @@ export default function App() {
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'Revenue Engine' && <Suspense fallback={<p className="loading-panel">Opening private revenue console…</p>}><OrbitRevenueEngine session={session} /></Suspense>}
+        {tab === 'Ad Connect Hub' && <Suspense fallback={<p className="loading-panel">Opening advertising connection hub…</p>}><OrbitAdvertisingConnectHub /></Suspense>}
         {tab === 'Security' && <Suspense fallback={<p className="loading-panel">Opening security centre…</p>}><OrbitSecurityCenter session={session} /></Suspense>}
         {tab === 'Prosperity' && <Suspense fallback={<p className="loading-panel">Opening community prosperity hub…</p>}><OrbitInternal tab="Aid" /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}

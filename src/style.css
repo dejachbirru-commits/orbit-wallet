@@ -609,3 +609,38 @@ body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#0
 .orbit-security-key-actions button{flex:1;min-width:120px;padding:11px;border:1px solid #526782;border-radius:9px;background:#1c3048;color:#fff}
 .orbit-security-manual-key p{font-size:12px;line-height:1.6}
 @media(max-width:420px){.orbit-security-gate .orbit-security-card{padding:18px}.orbit-security-key-actions{flex-direction:column}.orbit-security-key-actions button{width:100%}}
+
+
+/* ORBIT two-way advertising connection hub */
+.orbit-connect-hub{display:grid;gap:18px}
+.orbit-connect-hub-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:24px;border-radius:22px;background:linear-gradient(125deg,#102b45,#174f68);color:#fff}
+.orbit-connect-hub-hero h2{font-size:clamp(25px,4vw,36px);margin:10px 0}
+.orbit-connect-hub-hero p{max-width:650px;color:#d7e9f1;margin:0}
+.orbit-connect-hub-mark{display:grid;justify-items:center;gap:5px;min-width:82px;color:#bce8f3}
+.orbit-connect-direction{display:flex;gap:8px;flex-wrap:wrap}
+.orbit-connect-direction button{border:1px solid var(--border,#d6dce4);border-radius:999px;padding:9px 13px;background:var(--card,#fff);color:inherit}
+.orbit-connect-direction button.active{background:#153f5b;color:white;border-color:#153f5b}
+.orbit-connect-flow{display:flex;align-items:flex-start;gap:14px}
+.orbit-connect-flow>svg{flex:none;color:#2383a6}
+.orbit-connect-flow h3,.orbit-connect-section-head h3{margin:0 0 6px}
+.orbit-connect-flow p,.orbit-connect-section-head p{margin:0;color:var(--muted,#718096)}
+.orbit-connect-notice{display:flex;gap:12px;padding:15px;border:1px solid #d5a64c;border-radius:14px;background:#fff8e8;color:#493b20}
+.orbit-connect-notice>svg{flex:none}
+.orbit-connect-notice p{margin:5px 0 0;font-size:13px}
+.orbit-connect-section-head{display:flex;justify-content:space-between;align-items:end;gap:12px}
+.orbit-connect-count,.orbit-connect-status{font-size:12px;border-radius:999px;padding:5px 9px;background:#edf1f5;color:#4d5b68;white-space:nowrap}
+.orbit-connect-provider-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:13px}
+.orbit-connect-provider{display:flex;flex-direction:column;gap:8px}
+.orbit-connect-provider-head{display:flex;justify-content:space-between;align-items:center}
+.orbit-connect-provider-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#eaf3f8;color:#1b6483}
+.orbit-connect-provider h3{margin:3px 0 0}
+.orbit-connect-provider p{margin:0}
+.orbit-connect-requirement{display:flex;gap:7px;align-items:flex-start;padding-top:8px;font-size:12px;color:var(--muted,#718096)}
+.orbit-connect-requirement svg{flex:none}
+.orbit-connect-links{display:flex;gap:14px;flex-wrap:wrap;margin-top:auto;padding-top:10px}
+.orbit-connect-links a,.orbit-connect-direct a{display:inline-flex;align-items:center;gap:5px;color:#16739b;text-decoration:none;font-weight:600;font-size:13px}
+.orbit-connect-direct{display:flex;justify-content:space-between;align-items:center;gap:15px}
+.orbit-connect-direct h3{margin:5px 0}
+.orbit-connect-direct p{max-width:720px;margin:0;color:var(--muted,#718096)}
+.orbit-connect-footnote{display:flex;align-items:flex-start;gap:7px;color:var(--muted,#718096);font-size:12px;margin:0}
+@media(max-width:600px){.orbit-connect-hub-hero{padding:18px}.orbit-connect-hub-mark{display:none}.orbit-connect-section-head,.orbit-connect-direct{align-items:flex-start;flex-direction:column}.orbit-connect-direction button{font-size:12px}}
