@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import OrbitAuthGate from './OrbitAuthGate.jsx';
+import OrbitHome from './OrbitHome.jsx';
 import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X, Store } from 'lucide-react';
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
@@ -11,6 +12,7 @@ const ChapaPayments = lazy(() => import('./ChapaPayments.jsx'));
 const PhonePayments = lazy(() => import('./PhonePayments.jsx'));
 
 const NAV = [
+  { label: 'Home', icon: Globe2 },
   { label: 'Accounts', icon: Wallet },
   { label: 'Market', icon: Store },
   { label: 'Transfers', icon: ArrowLeftRight },
@@ -22,7 +24,7 @@ const NAV = [
   { label: 'Approvals', icon: ShieldCheck },
   { label: 'ORBIT Ledger', icon: Landmark }
 ];
-const MOBILE_PRIMARY = ['Accounts', 'Market', 'Transfers', 'Receive'];
+const MOBILE_PRIMARY = ['Home', 'Accounts', 'Market', 'Transfers'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
 const authClient = createClient(
   import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co',
@@ -34,7 +36,7 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState('');
-  const [tab, setTab] = useState('Accounts');
+  const [tab, setTab] = useState('Home');
   const [notice, setNotice] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const openTab = (next) => { setTab(next); setNotice(''); setMoreOpen(false); };
@@ -78,6 +80,7 @@ export default function App() {
         {authError && <p className="error" role="alert">{authError}</p>}
         <section className="bank-welcome"><div><span className="bank-eyebrow">ONE FINANCIAL WORKSPACE</span><h2>Your money. Your world.</h2><p>Build your member economy with ORB listings, account records and secure financial workflows.</p></div><div className="bank-seal"><Globe2 size={48}/><span>ORBIT</span><small>YOUR WORLD</small></div></section>
         {notice && <p className="notice" role="status">{notice}</p>}
+        {tab === 'Home' && <OrbitHome session={session} onNavigate={openTab} />}
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger /></Suspense>}
         {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}
