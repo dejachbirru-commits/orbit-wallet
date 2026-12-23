@@ -533,3 +533,31 @@ body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#0
 .orbit-commerce-capabilities span{border:1px solid var(--line,#e1e4eb);border-radius:999px;padding:7px 11px;font-size:.8rem}
 .orbit-global-commerce .future-hero>div:last-child{display:flex;align-items:center;gap:8px;flex-direction:column}
 @media(max-width:600px){.orbit-commerce-grid{grid-template-columns:1fr}.orbit-commerce-card p{min-height:0}.orbit-commerce-filters{grid-template-columns:1fr}.orbit-global-commerce .future-hero{gap:12px}}
+
+/* ORBIT private owner Revenue Engine */
+.orbit-revenue{display:grid;gap:14px}
+.orbit-revenue-hero{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:22px;border:1px solid #30415d;border-radius:18px;background:linear-gradient(135deg,#172944,#101a2b)}
+.orbit-revenue-hero>div>span{font-size:10px;letter-spacing:.14em;color:#a9bcff;font-weight:800}
+.orbit-revenue-hero h2{margin:8px 0;font-size:25px}
+.orbit-revenue-hero p{margin:0;color:#aab7cc;font-size:13px}
+.orbit-revenue-hero button,.orbit-revenue-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.orbit-revenue-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.orbit-revenue-kpis article{display:grid;gap:7px;padding:15px;border:1px solid #293750;border-radius:14px;background:#111c2e}
+.orbit-revenue-kpis svg{width:20px;color:#a9bcff}
+.orbit-revenue-kpis b{font-size:22px}
+.orbit-revenue-kpis span,.orbit-revenue-total-grid span{font-size:11px;color:#91a0ba}
+.orbit-revenue-total-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.orbit-revenue-total-grid article{display:grid;gap:8px;padding:14px;border-radius:12px;background:#101a2b}
+.orbit-revenue-total-grid article>b{font-size:15px;color:#c8d5ff}
+.orbit-revenue-actions{display:flex;flex-wrap:wrap;gap:8px}
+.orbit-revenue-form{display:grid;gap:12px}
+.orbit-revenue-form label{display:grid;gap:6px;font-size:12px;color:#aab7cc}
+.orbit-revenue-form input,.orbit-revenue-form select,.orbit-revenue-form textarea{width:100%;min-width:0}
+.orbit-revenue-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.orbit-revenue-list-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #293750}
+.orbit-revenue-list-row>div{display:grid;gap:5px;min-width:0}
+.orbit-revenue-list-row small{color:#91a0ba;font-size:11px;overflow-wrap:anywhere}
+.orbit-revenue-list-row>span{font-size:11px;color:#b8c5dc;white-space:nowrap}
+.orbit-revenue-status{padding:5px 8px;border-radius:20px;background:#26354c}
+.orbit-revenue-safety ul{padding-left:19px;color:#aab7cc;font-size:12px;line-height:1.8}
+@media(max-width:650px){.orbit-revenue-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.orbit-revenue-total-grid{grid-template-columns:1fr}.orbit-revenue-hero{align-items:flex-start;flex-direction:column}.orbit-revenue-form-row{grid-template-columns:1fr}}
