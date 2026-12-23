@@ -48,7 +48,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   const [accountCode, setAccountCode] = useState('');
   const [journalLines, setJournalLines] = useState([{accountId:'',side:'debit',amount:''},{accountId:'',side:'credit',amount:''}]);
   const [accountCurrency, setAccountCurrency] = useState('ORB');
-  const [ledgerCurrency, setLedgerCurrency] = useState('ETB');
+  const [ledgerCurrency, setLedgerCurrency] = useState('ORB');
   const [debitAccount, setDebitAccount] = useState('');
   const [creditAccount, setCreditAccount] = useState('');
   const [amount, setAmount] = useState('');
@@ -301,6 +301,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
           <label>Unique reference</label><input required value={reference} onChange={e=>setReference(e.target.value)} placeholder="ORBIT-2026-0001"/>
           <label>Description (optional)</label><input value={description} onChange={e=>setDescription(e.target.value)} maxLength="500" placeholder="e.g. Internal account transfer"/><small className="muted">The transaction status is assigned automatically by the database after a successful post. Do not type “Posted” here.</small>
           <button className="primary" disabled={busy || matchingAccounts.length < 2}>Post journal entry</button>
+          {matchingAccounts.length < 2 && <p className="error" role="status">Posting is unavailable for {ledgerCurrency}: only {matchingAccounts.length} active account(s) are available in this currency. Create or activate a second {ledgerCurrency} account, or select a currency with at least two active accounts.</p>}
           <p className="muted">Posting runs through the database transaction. Enter normal currency amounts; ORBIT converts them to exact integer minor units before posting.</p>
         </form>
       </div>
