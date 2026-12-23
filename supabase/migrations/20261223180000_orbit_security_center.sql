@@ -39,6 +39,7 @@ declare
   detected_summary text;
 begin
   if new.member_id is null then return new; end if;
+  perform pg_advisory_xact_lock(hashtextextended(new.member_id::text, 0));
   select count(*) into recent_same_campaign from public.orbit_ad_click_events e
     where e.member_id = new.member_id and e.campaign_id = new.campaign_id and e.created_at > now() - interval '5 seconds';
   select count(*) into recent_all_campaigns from public.orbit_ad_click_events e
