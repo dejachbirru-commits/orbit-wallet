@@ -10,6 +10,7 @@ const OrbitInternal = lazy(() => import('./OrbitInternal.jsx'));
 const OrbitTransfers = lazy(() => import('./OrbitTransfers.jsx'));
 const ChapaPayments = lazy(() => import('./ChapaPayments.jsx'));
 const OrbitGlobalCommerce = lazy(() => import('./OrbitGlobalCommerce.jsx'));
+const OrbitWorldHub = lazy(() => import('./OrbitWorldHub.jsx'));
 const PhonePayments = lazy(() => import('./PhonePayments.jsx'));
 
 const NAV = [
@@ -17,6 +18,7 @@ const NAV = [
   { label: 'Accounts', icon: Wallet },
   { label: 'Market', icon: Store },
   { label: 'Global commerce', icon: Globe2 },
+  { label: 'World', icon: Globe2 },
   { label: 'Prosperity', icon: Handshake },
   { label: 'Transfers', icon: ArrowLeftRight },
   { label: 'Receive', icon: ArrowDownToLine },
@@ -89,6 +91,7 @@ export default function App() {
         {tab === 'Prosperity' && <Suspense fallback={<p className="loading-panel">Opening community prosperity hub…</p>}><OrbitInternal tab="Aid" /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
+        {tab === 'World' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitWorldHub session={session} onNavigate={openTab} /></Suspense>}
         {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
         {tab === 'Receive' && <Suspense fallback={<p className="loading-panel">Opening receiving workspace…</p>}><OrbitInternal tab="Receive" /></Suspense>}
         {tab === 'Payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><ChapaPayments /></Suspense>}
