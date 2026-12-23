@@ -5,6 +5,7 @@ import OrbitHome from './OrbitHome.jsx';
 import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X, Store } from 'lucide-react';
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
+const OrbitRevenueEngine = lazy(() => import('./OrbitRevenueEngine.jsx'));
 const OrbitConnect = lazy(() => import('./OrbitConnect.jsx'));
 const OrbitInternal = lazy(() => import('./OrbitInternal.jsx'));
 const OrbitTransfers = lazy(() => import('./OrbitTransfers.jsx'));
@@ -25,7 +26,8 @@ const NAV = [
   { label: 'Messages', icon: Globe2 },
   { label: 'Lending', icon: Handshake },
   { label: 'Approvals', icon: ShieldCheck },
-  { label: 'ORBIT Ledger', icon: Landmark }
+  { label: 'ORBIT Ledger', icon: Landmark },
+  { label: 'Revenue Engine', icon: Landmark }
 ];
 const MOBILE_PRIMARY = ['Home', 'Accounts', 'Market', 'Transfers'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
@@ -86,6 +88,7 @@ export default function App() {
         {tab === 'Home' && <OrbitHome session={session} onNavigate={openTab} />}
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
+        {tab === 'Revenue Engine' && <Suspense fallback={<p className="loading-panel">Opening private revenue console…</p>}><OrbitRevenueEngine session={session} /></Suspense>}
         {tab === 'Prosperity' && <Suspense fallback={<p className="loading-panel">Opening community prosperity hub…</p>}><OrbitInternal tab="Aid" /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
