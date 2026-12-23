@@ -15,6 +15,7 @@ const NAV = [
   { label: 'Home', icon: Globe2 },
   { label: 'Accounts', icon: Wallet },
   { label: 'Market', icon: Store },
+  { label: 'Prosperity', icon: Handshake },
   { label: 'Transfers', icon: ArrowLeftRight },
   { label: 'Receive', icon: ArrowDownToLine },
   { label: 'Payments', icon: CreditCard },
@@ -83,6 +84,7 @@ export default function App() {
         {tab === 'Home' && <OrbitHome session={session} onNavigate={openTab} />}
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger /></Suspense>}
         {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger /></Suspense>}
+        {tab === 'Prosperity' && <Suspense fallback={<p className="loading-panel">Opening community prosperity hub…</p>}><OrbitInternal tab="Aid" /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}
         {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
         {tab === 'Receive' && <Suspense fallback={<p className="loading-panel">Opening receiving workspace…</p>}><OrbitInternal tab="Receive" /></Suspense>}
