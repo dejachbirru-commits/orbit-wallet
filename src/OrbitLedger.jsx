@@ -108,7 +108,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
       const {data:{user},error:userError} = await supabase.auth.getUser();
       if (userError) throw userError;
       if (!user) throw new Error('Your ORBIT session has expired. Sign in again.');
-      if (accountCurrency === 'ORB') {
+      if (accountCurrency === 'ORB' && type === 'personal') {
         const {data:existing,error:lookupError} = await supabase.from('orbit_accounts')
           .select('id').eq('owner_id',user.id).eq('currency_code','ORB').eq('status','active').limit(1);
         if (lookupError) throw lookupError;
