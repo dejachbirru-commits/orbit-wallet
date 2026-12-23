@@ -34,7 +34,7 @@ export default function OrbitInternal({tab='Receive'}){
    N('Purchase request sent to the seller. No ORB has moved; the seller must respond and payment must be completed separately.');
   }catch(e){E(e.message);}finally{B(false);}
  }
- async function respond(id,decision){B(true);try{const {error}=await db.rpc('orbit_respond_internal_workflow',{p_workflow_id:id,p_decision:decision});if(error)throw error;await load();N('Response recorded. Any payment or settlement remains a separate step.');}catch(e){E(e.message);}finally{B(false);}}
+ async function respond(id,decision){B(true);E('');N('');try{if(kind==='Receive'&&decision==='accepted'){const {data,error}=await db.rpc('orbit_settle_receive_request',{p_workflow_id:id});if(error)throw error;await load();N('Payment request settled. ORB was transferred and posted to the ledger. Reference: '+data);}else{const {error}=await db.rpc('orbit_respond_internal_workflow',{p_workflow_id:id,p_decision:decision});if(error)throw error;await load();N('Response recorded. No funds moved unless the workflow explicitly completed a ledger settlement.');}}catch(e){E(e.message);}finally{B(false);}}
  async function completePurchase(id){E('');N('');B(true);try{const {data,error}=await db.rpc('orbit_complete_marketplace_purchase',{p_workflow_id:id});if(error)throw error;await load();N('Purchase paid and completed. ORB ledger reference: '+data);}catch(e){E(e.message);}finally{B(false);}}
  if(!session)return <OrbitAuthGate title={isMarket?'ORBIT World Marketplace':kind} description="Sign in or create your ORBIT member account to publish, browse and respond to internal listings." onAuthenticated={S}/>;
  return <section className="orbit-ledger">
