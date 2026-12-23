@@ -446,3 +446,12 @@ body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#0
   .layout > main { max-width: 1180px; margin: 0 auto; padding: 28px; }
   .mobile-bottom-nav { left: 50% !important; right: auto !important; transform: translateX(-50%); max-width: 760px; border: 1px solid #cbb77b30; border-bottom: 0; border-radius: 16px 16px 0 0; }
 }
+
+
+/* Global member authentication shell */
+.orbit-app-auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:#090d18}
+.orbit-app-auth>.card{width:min(100%,480px)}
+.orbit-auth-loading{min-height:100vh;display:grid;place-items:center;padding:24px;background:#090d18;color:#c5d2e8}
+.orbit-global-signout{flex:none;padding:10px 14px;border:1px solid #d7bd8350;border-radius:10px;background:#d7bd8312;color:#f0dfb7;font-weight:700}
+.orbit-session-email{display:block;margin-top:4px;font-size:11px;letter-spacing:0!important;color:#aab8cf!important}
+@media(max-width:760px){.orbit-app-auth{padding:14px}.layout header{align-items:center}.orbit-global-signout{padding:9px 11px;font-size:12px}}
