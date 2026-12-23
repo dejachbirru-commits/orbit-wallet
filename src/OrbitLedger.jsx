@@ -37,7 +37,13 @@ const createJournalReference = () => {
 };
 const formatMinor = (value, code) => {
   const exponent = CURRENCY_EXPONENT[code] ?? 2;
-  return (Number(value || 0) / (10 ** exponent)).toLocaleString(undefined, {minimumFractionDigits: exponent, maximumFractionDigits: exponent});
+  const minor = BigInt(value || 0);
+  const negative = minor < 0n;
+  const absolute = negative ? -minor : minor;
+  const scale = 10n ** BigInt(exponent);
+  const whole = (absolute / scale).toLocaleString();
+  const fraction = exponent ? '.' + (absolute % scale).toString().padStart(exponent, '0') : '';
+  return (negative ? '-' : '') + whole + fraction;
 };
 
 export default function OrbitLedger({ onNavigate = () => {} }) {
@@ -108,6 +114,10 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
     () => accounts.filter(a => a.status === 'active' && a.currency_code === ledgerCurrency),
     [accounts,ledgerCurrency]
   );
+  const treasuryAccount = accounts.find(a => a.name === 'ORBIT General Treasury' && a.currency_code === 'ORB');
+  const treasuryBalanceMinor = treasuryAccount
+    ? (treasuryAccount.normal_balance === 'credit' ? -BigInt(treasuryAccount.net_debit_minor || 0) : BigInt(treasuryAccount.net_debit_minor || 0))
+    : null;
 
   async function authenticate(event) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
@@ -334,6 +344,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
       <div className="card orbit-ledger-list">
         <h3>Official ORBIT opening supply</h3>
         <p className="muted">One-time internal ORB control-ledger issuance. It does not create ETB, external reserves, redemption rights, or spendable member balances.</p>
+        {openingSupply && treasuryAccount && <article className="orbit-treasury-balance"><b>Treasury ledger balance</b><strong>{formatMinor(treasuryBalanceMinor, 'ORB')} ORB</strong><span>Verified from posted ledger lines · {treasuryAccount.name}</span><small>This is an internal treasury control balance, not a customer wallet balance or externally backed funds.</small></article>}
         {openingSupply ? <article><b>1,000,000,000,000 ORB · INITIALIZED</b><span>Reference: {openingSupply.issuance_code}</span><span>Database record: {openingSupply.id}</span><span>Journal: {openingSupply.journal_entry_id}</span><small>{new Date(openingSupply.created_at).toLocaleString()}</small></article> :
           <><p className="muted">Not yet confirmed for this account. Apply the opening-supply SQL migration in Supabase before activating.</p><button type="button" className="primary" onClick={activateOpeningSupply} disabled={supplyBusy}>{supplyBusy ? 'Verifying ledger issuance…' : 'Initialize 1 trillion ORB opening supply'}</button></>}
       </div>
@@ -376,7 +387,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
           <p className="muted">Posting runs through the database transaction. Enter normal currency amounts; ORBIT converts them to exact integer minor units before posting.</p>
         </form>
       </div>
-      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_code ? a.account_code + ' · ' : ''}{a.account_type.replaceAll('_',' ')} · {a.account_class} · {a.currency_code} · {a.status}</span><span>Ledger balance: {formatMinor(a.normal_balance === 'credit' ? -Number(a.net_debit_minor) : Number(a.net_debit_minor), a.currency_code)} {a.currency_code} · {a.account_class} · {a.normal_balance}-normal · {a.posted_entry_count} posted entries</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
+      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_code ? a.account_code + ' · ' : ''}{a.account_type.replaceAll('_',' ')} · {a.account_class} · {a.currency_code} · {a.status}</span><span>Ledger balance: {formatMinor(a.normal_balance === 'credit' ? -BigInt(a.net_debit_minor || 0) : BigInt(a.net_debit_minor || 0), a.currency_code)} {a.currency_code} · {a.account_class} · {a.normal_balance}-normal · {a.posted_entry_count} posted entries</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
       <div className="card orbit-ledger-list"><h3>Recent journal entries</h3>{entries.length ? entries.map(e=><article key={e.id}><b>{e.reference}</b><span>{e.description || 'No description'} · {e.currency_code} · {e.status}</span><small>{new Date(e.created_at).toLocaleString()}</small></article>) : <p className="muted">No journal entries yet.</p>}</div>
     </>}
   </section>;
