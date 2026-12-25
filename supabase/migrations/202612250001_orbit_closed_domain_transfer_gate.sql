@@ -36,6 +36,7 @@ declare
   v_existing public.orbit_journal_entries%rowtype;
   v_matching_lines integer;
   v_transfers_enabled boolean := false;
+  v_merchant_payments_enabled boolean := false;
 begin
   if v_owner_id is null then
     raise exception 'Authentication is required.';
@@ -47,6 +48,15 @@ begin
 
   if coalesce(v_transfers_enabled, false) is not true then
     raise exception 'ORBIT internal ORB transfers are currently disabled pending authorization and operational approval.';
+  end if;
+
+  if p_reference like 'purchase:%' then
+    select c.merchant_payments_enabled into v_merchant_payments_enabled
+    from public.orbit_economy_controls c
+    where c.control_key = 'ORB_CLOSED_DOMAIN';
+    if coalesce(v_merchant_payments_enabled, false) is not true then
+      raise exception 'ORBIT merchant payments are currently disabled pending separate authorization and operational approval.';
+    end if;
   end if;
 
   if p_sender_account_id is null or p_recipient_account_id is null
