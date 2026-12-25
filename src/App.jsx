@@ -18,6 +18,7 @@ const OrbitGlobalCommerce = lazy(() => import('./OrbitGlobalCommerce.jsx'));
 const PhonePayments = lazy(() => import('./PhonePayments.jsx'));
 const PhoneAddress = lazy(() => import('./PhoneAddress.jsx'));
 const OrbitExchange = lazy(() => import('./OrbitExchange.jsx'));
+const OrbitTelegramWallet = lazy(() => import('./OrbitTelegramWallet.jsx'));
 
 const NAV = [
   { label: 'Home', icon: Globe2 },
@@ -38,7 +39,8 @@ const NAV = [
   { label: 'Revenue Engine', icon: Landmark },
   { label: 'Ad Connect Hub', icon: Megaphone },
   { label: 'Security', icon: ShieldCheck },
-  { label: 'Trust Engine', icon: ShieldCheck }
+  { label: 'Trust Engine', icon: ShieldCheck },
+  { label: 'Telegram Wallet', icon: Wallet }
 ];
 const MOBILE_PRIMARY = ['Home', 'Accounts', 'Market', 'Transfers'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
@@ -156,6 +158,7 @@ export default function App() {
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
         {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
         {tab === 'Exchange' && <Suspense fallback={<p className="loading-panel">Opening exchange desk…</p>}><OrbitExchange /></Suspense>}
+        {tab === 'Telegram Wallet' && <Suspense fallback={<p className="loading-panel">Opening TON wallet connection…</p>}><OrbitTelegramWallet /></Suspense>}
         {tab === 'Receive' && <Suspense fallback={<p className="loading-panel">Opening receiving workspace…</p>}><OrbitInternal tab="Receive" /></Suspense>}
         {tab === 'Payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><ChapaPayments /></Suspense>}
         {tab === 'Phone payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><PhonePayments /></Suspense>}
