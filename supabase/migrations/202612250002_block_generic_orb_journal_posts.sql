@@ -217,3 +217,6 @@ $function$;
 
 comment on function public.orbit_transfer_between_own_accounts(uuid, uuid, bigint, text, text) is
   'Atomic own-account ORB transfer, gated by ORBIT closed-domain internal transfer authorization.';
+
+revoke all on function public.orbit_transfer_between_own_accounts(uuid, uuid, bigint, text, text) from public, anon;
+grant execute on function public.orbit_transfer_between_own_accounts(uuid, uuid, bigint, text, text) to authenticated;
