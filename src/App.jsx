@@ -2,7 +2,6 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import OrbitAuthGate from './OrbitAuthGate.jsx';
 import OrbitHome from './OrbitHome.jsx';
-import OrbitSandboxWallet from './OrbitSandboxWallet.jsx';
 import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X, Store, Megaphone } from 'lucide-react';
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
@@ -144,7 +143,6 @@ export default function App() {
       <main>
         <header><div><small>ORBIT WORLD FINANCIAL NETWORK</small><h1>{tab}</h1><small className="orbit-session-email">Signed in: {session.user?.email || 'ORBIT member'}</small></div><button type="button" className="orbit-global-signout" onClick={signOut}>Sign out</button></header>
         <section className="bank-welcome"><div><span className="bank-eyebrow">ONE FINANCIAL WORKSPACE</span><h2>Your money. Your world.</h2><p>Build your member economy with ORB listings, account records and secure financial workflows.</p></div><div className="bank-seal"><Globe2 size={48}/><span>ORBIT</span><small>YOUR WORLD</small></div></section>
-        <OrbitSandboxWallet session={session} />
         {notice && <p className="notice" role="status">{notice}</p>}
         {tab === 'Home' && <OrbitHome session={session} onNavigate={openTab} />}
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
