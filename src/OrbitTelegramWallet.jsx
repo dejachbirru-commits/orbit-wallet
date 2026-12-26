@@ -363,6 +363,16 @@ export default function OrbitTelegramWallet() {
         <p className="muted">Detection is not settlement. These events are not added to ORB, ETB, or another wallet balance. Ledger posting remains disabled until the corresponding TON and USDT asset accounts and reconciliation controls are configured.</p>
       </div>
 
+      <div className="card">
+        <h3><ShieldCheck size={18}/> Send from ORBIT Treasury</h3>
+        <p><b>Requested recipient:</b></p>
+        <p style={{ overflowWrap: 'anywhere' }}>UQDqDqWT18_0i4lr-M1Q4w3K-20ZrmLI-EtMCQ51dlnqtA_e</p>
+        <p><b>Requested amount:</b> 10,000,000 TON</p>
+        <p className="error" role="status">Treasury sending is currently unavailable. The treasury is registered for deposit monitoring, but ORBIT has no enabled treasury signing and transfer-submission service. This screen will not send from your connected personal wallet as a substitute.</p>
+        <button type="button" className="primary" disabled>ORBIT Treasury transfer unavailable</button>
+        <p className="muted">To enable this route, ORBIT needs a secure treasury signer, verified spendable Mainnet balance, fee estimation, authorization controls, and on-chain transaction verification. Never enter a seed phrase or private key into this app.</p>
+      </div>
+
       {wallet && (
         <>
           <div className="card">
@@ -376,7 +386,8 @@ export default function OrbitTelegramWallet() {
           </div>
 
           <form className="card" onSubmit={sendAsset}>
-            <h3><ArrowUpRight size={18}/> Send from Telegram Wallet</h3>
+            <h3><ArrowUpRight size={18}/> Send from connected TON wallet</h3>
+            <p className="muted"><b>Important:</b> This sends from the external wallet connected above. It does not debit ORBIT Treasury.</p>
             <label htmlFor="orbit-ton-asset">Asset</label>
             <select id="orbit-ton-asset" value={asset} onChange={e => setAsset(e.target.value)}>
               <option value="TON">TON</option>
@@ -417,7 +428,7 @@ export default function OrbitTelegramWallet() {
 
       <div className="card">
         <h3>ORBIT settlement and verification</h3>
-        <p><b>Automatic ledger settlement and withdrawals from ORBIT custody are not active yet.</b> The treasury scanner above records verified candidate deposits separately from your connected personal wallet. The current integration supports wallet-signed TON transfers and USDT transfers only when the connected wallet advertises Jetton transfer capability.</p>
+        <p><b>Automatic ledger settlement and withdrawals from ORBIT custody are not active yet.</b> The treasury scanner above records verified candidate deposits separately from your connected personal wallet. The current integration supports wallet-signed TON transfers and USDT transfers only when the connected wallet advertises Jetton transfer capability. These are sent from the connected external wallet, not from ORBIT Treasury.</p>
         <p className="muted">No private keys or recovery phrases are collected. ORBIT does not custody these connected-wallet assets. Incoming deposits to a personal wallet are not ORBIT treasury funds.</p>
         <p className="muted"><ExternalLink size={14}/> Official USDT TON Jetton master: {USDT_TON_MASTER}</p>
       </div>
