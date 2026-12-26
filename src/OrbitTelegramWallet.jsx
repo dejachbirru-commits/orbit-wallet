@@ -385,25 +385,11 @@ export default function OrbitTelegramWallet() {
             <p className="muted">Only send assets on the TON Mainnet to this address. This is your connected wallet address, not an ORBIT-controlled custody address.</p>
           </div>
 
-          <form className="card" onSubmit={sendAsset}>
-            <h3><ArrowUpRight size={18}/> Send from connected TON wallet</h3>
-            <p className="muted"><b>Important:</b> This sends from the external wallet connected above. It does not debit ORBIT Treasury.</p>
-            <label htmlFor="orbit-ton-asset">Asset</label>
-            <select id="orbit-ton-asset" value={asset} onChange={e => setAsset(e.target.value)}>
-              <option value="TON">TON</option>
-              <option value="USDT">USDT · TON Jetton</option>
-            </select>
-            {asset === 'USDT' && <p className="muted">Official Tether TON Jetton master: {USDT_TON_MASTER} · 6 decimal places. {canSendUsdt ? 'This wallet advertises Jetton transfer support.' : 'This wallet has not advertised Jetton transfer support.'}</p>}
-            <label htmlFor="orbit-ton-recipient">Recipient TON address</label>
-            <input id="orbit-ton-recipient" required autoComplete="off" spellCheck="false" value={recipient} onChange={e => setRecipient(e.target.value)} placeholder="EQ… or UQ…"/>
-            <label htmlFor="orbit-ton-amount">Amount ({asset})</label>
-            <input id="orbit-ton-amount" required inputMode="decimal" autoComplete="off" value={amount} onChange={e => setAmount(e.target.value)} placeholder={asset === 'TON' ? '0.1' : '1.00'}/>
-            <button className="primary" type="submit" disabled={busy || !isMainnet || (asset === 'USDT' && !canSendUsdt)}>
-              {busy ? 'Waiting for wallet…' : 'Review and send ' + asset}
-            </button>
-            {!isMainnet && <p className="error">Sending is disabled until the wallet is connected to TON Mainnet.</p>}
-            <p className="muted">The wallet will show the transaction for your review and signature. Check the recipient and amount carefully; blockchain transfers can be irreversible.</p>
-          </form>
+          <div className="card">
+            <h3><ArrowUpRight size={18}/> External wallet sending paused</h3>
+            <p className="muted">This connected-wallet route is hidden to prevent confusion. Your requested transfer must debit ORBIT Treasury, not your personal Telegram-connected wallet.</p>
+            <p className="muted">Use the ORBIT Treasury transfer panel above. It remains disabled until a secure Treasury signer, verified spendable Mainnet balance, fee quote, and authorized submission service are configured.</p>
+          </div>
 
           <div className="card">
             <div className="oc-panel-head">
