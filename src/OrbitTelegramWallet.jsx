@@ -56,6 +56,10 @@ export default function OrbitTelegramWallet() {
   const [notice, setNotice] = useState('');
   const [activity, setActivity] = useState([]);
   const [activityError, setActivityError] = useState('');
+  const [deposits, setDeposits] = useState([]);
+  const [depositError, setDepositError] = useState('');
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanNotice, setScanNotice] = useState('');
 
   const address = useMemo(() => {
     if (!wallet?.account?.address) return '';
@@ -77,7 +81,39 @@ export default function OrbitTelegramWallet() {
     else setActivity(data || []);
   }, [wallet?.account?.address]);
 
+  const loadDeposits = useCallback(async () => {
+    setDepositError('');
+    const { data, error: queryError } = await db
+      .from('orbit_ton_deposit_events')
+      .select('id,asset_code,amount_display,sender_address,status,transaction_hash,transaction_utime,detected_at')
+      .order('detected_at', { ascending: false })
+      .limit(20);
+    if (queryError) setDepositError(queryError.message);
+    else setDeposits(data || []);
+  }, []);
+
+  const scanTreasuryDeposits = useCallback(async () => {
+    setScanBusy(true);
+    setDepositError('');
+    setScanNotice('');
+    try {
+      const { data, error: scanError } = await db.functions.invoke('orbit-ton-scan-deposits', { body: {} });
+      if (scanError) throw scanError;
+      setScanNotice(
+        'Scan complete · TON: ' + (data?.ton?.newly_detected ?? 0) +
+        ' new · USDT: ' + (data?.usdt?.newly_detected ?? 0) +
+        ' new. Detected deposits remain unsettled until ledger controls are enabled.'
+      );
+      await loadDeposits();
+    } catch (scanError) {
+      setDepositError(scanError?.message || 'Could not scan ORBIT Treasury deposits.');
+    } finally {
+      setScanBusy(false);
+    }
+  }, [loadDeposits]);
+
   useEffect(() => { loadActivity(); }, [loadActivity]);
+  useEffect(() => { loadDeposits(); }, [loadDeposits]);
 
   async function copy(value, label) {
     try {
@@ -203,6 +239,30 @@ export default function OrbitTelegramWallet() {
         {copied && copied !== 'Wallet address copied.' && <p className="error" role="alert">{copied}</p>}
       </div>
 
+      <div className="card">
+        <div className="oc-panel-head">
+          <h3><ShieldCheck size={18}/> ORBIT Treasury deposits</h3>
+          <button type="button" onClick={scanTreasuryDeposits} disabled={scanBusy}>
+            <RefreshCw size={15}/> {scanBusy ? 'Scanning Mainnet…' : 'Scan deposits'}
+          </button>
+        </div>
+        <p><b>TON Mainnet treasury</b></p>
+        <p style={{ overflowWrap: 'anywhere' }}>UQCa9-qxIxHNihV97visfhyYNQr5ANvrUR3TPfLXEBpBrFwi</p>
+        <p className="muted">This is the separately registered ORBIT Treasury address. Scans cover the most recent seven days and check native TON plus official TON USDT.</p>
+        {scanNotice && <p className="notice" role="status">{scanNotice}</p>}
+        {depositError && <p className="error" role="alert">{depositError}</p>}
+        {deposits.length === 0 ? <p className="muted">No treasury deposit events recorded yet. Run a scan to check Mainnet.</p> : deposits.map(item => (
+          <article key={item.id}>
+            <b>{item.amount_display} {item.asset_code}</b>
+            <span>{item.status.replaceAll('_', ' ')} · {item.transaction_utime ? new Date(item.transaction_utime * 1000).toLocaleString() : new Date(item.detected_at).toLocaleString()}</span>
+            {item.sender_address && <small className="muted">From: {item.sender_address}</small>}
+            <small className="muted">Transaction: {item.transaction_hash}</small>
+            <a href={'https://tonviewer.com/transaction/' + encodeURIComponent(item.transaction_hash)} target="_blank" rel="noreferrer">View on TON Explorer</a>
+          </article>
+        ))}
+        <p className="muted">Detection is not settlement. These events are not added to ORB, ETB, or another wallet balance. Ledger posting remains disabled until the corresponding TON and USDT asset accounts and reconciliation controls are configured.</p>
+      </div>
+
       {wallet && (
         <>
           <div className="card">
@@ -257,7 +317,7 @@ export default function OrbitTelegramWallet() {
 
       <div className="card">
         <h3>ORBIT settlement and verification</h3>
-        <p><b>Automatic deposit crediting and withdrawals from ORBIT custody are not active yet.</b> The current integration connects your own wallet, supports wallet-signed TON transfers, and supports USDT transfers only when the connected wallet advertises Jetton transfer capability.</p>
+        <p><b>Automatic ledger settlement and withdrawals from ORBIT custody are not active yet.</b> The treasury scanner above records verified candidate deposits separately from your connected personal wallet. The current integration supports wallet-signed TON transfers and USDT transfers only when the connected wallet advertises Jetton transfer capability.</p>
         <p className="muted">No private keys or recovery phrases are collected. ORBIT does not custody these connected-wallet assets. Incoming deposits to a personal wallet are not ORBIT treasury funds.</p>
         <p className="muted"><ExternalLink size={14}/> Official USDT TON Jetton master: {USDT_TON_MASTER}</p>
       </div>
