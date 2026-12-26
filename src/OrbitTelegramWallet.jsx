@@ -1,13 +1,83 @@
-import React, { useState } from 'react';
-import { ShieldCheck, Wallet, Copy, Check, ExternalLink } from 'lucide-react';
-import { TonConnectButton, useIsConnectionRestored, useTonWallet } from '@tonconnect/ui-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
+import {
+  TonConnectButton,
+  toUserFriendlyAddress,
+  useIsConnectionRestored,
+  useTonConnectUI,
+  useTonWallet,
+} from '@tonconnect/ui-react';
+import { ArrowDownToLine, ArrowUpRight, Check, Copy, ExternalLink, RefreshCw, ShieldCheck, Wallet } from 'lucide-react';
 
 const USDT_TON_MASTER = 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs';
+const db = createClient(
+  import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co',
+  import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',
+  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
+);
+
+function toAtomicAmount(value, decimals) {
+  const text = String(value).trim();
+  const pattern = decimals === 0
+    ? /^(?:0|[1-9][0-9]*)$/
+    : new RegExp('^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,' + decimals + '})?$');
+  if (!pattern.test(text)) throw new Error('Enter a positive amount with no more than ' + decimals + ' decimal places.');
+  const [whole, fraction = ''] = text.split('.');
+  const atomic = BigInt(whole) * (10n ** BigInt(decimals)) +
+    BigInt((fraction + '0'.repeat(decimals)).slice(0, decimals) || '0');
+  if (atomic <= 0n) throw new Error('Amount must be greater than zero.');
+  return atomic.toString();
+}
+
+function validFriendlyAddress(value) {
+  return /^[A-Za-z0-9_-]{48}$/.test(String(value || '').trim());
+}
+
+function supportsJettonItems(wallet) {
+  const features = wallet?.device?.features || [];
+  return features.some(feature =>
+    feature && typeof feature === 'object' &&
+    feature.name === 'SendTransaction' &&
+    Array.isArray(feature.itemTypes) &&
+    feature.itemTypes.includes('jetton')
+  );
+}
 
 export default function OrbitTelegramWallet() {
   const wallet = useTonWallet();
   const restored = useIsConnectionRestored();
+  const [tonConnectUI] = useTonConnectUI();
   const [copied, setCopied] = useState('');
+  const [asset, setAsset] = useState('TON');
+  const [recipient, setRecipient] = useState('');
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [activity, setActivity] = useState([]);
+  const [activityError, setActivityError] = useState('');
+
+  const address = useMemo(() => {
+    if (!wallet?.account?.address) return '';
+    try { return toUserFriendlyAddress(wallet.account.address); }
+    catch { return wallet.account.address; }
+  }, [wallet?.account?.address]);
+  const isMainnet = wallet?.account?.chain === '-239';
+  const canSendUsdt = supportsJettonItems(wallet);
+
+  const loadActivity = useCallback(async () => {
+    if (!wallet) return;
+    setActivityError('');
+    const { data, error: queryError } = await db
+      .from('orbit_ton_transfer_activity')
+      .select('id,asset_code,amount_display,recipient_address,status,created_at,tonconnect_trace_id')
+      .order('created_at', { ascending: false })
+      .limit(15);
+    if (queryError) setActivityError(queryError.message);
+    else setActivity(data || []);
+  }, [wallet?.account?.address]);
+
+  useEffect(() => { loadActivity(); }, [loadActivity]);
 
   async function copy(value, label) {
     try {
@@ -19,8 +89,71 @@ export default function OrbitTelegramWallet() {
     }
   }
 
-  const address = wallet?.account?.address || '';
-  const isMainnet = wallet?.account?.chain === '-239';
+  async function sendAsset(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    if (!wallet || !address) return setError('Connect your TON wallet first.');
+    if (!isMainnet) return setError('Connect to TON Mainnet before sending real assets.');
+    const target = recipient.trim();
+    if (!validFriendlyAddress(target)) return setError('Enter a valid 48-character TON user-friendly destination address.');
+    if (target === address) return setError('The destination is the same as your connected wallet.');
+    if (asset === 'USDT' && !canSendUsdt) {
+      return setError('This connected wallet does not advertise TON Connect Jetton transfer support. Use its native USDT send screen, or connect a wallet that supports Jetton transfers.');
+    }
+
+    setBusy(true);
+    try {
+      const decimals = asset === 'TON' ? 9 : 6;
+      const atomic = toAtomicAmount(amount, decimals);
+      let result;
+      if (asset === 'TON') {
+        result = await tonConnectUI.sendTransaction({
+          validUntil: Math.floor(Date.now() / 1000) + 300,
+          network: '-239',
+          messages: [{ address: target, amount: atomic }],
+        });
+      } else {
+        result = await tonConnectUI.sendTransaction({
+          validUntil: Math.floor(Date.now() / 1000) + 300,
+          network: '-239',
+          items: [{
+            type: 'jetton',
+            master: USDT_TON_MASTER,
+            destination: target,
+            amount: atomic,
+          }],
+        });
+      }
+
+      const idempotencyKey = crypto.randomUUID();
+      const { data: recorded, error: recordError } = await db.functions.invoke('orbit-ton-record-transfer', {
+        body: {
+          idempotency_key: idempotencyKey,
+          wallet_address: address,
+          network: '-239',
+          asset_code: asset,
+          recipient_address: target,
+          amount_atomic: atomic,
+          amount_display: amount.trim(),
+          transaction_boc: result?.boc || null,
+          tonconnect_trace_id: result?.traceId || null,
+        },
+      });
+
+      if (recordError) {
+        setNotice('Your wallet accepted the transaction request. ORBIT could not save its activity record; keep this reference: ' + (result?.traceId || 'no trace ID returned') + '. Check the blockchain before treating it as confirmed.');
+      } else {
+        setNotice(asset + ' transaction request submitted from your connected wallet. ORBIT activity status: ' + (recorded?.status || 'submitted_unverified') + '. Blockchain confirmation is still pending.');
+      }
+      setAmount('');
+      await loadActivity();
+    } catch (sendError) {
+      setError(sendError?.message || 'The wallet transaction request failed or was rejected.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <section className="orbit-ledger">
@@ -28,7 +161,7 @@ export default function OrbitTelegramWallet() {
         <div>
           <span className="future-kicker">ORBIT EXTERNAL WALLET CONNECTION · TON</span>
           <h2>TON + USDT wallet bridge</h2>
-          <p>Connect Telegram Wallet or another TON Connect-compatible wallet. Receive TON and TON-network USDT at the connected address.</p>
+          <p>Connect Telegram Wallet or another TON Connect-compatible wallet to receive and send TON and official USDT on TON Mainnet.</p>
         </div>
         <Wallet size={36} />
       </div>
@@ -47,37 +180,66 @@ export default function OrbitTelegramWallet() {
             </button>
           </div>
         ) : (
-          <p className="muted">Connect your wallet to display its receiving address for both supported assets.</p>
+          <p className="muted">Connect Telegram Wallet to display your receiving address and enable wallet-signed transfers.</p>
         )}
         {copied && copied !== 'Wallet address copied.' && <p className="error" role="alert">{copied}</p>}
       </div>
 
       {wallet && (
-        <div className="card">
-          <h3>Receive supported assets</h3>
-          <article>
-            <b>TON</b>
-            <p>Send TON on the TON Mainnet to the connected address above.</p>
-            <small className="muted">Network: TON · Asset: TON</small>
-          </article>
-          <article>
-            <b>USDT</b>
-            <p>Send USDT as a TON Jetton to the same connected address. Select the TON network in the sending wallet.</p>
-            <small className="muted">Network: TON · Asset: USD₮ · Jetton master: {USDT_TON_MASTER}</small>
-            <button type="button" onClick={() => copy(USDT_TON_MASTER, 'USDT contract copied.')}>
-              {copied === 'USDT contract copied.' ? <Check size={15}/> : <Copy size={15}/>} {copied === 'USDT contract copied.' ? 'Contract copied' : 'Copy USDT contract'}
+        <>
+          <div className="card">
+            <h3><ArrowDownToLine size={18}/> Receive TON and USDT</h3>
+            <p>Share your connected wallet address with the sender. It can receive TON and TON-network USDT.</p>
+            <p style={{ overflowWrap: 'anywhere' }}><b>{address}</b></p>
+            <button type="button" onClick={() => copy(address, 'Wallet address copied.')}>
+              <Copy size={15}/> Copy receiving address
             </button>
-          </article>
-          {!isMainnet && <p className="error" role="alert">This wallet is not connected to TON Mainnet. Do not send real assets until you connect to Mainnet.</p>}
-          <p className="muted">Only send TON and TON-network USDT. Assets sent on another network may not arrive at this address.</p>
-        </div>
+            <p className="muted">Only send assets on the TON Mainnet to this address. This is your connected wallet address, not an ORBIT-controlled custody address.</p>
+          </div>
+
+          <form className="card" onSubmit={sendAsset}>
+            <h3><ArrowUpRight size={18}/> Send from Telegram Wallet</h3>
+            <label htmlFor="orbit-ton-asset">Asset</label>
+            <select id="orbit-ton-asset" value={asset} onChange={e => setAsset(e.target.value)}>
+              <option value="TON">TON</option>
+              <option value="USDT">USDT · TON Jetton</option>
+            </select>
+            {asset === 'USDT' && <p className="muted">Official Tether TON Jetton master: {USDT_TON_MASTER} · 6 decimal places. {canSendUsdt ? 'This wallet advertises Jetton transfer support.' : 'This wallet has not advertised Jetton transfer support.'}</p>}
+            <label htmlFor="orbit-ton-recipient">Recipient TON address</label>
+            <input id="orbit-ton-recipient" required autoComplete="off" spellCheck="false" value={recipient} onChange={e => setRecipient(e.target.value)} placeholder="EQ… or UQ…"/>
+            <label htmlFor="orbit-ton-amount">Amount ({asset})</label>
+            <input id="orbit-ton-amount" required inputMode="decimal" autoComplete="off" value={amount} onChange={e => setAmount(e.target.value)} placeholder={asset === 'TON' ? '0.1' : '1.00'}/>
+            <button className="primary" type="submit" disabled={busy || !isMainnet || (asset === 'USDT' && !canSendUsdt)}>
+              {busy ? 'Waiting for wallet…' : 'Review and send ' + asset}
+            </button>
+            {!isMainnet && <p className="error">Sending is disabled until the wallet is connected to TON Mainnet.</p>}
+            <p className="muted">The wallet will show the transaction for your review and signature. Check the recipient and amount carefully; blockchain transfers can be irreversible.</p>
+          </form>
+
+          <div className="card">
+            <div className="oc-panel-head">
+              <h3>ORBIT transfer activity</h3>
+              <button type="button" onClick={loadActivity}><RefreshCw size={15}/> Refresh</button>
+            </div>
+            {activityError && <p className="error" role="alert">{activityError}</p>}
+            {activity.length === 0 ? <p className="muted">No TON or USDT transfer requests have been recorded yet.</p> : activity.map(item => (
+              <article key={item.id}>
+                <b>{item.amount_display} {item.asset_code}</b>
+                <span>To: {item.recipient_address}</span>
+                <span>{item.status.replaceAll('_', ' ')} · {new Date(item.created_at).toLocaleString()}</span>
+                {item.tonconnect_trace_id && <small className="muted">Trace: {item.tonconnect_trace_id}</small>}
+              </article>
+            ))}
+            <p className="muted">A recorded request is not a blockchain confirmation. ORBIT does not credit its internal ledger from this activity log.</p>
+          </div>
+        </>
       )}
 
       <div className="card">
         <h3>ORBIT settlement and verification</h3>
-        <p><b>On-chain deposits are not yet auto-credited to ORBIT.</b> The wallet connection and receiving address are available, but ORBIT must still verify each transaction on-chain, confirm its finality and asset contract, and reconcile it before updating any internal ledger.</p>
-        <p className="muted">This screen does not custody wallet keys, initiate a transfer, create ORB, or claim that a deposit has settled. Never share your recovery phrase or private key.</p>
-        <p className="muted"><ExternalLink size={14}/> USDT Jetton master contract on TON: {USDT_TON_MASTER}</p>
+        <p><b>Automatic deposit crediting and withdrawals from ORBIT custody are not active yet.</b> The current integration connects your own wallet, supports wallet-signed TON transfers, and supports USDT transfers only when the connected wallet advertises Jetton transfer capability.</p>
+        <p className="muted">No private keys or recovery phrases are collected. ORBIT does not custody these connected-wallet assets. Incoming deposits to a personal wallet are not ORBIT treasury funds.</p>
+        <p className="muted"><ExternalLink size={14}/> Official USDT TON Jetton master: {USDT_TON_MASTER}</p>
       </div>
     </section>
   );
