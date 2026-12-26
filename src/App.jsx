@@ -18,6 +18,7 @@ const PhonePayments = lazy(() => import('./PhonePayments.jsx'));
 const PhoneAddress = lazy(() => import('./PhoneAddress.jsx'));
 const OrbitExchange = lazy(() => import('./OrbitExchange.jsx'));
 const OrbitTelegramWallet = lazy(() => import('./OrbitTelegramWallet.jsx'));
+const OrbitMerchantReview = lazy(() => import('./OrbitMerchantReview.jsx'));
 
 const NAV = [
   { label: 'Home', icon: Globe2 },
@@ -34,6 +35,7 @@ const NAV = [
   { label: 'Messages', icon: Globe2 },
   { label: 'Lending', icon: Handshake },
   { label: 'Approvals', icon: ShieldCheck },
+  { label: 'Merchant Review', icon: ShieldCheck },
   { label: 'ORBIT Ledger', icon: Landmark },
   { label: 'Revenue Engine', icon: Landmark },
   { label: 'Ad Connect Hub', icon: Megaphone },
@@ -162,8 +164,9 @@ export default function App() {
         {tab === 'Phone payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><PhonePayments /></Suspense>}
         {tab === 'Phone address' && <Suspense fallback={<p className="loading-panel">Opening phone verification…</p>}><PhoneAddress session={session} /></Suspense>}
         {tab === 'Lending' && <Suspense fallback={<p className="loading-panel">Opening lending workspace…</p>}><OrbitInternal tab="Lending" /></Suspense>}
+        {tab === 'Merchant Review' && <Suspense fallback={<p className="loading-panel">Opening independent merchant review…</p>}><OrbitMerchantReview session={session} /></Suspense>}
         {['Messages', 'Approvals'].includes(tab) && <Suspense fallback={<p className="loading-panel">Opening ORBIT network…</p>}><OrbitConnect key={tab} initialTab={tab} /></Suspense>}
-        <section className="card" style={{ marginTop: 20 }}><h3><ShieldCheck size={17}/> ORBIT service status</h3><p>Sepolia and Bitcoin testnet customer flows remain excluded. ORB is an internal unit. The ETB 795 reference quote is indicative only; it is not a live executable exchange rate. Planned treasury allocation is not a spendable balance.</p><p className="muted">Live cash settlement, external transfers and lending disbursement require authorized partners, required approvals, verified funds and successful end-to-end tests.</p></section>
+        <section className="card" style={{ marginTop: 20 }}><h3><ShieldCheck size={17}/> ORBIT service status</h3><p>Sepolia and Bitcoin testnet customer flows remain excluded. ORB is an internal unit. Planned treasury allocation is not a spendable balance.</p><p className="muted">Live cash settlement, external transfers and lending disbursement require authorized partners, required approvals, verified funds and successful end-to-end tests.</p></section>
         <footer>ORBIT · Internal marketplace and ledger foundation · External partner activation required for real-money services</footer>
       </main>
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
