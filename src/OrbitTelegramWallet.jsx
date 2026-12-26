@@ -70,7 +70,7 @@ export default function OrbitTelegramWallet() {
     setActivityError('');
     const { data, error: queryError } = await db
       .from('orbit_ton_transfer_activity')
-      .select('id,asset_code,amount_display,recipient_address,status,created_at,tonconnect_trace_id')
+      .select('id,asset_code,amount_display,recipient_address,status,created_at,tonconnect_trace_id,chain_transaction_hash')
       .order('created_at', { ascending: false })
       .limit(15);
     if (queryError) setActivityError(queryError.message);
@@ -86,6 +86,24 @@ export default function OrbitTelegramWallet() {
       window.setTimeout(() => setCopied(''), 1800);
     } catch {
       setCopied('Copy unavailable — select the address manually.');
+    }
+  }
+
+  async function verifyActivity(activityId) {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    try {
+      const { data, error: verifyError } = await db.functions.invoke('orbit-ton-verify-transfer', {
+        body: { activity_id: activityId },
+      });
+      if (verifyError) throw verifyError;
+      setNotice(data?.message || ('Verification status: ' + (data?.status || 'pending')));
+      await loadActivity();
+    } catch (verifyError) {
+      setError(verifyError?.message || 'Could not verify this transfer on TON Mainnet.');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -228,6 +246,8 @@ export default function OrbitTelegramWallet() {
                 <span>To: {item.recipient_address}</span>
                 <span>{item.status.replaceAll('_', ' ')} · {new Date(item.created_at).toLocaleString()}</span>
                 {item.tonconnect_trace_id && <small className="muted">Trace: {item.tonconnect_trace_id}</small>}
+                {item.chain_transaction_hash && <small className="muted">Chain transaction: {item.chain_transaction_hash}</small>}
+                {item.status === 'submitted_unverified' && <button type="button" disabled={busy} onClick={() => verifyActivity(item.id)}>Verify on TON Mainnet</button>}
               </article>
             ))}
             <p className="muted">A recorded request is not a blockchain confirmation. ORBIT does not credit its internal ledger from this activity log.</p>
