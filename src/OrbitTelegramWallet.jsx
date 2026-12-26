@@ -60,6 +60,11 @@ export default function OrbitTelegramWallet() {
   const [depositError, setDepositError] = useState('');
   const [scanBusy, setScanBusy] = useState(false);
   const [scanNotice, setScanNotice] = useState('');
+  const [internalConversion, setInternalConversion] = useState(null);
+  const [internalTonBalance, setInternalTonBalance] = useState('0.000000000');
+  const [conversionBusy, setConversionBusy] = useState(false);
+  const [conversionError, setConversionError] = useState('');
+  const [conversionNotice, setConversionNotice] = useState('');
 
   const address = useMemo(() => {
     if (!wallet?.account?.address) return '';
@@ -111,6 +116,76 @@ export default function OrbitTelegramWallet() {
       setScanBusy(false);
     }
   }, [loadDeposits]);
+
+
+  const loadInternalConversion = useCallback(async () => {
+    setConversionError('');
+    const instructionId = '6508d596-d43f-4ae2-a603-88d56d5e7a08';
+    const { data: instruction, error: instructionError } = await db
+      .from('orbit_ton_conversion_instructions')
+      .select('id,source_amount,reference_rate,quoted_destination_amount,status,ledger_debit_posted,blockchain_payout_posted,execution_enabled')
+      .eq('id', instructionId)
+      .maybeSingle();
+    if (instructionError) {
+      setConversionError(instructionError.message);
+      return;
+    }
+    setInternalConversion(instruction || null);
+
+    const { data: tonAccount, error: accountError } = await db
+      .from('orbit_accounts')
+      .select('id')
+      .eq('currency_code', 'TON')
+      .eq('name', 'ORBIT Internal TON Wallet')
+      .eq('status', 'active')
+      .maybeSingle();
+    if (accountError) {
+      setConversionError(accountError.message);
+      return;
+    }
+    if (!tonAccount?.id) {
+      setInternalTonBalance('0.000000000');
+      return;
+    }
+    const { data: lines, error: linesError } = await db
+      .from('orbit_internal_ton_ledger_lines')
+      .select('debit_atomic,credit_atomic')
+      .eq('account_id', tonAccount.id);
+    if (linesError) {
+      setConversionError(linesError.message);
+      return;
+    }
+    const atomic = (lines || []).reduce((sum, line) =>
+      sum + BigInt(line.credit_atomic || '0') - BigInt(line.debit_atomic || '0'), 0n);
+    const whole = atomic / 1000000000n;
+    const fraction = (atomic % 1000000000n).toString().padStart(9, '0');
+    setInternalTonBalance(whole.toString() + '.' + fraction);
+  }, []);
+
+  const executeInternalConversion = useCallback(async () => {
+    if (!internalConversion || internalConversion.status !== 'pending_liquidity') return;
+    const approved = window.confirm(
+      'Convert 2,000,000,000,000 ORB into 10,000,000,000 ORBIT-internal TON units at 0.005? This debits ORB and credits non-withdrawable internal units only. No blockchain TON will be sent and no cash redemption is available.'
+    );
+    if (!approved) return;
+    setConversionBusy(true);
+    setConversionError('');
+    setConversionNotice('');
+    try {
+      const { data, error: rpcError } = await db.rpc('orbit_execute_internal_ton_conversion', {
+        p_instruction_id: internalConversion.id,
+      });
+      if (rpcError) throw rpcError;
+      setConversionNotice('Internal conversion posted. Journal reference: ' + data + '. No external TON transfer was made.');
+      await loadInternalConversion();
+    } catch (e) {
+      setConversionError(e?.message || 'Internal conversion could not be posted.');
+    } finally {
+      setConversionBusy(false);
+    }
+  }, [internalConversion, loadInternalConversion]);
+
+  useEffect(() => { loadInternalConversion(); }, [loadInternalConversion]);
 
   useEffect(() => { loadActivity(); }, [loadActivity]);
   useEffect(() => { loadDeposits(); }, [loadDeposits]);
@@ -237,6 +312,31 @@ export default function OrbitTelegramWallet() {
           <p className="muted">Connect Telegram Wallet to display your receiving address and enable wallet-signed transfers.</p>
         )}
         {copied && copied !== 'Wallet address copied.' && <p className="error" role="alert">{copied}</p>}
+      </div>
+
+
+      <div className="card">
+        <div className="oc-panel-head">
+          <h3><ShieldCheck size={18}/> ORBIT internal TON conversion</h3>
+          <button type="button" onClick={loadInternalConversion}><RefreshCw size={15}/> Refresh</button>
+        </div>
+        <p><b>Internal reference rate:</b> 1 ORB = 0.005 ORBIT-internal TON</p>
+        <p><b>Conversion instruction:</b> 2,000,000,000,000 ORB → 10,000,000,000.000000000 internal units</p>
+        <p><b>Current internal TON balance:</b> {internalTonBalance}</p>
+        {internalConversion ? (
+          <>
+            <p><b>Status:</b> {internalConversion.status.replaceAll('_', ' ')}</p>
+            <p className="muted">Internal units only. They are not TON Mainnet assets, cannot be withdrawn to a blockchain wallet, and cannot be redeemed for cash.</p>
+            {internalConversion.status === 'pending_liquidity' && (
+              <button type="button" className="primary" disabled={conversionBusy} onClick={executeInternalConversion}>
+                {conversionBusy ? 'Posting securely…' : 'Review and execute internal conversion'}
+              </button>
+            )}
+            {internalConversion.status === 'converted_internal' && <p className="notice">Internal conversion posted. External blockchain payout remains disabled.</p>}
+          </>
+        ) : <p className="muted">No conversion instruction is available for this signed-in account.</p>}
+        {conversionNotice && <p className="notice" role="status">{conversionNotice}</p>}
+        {conversionError && <p className="error" role="alert">{conversionError}</p>}
       </div>
 
       <div className="card">
