@@ -45,6 +45,8 @@ end $$;
 
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
 set local role authenticated;
+select auth.uid() as seller_auth_uid;
+select id,buyer_id,seller_id,status from public.orbit_marketplace_orders;
 select public.orbit_mark_marketplace_order_fulfilled(
  '30000000-0000-4000-8000-000000000003','Parcel dispatched; tracking code TEST-001'
 );
