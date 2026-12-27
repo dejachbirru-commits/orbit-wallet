@@ -25,3 +25,32 @@
 .orbit-exchange-empty{display:grid;justify-items:center;gap:8px;padding:26px;text-align:center;color:#dce7f6}.orbit-exchange-empty svg{color:#a9c5e2}.orbit-exchange-empty p{margin:0;color:#9eafc6;font-size:12px}
 .orbit-exchange-foot{display:flex;align-items:flex-start;gap:7px;margin:0;color:#8fa3be;font-size:10px;line-height:1.6}.orbit-exchange-foot svg{flex:none;margin-top:1px}
 @media(max-width:520px){.orbit-exchange-hero{padding:17px}.orbit-exchange-hero>svg{display:none}.orbit-exchange-form-grid{grid-template-columns:1fr}.orbit-exchange-create{padding:14px}.orbit-exchange-pair{gap:7px;padding:11px}.orbit-exchange-pair b{font-size:13px}}
+
+
+/* ORBIT redemption request desk */
+.orbit-redemption{display:grid;gap:14px;margin-top:16px}
+.orbit-redemption-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:22px;border:1px solid #344c69;border-radius:18px;background:linear-gradient(125deg,#152a42,#214457);color:#f2f6ff}
+.orbit-redemption-hero small,.orbit-redemption-list-head small{font-size:9px;letter-spacing:1.5px;font-weight:800;color:#a9c5e2}
+.orbit-redemption-hero h2{margin:8px 0;font-size:clamp(23px,4vw,32px)}
+.orbit-redemption-hero p{margin:0;color:#c2d1e2;font-size:12px;line-height:1.6}
+.orbit-redemption-notice,.orbit-redemption-alert{display:flex;align-items:flex-start;gap:9px;padding:12px 14px;border:1px solid #39536c;border-radius:12px;background:#13243a;color:#d7e4f4;font-size:12px;line-height:1.55}
+.orbit-redemption-notice svg{flex:none}
+.orbit-redemption-alert.success{border-color:#28664e;background:#102d27;color:#b5ecd3}
+.orbit-redemption-alert.error{border-color:#75404a;background:#321e29;color:#ffd0d5}
+.orbit-redemption-form{display:grid;gap:12px;margin:0;padding:18px;background:#111e30;border-color:#34445d;color:#edf3fc}
+.orbit-redemption-heading{display:flex;align-items:flex-start;gap:10px}.orbit-redemption-heading>svg{flex:none;color:#b9d4f4}.orbit-redemption-heading h3{margin:0}.orbit-redemption-heading p{margin:5px 0 0;color:#9eafc6;font-size:11px;line-height:1.5}
+.orbit-redemption-form label{display:grid;gap:6px;color:#aebdd2;font-size:11px;font-weight:650}
+.orbit-redemption-form input,.orbit-redemption-form select{width:100%;min-width:0;box-sizing:border-box;padding:11px 12px;border:1px solid #3b506d;border-radius:9px;background:#091525;color:#f3f6fc;font:inherit;font-size:12px}
+.orbit-redemption-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.orbit-redemption-balance{margin:0;padding:10px 12px;border:1px solid #334963;border-radius:9px;background:#0b1728;color:#c7d7eb;font-size:12px}
+.orbit-redemption-form button,.orbit-redemption-request button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:10px 14px;border:1px solid #6685a8;border-radius:10px;background:#294966;color:#fff;font-size:12px;font-weight:750}
+.orbit-redemption-form button:disabled,.orbit-redemption-request button:disabled{opacity:.5}
+.orbit-redemption-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.orbit-redemption-list-head h3{margin:4px 0 0}.orbit-redemption-list-head button{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid #40536d;border-radius:9px;background:#15243a;color:#dbe7f7}
+.orbit-redemption-requests{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.orbit-redemption-request{display:grid;gap:9px;margin:0;padding:15px;background:#111e30;border-color:#34445d;color:#edf3fc}
+.orbit-redemption-request-top{display:flex;justify-content:space-between;align-items:center;gap:10px}.orbit-redemption-request-top>b{font-size:18px;overflow-wrap:anywhere}
+.orbit-redemption-status{padding:5px 8px;border:1px solid #66563a;border-radius:20px;background:#292519;color:#ead6a6;font-size:9px;font-weight:800;text-transform:capitalize}
+.orbit-redemption-request>small{color:#8fa3be;font-size:10px}.orbit-redemption-request p{margin:0;color:#c4d0e1;font-size:12px;line-height:1.5}
+.orbit-redemption-request button.secondary{background:#2a2530;border-color:#705264;color:#f0d6df}
+.orbit-redemption-empty{display:grid;justify-items:center;gap:8px;padding:26px;text-align:center;color:#dce7f6}.orbit-redemption-empty svg{color:#a9c5e2}.orbit-redemption-empty p{margin:0;color:#9eafc6;font-size:12px}
+@media(max-width:520px){.orbit-redemption-hero{padding:17px}.orbit-redemption-hero>svg{display:none}.orbit-redemption-form{padding:14px}.orbit-redemption-grid{grid-template-columns:1fr}}
