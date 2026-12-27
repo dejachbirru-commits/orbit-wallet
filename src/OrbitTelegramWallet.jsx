@@ -13,7 +13,7 @@ const USDT_TON_MASTER = 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs';
 const ORBIT_TREASURY_ADDRESS = 'UQCa9-qxIxHNihV97visfhyYNQr5ANvrUR3TPfLXEBpBrFwi';
 function rawTonAddress(value) {
   if (typeof value !== 'string') throw new Error('Invalid TON address.');
-  if (/^-?\\d:[0-9a-f]{64}$/i.test(value)) return value.toLowerCase();
+  if (/^-?[0-9]+:[0-9a-f]{64}$/i.test(value)) return value.toLowerCase();
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
   const decoded = atob(normalized + '='.repeat((4 - normalized.length % 4) % 4));
   if (decoded.length !== 36) throw new Error('Invalid TON address encoding.');
