@@ -63,3 +63,23 @@ Without valid project configuration and applied migrations, database-backed work
 This project is under active development and is **not audited or approved for production financial use**. Sepolia and other blockchain testnets are excluded from the current ORBIT release scope. Manual fiat entries are records, not bank balances or transferable money. Do not deposit or transfer real funds based on an unverified provider connection.
 
 Before production use, ORBIT requires independent security review, secure key management and recovery validation, end-to-end payment-provider integrations, applicable compliance review, monitoring, reconciliation, and comprehensive testing.
+
+
+### Chapa payout adapter (deployed, not yet enabled for live payouts)
+
+The Supabase Edge Function `orbit-chapa-payout` is deployed with its own treasury-secret gate (`verify_jwt=false`; the function authenticates using `x-orbit-treasury-key`). It supports:
+
+- `action: "submit"`: accepts only an ORBIT redemption already marked `approved_for_settlement`, requires a fully verified production Chapa route, creates one unique payout-attempt record, and submits an ETB payout using Chapa V2.
+- `action: "verify"`: checks the stored Chapa payout reference and records the provider's asynchronous status.
+- It never debits the ORBIT wallet or marks the redemption `settled`. Provider-reported success is only an external status; a separate, audited treasury reconciliation must confirm the actual settlement and post the appropriate ORBIT journal.
+
+Before enabling this adapter, set these secrets in **Supabase Dashboard → Edge Functions → Secrets** (or with the Supabase CLI):
+
+- `CHAPA_SECRET_KEY`: the private key from the Chapa merchant account, kept server-side only.
+- `ORBIT_TREASURY_EXECUTION_SECRET`: a long, random secret used only by the trusted treasury operator/service.
+
+Supabase injects `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` into Edge Functions. Never place any of these secrets in the web app, Android app, GitHub, or chat.
+
+The payout route table must contain a real production route with enabled status, active contract, approved regulatory/compliance/security states, verified settlement, and matching ETB destination/method. These values must be supported by actual provider onboarding and settlement evidence; do not create a route merely to bypass the gate. The Chapa merchant account must have payout capability and sufficient cleared ETB funds. Chapa documents amounts in integer cents (minimum 100), requires an idempotency key, and treats payout creation as asynchronous; verification is required before reconciliation.
+
+**Current deployment check (2026-12-27):** zero payout routes are configured, zero payout attempts exist, and ORB reserve status is `unfunded` with valuation status `target_only`. Therefore no live payout can currently be submitted. No wallet balance has been debited and no external payment has been made.
