@@ -1,0 +1,145 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
+import { Banknote, Clock3, Info, RefreshCw, XCircle, ShieldCheck } from 'lucide-react';
+import { parseMinorUnits, formatMinorUnits } from './money.js';
+
+const db = createClient(
+  import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co',
+  import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',
+  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
+);
+const decimals = code => code === 'JPY' ? 0 : 2;
+const amountText = (minor, code) => {
+  try { return formatMinorUnits(minor, decimals(code)); } catch { return '—'; }
+};
+const available = account => {
+  try { return BigInt(account.total_credits_minor || 0) - BigInt(account.total_debits_minor || 0); }
+  catch { return 0n; }
+};
+const statusLabel = value => String(value || '').replaceAll('_', ' ');
+const canCancel = status => ['pending_route','pending_backing','queued_for_review'].includes(status);
+
+export default function OrbitRedemption() {
+  const [accounts, setAccounts] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [accountId, setAccountId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [country, setCountry] = useState('ET');
+  const [method, setMethod] = useState('mobile_money');
+  const [beneficiaryRef, setBeneficiaryRef] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const selected = accounts.find(a => a.account_id === accountId);
+  const spendable = selected ? available(selected) : 0n;
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const [{ data: walletRows, error: walletError }, { data: requestRows, error: requestError }] = await Promise.all([
+        db.from('orbit_account_balances')
+          .select('account_id,owner_id,name,account_type,account_class,normal_balance,currency_code,status,total_credits_minor,total_debits_minor')
+          .eq('status','active').order('name'),
+        db.from('orbit_redemption_requests')
+          .select('id,wallet_account_id,currency_code,amount_minor,destination_country,payout_method,status,status_reason,created_at,updated_at')
+          .order('created_at',{ascending:false}).limit(50)
+      ]);
+      if (walletError) throw walletError;
+      if (requestError) throw requestError;
+      setAccounts((walletRows || []).filter(a => a.account_type === 'personal' && a.account_class === 'liability' && a.normal_balance === 'credit'));
+      setRequests(requestRows || []);
+    } catch (e) { setError(e.message || 'Could not load redemption workspace.'); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const positiveAccounts = useMemo(() => accounts.filter(a => available(a) > 0n), [accounts]);
+
+  async function submit(event) {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    try {
+      if (!selected) throw new Error('Choose a wallet account.');
+      if (!/^[A-Z]{2}$/.test(country)) throw new Error('Use a two-letter uppercase destination country code.');
+      if (!beneficiaryRef.trim()) throw new Error('Enter a provider-issued beneficiary reference.');
+      const minor = parseMinorUnits(amount, decimals(selected.currency_code));
+      if (minor > spendable) throw new Error('The request exceeds the current posted wallet balance.');
+      const { data, error: rpcError } = await db.rpc('orbit_create_redemption_request', {
+        p_wallet_account_id: selected.account_id,
+        p_amount_minor: minor.toString(),
+        p_destination_country: country,
+        p_payout_method: method,
+        p_beneficiary_reference: beneficiaryRef.trim()
+      });
+      if (rpcError) throw rpcError;
+      setAmount(''); setBeneficiaryRef('');
+      setNotice('Redemption request recorded. Check its status below; this does not mean a payout has been sent.');
+      await load();
+    } catch (e) { setError(e.message || 'Could not submit redemption request.'); }
+    finally { setBusy(false); }
+  }
+
+  async function cancel(id) {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const { data, error: rpcError } = await db.rpc('orbit_cancel_redemption_request',{p_request_id:id});
+      if (rpcError) throw rpcError;
+      if (!data) throw new Error('This request can no longer be cancelled.');
+      setNotice('Redemption request cancelled.');
+      await load();
+    } catch (e) { setError(e.message || 'Could not cancel request.'); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="orbit-redemption">
+    <div className="orbit-redemption-hero">
+      <div><small>ORBIT TREASURY WORKFLOW</small><h2>Redemption desk</h2><p>Request a payout from an eligible wallet and track the treasury review.</p></div>
+      <Banknote size={34}/>
+    </div>
+    {error && <p className="orbit-redemption-alert error" role="alert">{error}</p>}
+    {notice && <p className="orbit-redemption-alert success" role="status">{notice}</p>}
+    <div className="orbit-redemption-notice"><Info size={18}/><span>Submitting a request does not debit your wallet or send cash. Settlement requires verified reserves, a live production payout route and treasury confirmation.</span></div>
+
+    <form className="card orbit-redemption-form" onSubmit={submit}>
+      <div className="orbit-redemption-heading"><ShieldCheck size={19}/><div><h3>New redemption request</h3><p>Use a provider-issued beneficiary reference. Do not enter a password, PIN, card number or full bank credentials.</p></div></div>
+      <label>Wallet account
+        <select value={accountId} onChange={e => setAccountId(e.target.value)} required>
+          <option value="">Choose wallet</option>
+          {positiveAccounts.map(a => <option key={a.account_id} value={a.account_id}>{a.currency_code} · {a.name} · Available {amountText(available(a),a.currency_code)}</option>)}
+        </select>
+      </label>
+      {selected && <p className="orbit-redemption-balance">Available posted balance: <b>{amountText(spendable,selected.currency_code)} {selected.currency_code}</b></p>}
+      <div className="orbit-redemption-grid">
+        <label>Amount
+          <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" required/>
+        </label>
+        <label>Destination country
+          <input value={country} onChange={e => setCountry(e.target.value.toUpperCase())} maxLength={2} placeholder="ET" required/>
+        </label>
+        <label>Payout method
+          <select value={method} onChange={e => setMethod(e.target.value)}>
+            <option value="mobile_money">Mobile money</option>
+            <option value="bank_transfer">Bank transfer</option>
+          </select>
+        </label>
+        <label>Beneficiary reference
+          <input value={beneficiaryRef} onChange={e => setBeneficiaryRef(e.target.value)} maxLength={160} placeholder="Provider-issued reference" required/>
+        </label>
+      </div>
+      <button type="submit" disabled={busy || loading || !positiveAccounts.length}>{busy ? 'Submitting…' : 'Submit redemption request'}</button>
+      {!positiveAccounts.length && <small className="muted">No positive posted wallet balances are currently available for redemption requests.</small>}
+    </form>
+
+    <div className="orbit-redemption-list-head"><div><small>REQUEST HISTORY</small><h3>Your redemption requests</h3></div><button type="button" onClick={load} disabled={loading || busy}><RefreshCw size={15}/> Refresh</button></div>
+    {loading ? <p className="card">Loading redemption history…</p> : requests.length === 0 ? <div className="card orbit-redemption-empty"><Clock3 size={24}/><b>No redemption requests yet</b><p>Requests you submit will appear here with their current status.</p></div> : <div className="orbit-redemption-requests">
+      {requests.map(request => <article className="card orbit-redemption-request" key={request.id}>
+        <div className="orbit-redemption-request-top"><b>{amountText(request.amount_minor,request.currency_code)} {request.currency_code}</b><span className="orbit-redemption-status">{statusLabel(request.status)}</span></div>
+        <small>{request.destination_country} · {statusLabel(request.payout_method)} · {new Date(request.created_at).toLocaleString()}</small>
+        <p>{request.status_reason}</p>
+        {canCancel(request.status) && <button type="button" className="secondary" disabled={busy} onClick={() => cancel(request.id)}><XCircle size={15}/> Cancel request</button>}
+      </article>)}
+    </div>}
+  </section>;
+}
