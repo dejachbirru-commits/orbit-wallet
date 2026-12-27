@@ -211,7 +211,7 @@ export default function OrbitTelegramWallet() {
   }, [internalConversion, loadInternalConversion]);
 
   const verifyConversionMfa = useCallback(async () => {
-    if (!conversionMfaFactorId || !conversionMfaChallengeId || !/^\\d{6}$/.test(conversionMfaCode.trim())) {
+    if (!conversionMfaFactorId || !conversionMfaChallengeId || !/^\d{6}$/.test(conversionMfaCode.trim())) {
       setConversionError('Enter the six-digit code from your authenticator app.');
       return;
     }
@@ -392,7 +392,7 @@ export default function OrbitTelegramWallet() {
                       autoComplete="one-time-code"
                       maxLength={6}
                       value={conversionMfaCode}
-                      onChange={event => setConversionMfaCode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
+                      onChange={event => setConversionMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="6-digit code"
                     />
                     <button type="button" className="primary" disabled={conversionMfaBusy || conversionMfaCode.length !== 6} onClick={verifyConversionMfa}>
