@@ -48,10 +48,17 @@ git push origin v0.3.0
 
 For the authenticated ORBIT workspace, configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as build-time environment variables. Apply the SQL migrations in `supabase/migrations/` in filename order in the Supabase SQL Editor. Never put a Supabase service-role key in the browser or GitHub repository.
 
-Without valid project configuration and applied migrations, database-backed workspaces will not operate. Third-party payment rails, bank transfers, live FX execution, lending disbursement, custody, and external approvals require separately authorized provider integrations; screens or requests in ORBIT do not themselves move money or constitute approval.
+Without valid project configuration and applied migrations, database-backed workspaces will not operate.
 
 ## Current capabilities and safety
 
-This project is under active development and is **not audited or approved for production financial use**. Sepolia and other blockchain testnets are excluded from the current ORBIT release scope. No bank, mobile-money, remittance, cash-payout, or stored-value provider is currently connected. Manual fiat entries are records, not bank balances or transferable money. Internal receive, conversion, lending, borrowing, aid, and exchange workflows are requests/offers, not settled transactions. Do not deposit or transfer real funds based on this prototype.
+- **Internal ledger and member transfers:** ORBIT uses posted double-entry journals and participant-scoped wallet transfers.
+- **Member-to-member currency exchange:** The Exchange Desk supports participant-authored offers between two different currencies. Acceptance rechecks both participants' wallet balances and posts both currency journals atomically. Trades move existing balances; they do not mint either currency.
+- **Marketplace:** Orders support seller fulfilment, buyer confirmation and dispute tracking.
+- **Cash and external payouts:** No live bank, mobile-money, remittance or cash-payout provider is connected in this build. A displayed request or provider reference is not proof of a completed external payment.
+- **Reserve and issuance records:** Reserve evidence and issuance controls are separate from internal wallet accounting. An internal ledger balance or reference rate is not proof of cash backing or a guaranteed redemption amount.
+- **Other workflows:** Lending, borrowing, aid, and external conversion may represent requests or offers until a complete settlement path is connected and verified.
 
-Before any production launch, ORBIT requires independent security review, secure key management and recovery validation, end-to-end payment-provider integrations, compliance and licensing review, monitoring, reconciliation, and comprehensive testing.
+This project is under active development and is **not audited or approved for production financial use**. Sepolia and other blockchain testnets are excluded from the current ORBIT release scope. Manual fiat entries are records, not bank balances or transferable money. Do not deposit or transfer real funds based on an unverified provider connection.
+
+Before production use, ORBIT requires independent security review, secure key management and recovery validation, end-to-end payment-provider integrations, applicable compliance review, monitoring, reconciliation, and comprehensive testing.
