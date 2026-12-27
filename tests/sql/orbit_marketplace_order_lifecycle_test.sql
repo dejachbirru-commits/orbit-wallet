@@ -45,16 +45,14 @@ end $$;
 
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
 set local role authenticated;
-select auth.uid() as seller_auth_uid;
-select id,buyer_id,seller_id,status from public.orbit_marketplace_orders;
 select public.orbit_mark_marketplace_order_fulfilled(
- '30000000-0000-4000-8000-000000000003','Parcel dispatched; tracking code TEST-001'
+ (select id from public.orbit_marketplace_orders where workflow_id='30000000-0000-4000-8000-000000000003'),'Parcel dispatched; tracking code TEST-001'
 );
 reset role;
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 set local role authenticated;
-select public.orbit_confirm_marketplace_order('30000000-0000-4000-8000-000000000003');
+select public.orbit_confirm_marketplace_order((select id from public.orbit_marketplace_orders where workflow_id='30000000-0000-4000-8000-000000000003'));
 reset role;
 
 do $$ begin
@@ -74,7 +72,7 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001'
 set local role authenticated;
 select public.orbit_complete_marketplace_purchase('40000000-0000-4000-8000-000000000004');
 select public.orbit_dispute_marketplace_order(
- '40000000-0000-4000-8000-000000000004','The delivered item did not match the listing.'
+ (select id from public.orbit_marketplace_orders where workflow_id='40000000-0000-4000-8000-000000000004'),'The delivered item did not match the listing.'
 );
 reset role;
 
