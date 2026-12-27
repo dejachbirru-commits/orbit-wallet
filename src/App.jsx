@@ -17,7 +17,7 @@ const OrbitGlobalCommerce = lazy(() => import('./OrbitGlobalCommerce.jsx'));
 const PhonePayments = lazy(() => import('./PhonePayments.jsx'));
 const PhoneAddress = lazy(() => import('./PhoneAddress.jsx'));
 const OrbitExchange = lazy(() => import('./OrbitExchange.jsx'));
-const OrbitTelegramWallet = lazy(() => import('./OrbitTelegramWallet.jsx'));
+const OrbitTelegramWallet = lazy(() => import('./OrbitTelegramWalletRoute.jsx'));
 const OrbitMerchantReview = lazy(() => import('./OrbitMerchantReview.jsx'));
 const OrbitAssetReserveCenter = lazy(() => import('./OrbitAssetReserveCenter.jsx'));
 const OrbitRedemption = lazy(() => import('./OrbitRedemption.jsx'));
