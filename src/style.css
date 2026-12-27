@@ -54,3 +54,69 @@
 .orbit-redemption-request button.secondary{background:#2a2530;border-color:#705264;color:#f0d6df}
 .orbit-redemption-empty{display:grid;justify-items:center;gap:8px;padding:26px;text-align:center;color:#dce7f6}.orbit-redemption-empty svg{color:#a9c5e2}.orbit-redemption-empty p{margin:0;color:#9eafc6;font-size:12px}
 @media(max-width:520px){.orbit-redemption-hero{padding:17px}.orbit-redemption-hero>svg{display:none}.orbit-redemption-form{padding:14px}.orbit-redemption-grid{grid-template-columns:1fr}}
+
+
+/* 2026 mobile-first wallet usability refresh */
+.layout{min-height:100vh}
+.layout>main{width:min(100% - 32px,1120px);margin:0 auto;padding:22px 0 110px}
+.orbit-app-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px;padding:4px 0 14px;border-bottom:1px solid var(--border,#26364b)}
+.orbit-app-header small{display:block;color:#9fb0c7;font-size:10px;font-weight:800;letter-spacing:1.7px}
+.orbit-app-header h1{margin:4px 0 0;font-size:clamp(22px,4vw,29px);letter-spacing:-.5px}
+.orbit-app-header .orbit-global-signout{min-height:38px;padding:8px 13px;border:1px solid #3b4b61;border-radius:10px;background:#142238;color:#eaf1fb;font-size:12px}
+.orbit-app-footer{padding:20px 0;color:#71839b;font-size:11px;text-align:center}
+.oh-home-simple{display:grid;gap:22px;margin-top:0}
+.oh-greeting{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.oh-greeting h2{margin:7px 0 3px;font-size:clamp(25px,5vw,34px);letter-spacing:-.8px}
+.oh-greeting p{margin:0;color:#9eafc4;font-size:12px;overflow-wrap:anywhere}
+.oh-greeting .oh-kicker{display:flex;align-items:center;gap:6px;color:#a9c9f3;font-size:10px;font-weight:800;letter-spacing:1.2px}
+.oh-balance-card{position:relative;display:grid;gap:12px;padding:22px;border:1px solid #3c5878;border-radius:20px;background:linear-gradient(135deg,#152d48 0%,#1c4056 60%,#173247 100%);color:#f3f7ff;box-shadow:0 12px 28px #050b1433}
+.oh-balance-top{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#b9cce2;font-size:9px;font-weight:850;letter-spacing:1.2px}
+.oh-ledger-pill{padding:5px 8px;border:1px solid #66809c;border-radius:20px;color:#d9e6f5;font-size:8px;letter-spacing:.7px}
+.oh-balance-card>strong{font-size:clamp(29px,7vw,42px);line-height:1.15;overflow-wrap:anywhere;letter-spacing:-1px}
+.oh-balance-card>strong small{font-size:14px;letter-spacing:0;color:#c5d5e7}
+.oh-balance-card>p{margin:0;color:#c2d2e3;font-size:11px}
+.oh-balance-card>button{display:flex;align-items:center;gap:7px;justify-self:start;margin-top:3px;padding:9px 12px;border:1px solid #718ba6;border-radius:10px;background:#ffffff12;color:#fff;font-size:12px;font-weight:750}
+.oh-action-section{display:grid;gap:12px}
+.oh-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.oh-section-heading h3{margin:0;font-size:18px}
+.oh-section-heading>span{color:#91a3ba;font-size:10px}
+.oh-action-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.oh-action-card{display:grid;justify-items:start;align-content:start;gap:7px;min-width:0;min-height:132px;padding:14px 12px;border:1px solid #2b3c53;border-radius:15px;background:#111e30;color:#edf4ff;text-align:left}
+.oh-action-card.primary{border-color:#557ba5;background:linear-gradient(145deg,#1c3c5a,#183149)}
+.oh-action-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#ffffff12;color:#b9d5f4}
+.oh-action-card b{font-size:13px}
+.oh-action-card small{color:#9eafc4;font-size:10px;line-height:1.4}
+.oh-service-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.oh-service-list button{display:flex;align-items:center;gap:10px;min-width:0;padding:13px;border:1px solid #293a50;border-radius:12px;background:#101c2c;color:#e7eef8;text-align:left}
+.oh-service-list button>span{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;background:#20344c;color:#b8d0ec}
+.oh-service-list button b{flex:1;min-width:0;font-size:12px}
+.oh-service-list button>svg{flex:none;color:#8399b5}
+.oh-home-simple .oh-footnote{display:flex;align-items:flex-start;gap:9px;padding:13px;border:1px solid #34485f;border-radius:12px;background:#101c2b;color:#aabbd0}
+.oh-home-simple .oh-footnote svg{flex:none;color:#a9c7e8}
+.oh-home-simple .oh-footnote p{margin:0;font-size:10px;line-height:1.55}
+.mobile-bottom-nav{position:fixed;z-index:50;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:8px max(10px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));border-top:1px solid #2a3a50;background:#0b1422f5;backdrop-filter:blur(18px)}
+.mobile-bottom-nav button{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;min-height:48px;padding:4px 2px;border:0;border-radius:10px;background:transparent;color:#8ea2bd;font-size:9px;font-weight:650}
+.mobile-bottom-nav button.selected{background:#1b3048;color:#e5f1ff}
+.mobile-more-sheet{position:fixed;z-index:61;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom));max-height:min(68vh,620px);overflow:auto;padding:16px;border:1px solid #354963;border-radius:18px;background:#101c2c;box-shadow:0 18px 50px #0009}
+.mobile-more-heading{position:sticky;top:-16px;display:flex;justify-content:space-between;align-items:center;margin:-16px -16px 12px;padding:15px 16px;border-bottom:1px solid #2b3e55;background:#101c2c;color:#f1f6ff}
+.mobile-more-heading button{border:0;background:transparent;color:#e8f0fb}
+.mobile-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mobile-more-grid button{display:flex;align-items:center;gap:9px;min-height:46px;padding:10px;border:1px solid #293b52;border-radius:11px;background:#152338;color:#dce8f7;text-align:left;font-size:11px}
+.mobile-more-grid button.selected{border-color:#7094ba;background:#1d3854}
+.mobile-more-grid button svg{flex:none;color:#a9c9ed}
+.mobile-more-backdrop{position:fixed;z-index:60;inset:0;border:0;background:#02071199}
+@media(max-width:620px){
+ .layout>main{width:calc(100% - 24px);padding:14px 0 100px}
+ .orbit-app-header{margin-bottom:15px;padding-bottom:12px}
+ .orbit-app-header .orbit-global-signout{min-height:34px;padding:7px 10px;font-size:11px}
+ .oh-home-simple{gap:19px}
+ .oh-balance-card{padding:19px;border-radius:17px}
+ .oh-action-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .oh-action-card{min-height:116px;padding:13px}
+ .oh-service-list{grid-template-columns:1fr}
+ .oh-service-list button{padding:11px}
+}
+@media(min-width:900px){
+ .mobile-bottom-nav{left:50%;right:auto;bottom:18px;width:min(640px,calc(100% - 40px));transform:translateX(-50%);border:1px solid #31445d;border-radius:18px;padding:8px;background:#0b1422ee}
+ .mobile-more-sheet{left:50%;right:auto;width:min(600px,calc(100% - 40px));transform:translateX(-50%)}
+}
