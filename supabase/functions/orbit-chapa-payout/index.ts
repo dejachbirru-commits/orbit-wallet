@@ -7,8 +7,13 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
   const expected = Deno.env.get("ORBIT_TREASURY_EXECUTION_SECRET");
   const supplied = req.headers.get("x-orbit-treasury-key");
-  if (!expected || !supplied || supplied.length !== expected.length ||
-      !crypto.subtle.timingSafeEqual(new TextEncoder().encode(supplied), new TextEncoder().encode(expected))) {
+  const suppliedBytes = new TextEncoder().encode(supplied || "");
+  const expectedBytes = new TextEncoder().encode(expected || "");
+  let mismatch = suppliedBytes.length ^ expectedBytes.length;
+  for (let i = 0; i < Math.max(suppliedBytes.length, expectedBytes.length); i++) {
+    mismatch |= (suppliedBytes[i] || 0) ^ (expectedBytes[i] || 0);
+  }
+  if (!expected || !supplied || mismatch !== 0) {
     return json({ error: "Treasury execution authentication failed." }, 401);
   }
 
