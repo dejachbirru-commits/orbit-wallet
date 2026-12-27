@@ -6,7 +6,7 @@ import OrbitReceipt from './OrbitReceipt.jsx';
 const db=createClient(import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgymszoif.supabase.co',import.meta.env.VITE_SUPABASE_ANON_KEY||'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const balanceMinor=(a)=>a.normal_balance==='debit'?BigInt(a.total_debits_minor||0)-BigInt(a.total_credits_minor||0):BigInt(a.total_credits_minor||0)-BigInt(a.total_debits_minor||0);
 const money=(minor)=>{const value=BigInt(minor||0);const negative=value<0n;const absolute=negative?-value:value;return (negative?'-':'')+(absolute/100n).toLocaleString()+'.'+(absolute%100n).toString().padStart(2,'0');};
-const parseMinor=(input)=>{const value=String(input||'').trim();if(!/^\\d+(?:\\.\\d{1,2})?$/.test(value))return null;const [whole,fraction='']=value.split('.');return BigInt(whole)*100n+BigInt((fraction+'00').slice(0,2));};
+const parseMinor=(input)=>{const value=String(input||'').trim();if(!/^\d+(?:\.\d{1,2})?$/.test(value))return null;const [whole,fraction='']=value.split('.');return BigInt(whole)*100n+BigInt((fraction+'00').slice(0,2));};
 // The 0.005 TON rate is an internal reference only; wallet transfers remain denominated in ORB.
 const walletValue=(minor)=>money(minor)+' ORB';
 export default function OrbitTransfers(){
