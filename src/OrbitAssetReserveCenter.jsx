@@ -93,9 +93,9 @@ export default function OrbitAssetReserveCenter({ session }) {
         </div>
 
         <div className="orac-stat-grid">
-          <article className="card"><span className="orac-stat-label">VERIFIED RESERVE AMOUNT</span><strong>{Number(framework.verified_reserve_amount || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })} ETB</strong><small>Registry-reported figure; independent evidence still required.</small></article>
-          <article className="card"><span className="orac-stat-label">REGISTERED ASSET RECORDS</span><strong>{assetCount === null ? 'Restricted' : assetCount.toLocaleString()}</strong><small>{assetCount === null ? 'Not readable by this member session.' : 'Records visible to this session, not a proof of total institutional assets.'}</small></article>
-          <article className="card"><span className="orac-stat-label">VERIFICATION RECORDS</span><strong>{verificationCount === null ? 'Restricted' : verificationCount.toLocaleString()}</strong><small>{verificationCount === null ? 'Independent verification detail is restricted.' : 'Records visible to this session.'}</small></article>
+          <article className="card"><span className="orac-stat-label">VERIFIED RESERVE AMOUNT</span><strong>{Number(framework.verified_reserve_amount || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })} ETB</strong><small>Registry-reported amount only; independent evidence and custody confirmation are still required.</small></article>
+          <article className="card"><span className="orac-stat-label">ASSET ROWS VISIBLE TO THIS SESSION</span><strong>{assetCount === null ? 'Restricted' : assetCount.toLocaleString()}</strong><small>{assetCount === null ? 'Not readable by this member session.' : 'Rows visible to this session only; zero does not prove that no assets exist.'}</small></article>
+          <article className="card"><span className="orac-stat-label">VERIFICATION ROWS VISIBLE TO THIS SESSION</span><strong>{verificationCount === null ? 'Restricted' : verificationCount.toLocaleString()}</strong><small>{verificationCount === null ? 'Independent verification detail is restricted.' : 'Rows visible to this session only; zero does not prove that no verification exists.'}</small></article>
           <article className="card"><span className="orac-stat-label">CIRCULATING SUPPLY IN REGISTRY</span><strong>{Number(framework.circulating_supply_units || 0).toLocaleString()}</strong><small>Registry supply field; internal member ledger entries are not external issuance.</small></article>
         </div>
       </>}
@@ -109,6 +109,11 @@ export default function OrbitAssetReserveCenter({ session }) {
           <div className="orac-section-title"><LockKeyhole size={19}/><h3>Issuance and redemption gates</h3></div>
           <ul><li>Written legal classification and regulator approval where required.</li><li>Verified reserves after liabilities, haircuts and liquidity buffers.</li><li>Separate authorization by independent reviewers.</li><li>Reconciliation and audit evidence before any issuance.</li><li>Documented holder rights and redemption liquidity.</li></ul>
         </article>
+      </div>
+
+      <div className="orac-warning">
+        <AlertTriangle size={19}/>
+        <p><b>Configured target assumptions:</b> the current registry contains a USD 5 billion target valuation, an ETB 795 per-unit backing target, and an ETB 2.385 quadrillion reserve target. These are hard-coded planning assumptions only—not assets, verified reserves, market prices, or a promise of value. They require independent financial, legal and regulatory review before they can be used for any decision.</p>
       </div>
 
       <div className="orac-warning">
