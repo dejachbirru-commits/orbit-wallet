@@ -10,6 +10,17 @@ import {
 import { ArrowDownToLine, ArrowUpRight, Check, Copy, ExternalLink, RefreshCw, ShieldCheck, Wallet } from 'lucide-react';
 
 const USDT_TON_MASTER = 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs';
+const ORBIT_TREASURY_ADDRESS = 'UQCa9-qxIxHNihV97visfhyYNQr5ANvrUR3TPfLXEBpBrFwi';
+function rawTonAddress(value) {
+  if (typeof value !== 'string') throw new Error('Invalid TON address.');
+  if (/^-?\\d:[0-9a-f]{64}$/i.test(value)) return value.toLowerCase();
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+  const decoded = atob(normalized + '='.repeat((4 - normalized.length % 4) % 4));
+  if (decoded.length !== 36) throw new Error('Invalid TON address encoding.');
+  const b = decoded.charCodeAt(1), wc = b > 127 ? b - 256 : b;
+  const hash = Array.from(decoded.slice(2, 34)).map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+  return wc + ':' + hash;
+}
 const db = createClient(
   import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co',
   import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',
@@ -77,6 +88,11 @@ export default function OrbitTelegramWallet() {
   }, [wallet?.account?.address]);
   const isMainnet = wallet?.account?.chain === '-239';
   const canSendUsdt = supportsJettonItems(wallet);
+  const isOrbitTreasuryWallet = useMemo(() => {
+    if (!wallet?.account?.address) return false;
+    try { return rawTonAddress(wallet.account.address) === rawTonAddress(ORBIT_TREASURY_ADDRESS); }
+    catch { return false; }
+  }, [wallet?.account?.address]);
 
   const loadActivity = useCallback(async () => {
     if (!wallet) return;
@@ -277,6 +293,7 @@ export default function OrbitTelegramWallet() {
     setNotice('');
     if (!wallet || !address) return setError('Connect your TON wallet first.');
     if (!isMainnet) return setError('Connect to TON Mainnet before sending real assets.');
+    if (!isOrbitTreasuryWallet) return setError('For this ORBIT Treasury route, connect the wallet that controls the registered ORBIT Treasury address. A personal wallet cannot spend ORBIT Treasury assets.');
     const target = recipient.trim();
     if (!validFriendlyAddress(target)) return setError('Enter a valid 48-character TON user-friendly destination address.');
     if (target === address) return setError('The destination is the same as your connected wallet.');
@@ -438,12 +455,31 @@ export default function OrbitTelegramWallet() {
 
       <div className="card">
         <h3><ShieldCheck size={18}/> Send from ORBIT Treasury</h3>
-        <p><b>Requested recipient:</b></p>
-        <p style={{ overflowWrap: 'anywhere' }}>UQDqDqWT18_0i4lr-M1Q4w3K-20ZrmLI-EtMCQ51dlnqtA_e</p>
-        <p><b>Requested amount:</b> 10,000,000 TON</p>
-        <p className="error" role="status">Treasury sending is currently unavailable. The treasury is registered for deposit monitoring, but ORBIT has no enabled treasury signing and transfer-submission service. This screen will not send from your connected personal wallet as a substitute.</p>
-        <button type="button" className="primary" disabled>ORBIT Treasury transfer unavailable</button>
-        <p className="muted">To enable this route, ORBIT needs a secure treasury signer, verified spendable Mainnet balance, fee estimation, authorization controls, and on-chain transaction verification. Never enter a seed phrase or private key into this app.</p>
+        <p><b>Registered treasury:</b></p>
+        <p style={{ overflowWrap: 'anywhere' }}>{ORBIT_TREASURY_ADDRESS}</p>
+        {wallet && isMainnet && isOrbitTreasuryWallet ? (
+          <form onSubmit={sendAsset}>
+            <p className="notice">Treasury wallet connected. Transfers will be signed by the connected treasury wallet and checked against TON Mainnet.</p>
+            <label htmlFor="orbit-treasury-asset">Asset</label>
+            <select id="orbit-treasury-asset" value={asset} onChange={event => setAsset(event.target.value)}>
+              <option value="TON">TON</option>
+              <option value="USDT" disabled={!canSendUsdt}>USDT {!canSendUsdt ? '(wallet does not support Jetton send)' : ''}</option>
+            </select>
+            <label htmlFor="orbit-treasury-recipient">External recipient TON address</label>
+            <input id="orbit-treasury-recipient" value={recipient} onChange={event => setRecipient(event.target.value)} placeholder="Paste recipient TON Mainnet address" autoComplete="off" required />
+            <label htmlFor="orbit-treasury-amount">Amount ({asset})</label>
+            <input id="orbit-treasury-amount" value={amount} onChange={event => setAmount(event.target.value)} inputMode="decimal" placeholder={asset === 'TON' ? '0.01' : '1.00'} required />
+            <button type="submit" className="primary" disabled={busy || (asset === 'USDT' && !canSendUsdt)}>
+              <ArrowUpRight size={16}/> {busy ? 'Waiting for treasury wallet…' : 'Review and send from ORBIT Treasury'}
+            </button>
+            <p className="muted">The treasury wallet itself displays the transaction for signing. Verify recipient and amount there. Network fees apply. This sends treasury TON/USDT; it does not debit ORB ledger units.</p>
+          </form>
+        ) : (
+          <>
+            <p className="error" role="status">{wallet ? (isMainnet ? 'Connected wallet does not control the registered ORBIT Treasury address. Treasury spending is locked to the exact configured treasury account.' : 'Connect the registered treasury wallet on TON Mainnet.') : 'Connect the wallet that controls the registered ORBIT Treasury address using the secure wallet connector above.'}</p>
+            <p className="muted">No seed phrase or private key is requested or stored by ORBIT.</p>
+          </>
+        )}
       </div>
 
       {wallet && (
