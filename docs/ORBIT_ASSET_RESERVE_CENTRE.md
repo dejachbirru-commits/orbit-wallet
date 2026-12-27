@@ -15,7 +15,7 @@ The production Supabase project currently contains:
 - The ORB registry reports `issuance_enabled = false`, `circulating_supply_units = 0`, `reserve_status = unfunded`, `verified_reserve_amount = 0`, `valuation_status = target_only`, and `backing_policy_status = verification_pending`.
 - The two reserve-detail tables currently have no row-level policies. A normal authenticated member cannot be assumed to have access to their records.
 
-The configured target valuation and unit backing fields are planning/configuration values only. They are not market prices, legal claims, verified reserves, or evidence of assets. They must not be presented as ORB value.
+The configured target valuation and unit backing fields are planning/configuration values only. The current row contains a USD 5 billion target valuation, an ETB 795 per-unit backing target, and an ETB 2.385 quadrillion reserve target. These are hard-coded assumptions, not market prices, legal claims, verified reserves, or evidence of assets. They must not be presented as ORB value or as evidence that the 5 trillion internal balance is backed. The assumptions require independent review; this release does not change them.
 
 The known 5 trillion ORB recipient balance consists of posted internal ledger credits. This plan leaves those records untouched. The internal balance is not automatically an asset, a deposit, a claim on a reserve, ETB, TON, or redeemable money.
 
