@@ -55,7 +55,8 @@ Without valid project configuration and applied migrations, database-backed work
 - **Internal ledger and member transfers:** ORBIT uses posted double-entry journals and participant-scoped wallet transfers.
 - **Member-to-member currency exchange:** The Exchange Desk supports participant-authored offers between two different currencies. Acceptance rechecks both participants' wallet balances and posts both currency journals atomically. Trades move existing balances; they do not mint either currency.
 - **Marketplace:** Orders support seller fulfilment, buyer confirmation and dispute tracking.
-- **Cash and external payouts:** No live bank, mobile-money, remittance or cash-payout provider is connected in this build. A displayed request or provider reference is not proof of a completed external payment.
+- **Redemption requests:** Authenticated members can submit and cancel redemption requests. Requests are balance-checked, owner-scoped and recorded without debiting the wallet. ORB requests remain pending until reserve backing is verified; all requests require a fully verified production payout route and manual treasury review before settlement.
+- **Cash and external payouts:** No live bank, mobile-money, remittance or cash-payout provider is connected in this build. No request in the current deployment can be paid externally. A displayed request or provider reference is not proof of a completed external payment.
 - **Reserve and issuance records:** Reserve evidence and issuance controls are separate from internal wallet accounting. An internal ledger balance or reference rate is not proof of cash backing or a guaranteed redemption amount.
 - **Other workflows:** Lending, borrowing, aid, and external conversion may represent requests or offers until a complete settlement path is connected and verified.
 
