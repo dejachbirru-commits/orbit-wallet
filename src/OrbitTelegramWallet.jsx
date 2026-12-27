@@ -65,6 +65,10 @@ export default function OrbitTelegramWallet() {
   const [conversionBusy, setConversionBusy] = useState(false);
   const [conversionError, setConversionError] = useState('');
   const [conversionNotice, setConversionNotice] = useState('');
+  const [conversionMfaFactorId, setConversionMfaFactorId] = useState('');
+  const [conversionMfaChallengeId, setConversionMfaChallengeId] = useState('');
+  const [conversionMfaCode, setConversionMfaCode] = useState('');
+  const [conversionMfaBusy, setConversionMfaBusy] = useState(false);
 
   const address = useMemo(() => {
     if (!wallet?.account?.address) return '';
@@ -164,6 +168,27 @@ export default function OrbitTelegramWallet() {
 
   const executeInternalConversion = useCallback(async () => {
     if (!internalConversion || internalConversion.status !== 'pending_liquidity') return;
+    setConversionError('');
+    try {
+      const { data: assurance, error: assuranceError } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw assuranceError;
+      if (assurance?.currentLevel !== 'aal2') {
+        const { data: factors, error: factorsError } = await db.auth.mfa.listFactors();
+        if (factorsError) throw factorsError;
+        const verifiedFactor = (factors?.totp || []).find(factor => factor.status === 'verified');
+        if (!verifiedFactor) throw new Error('No verified authenticator factor is available. Open Security Center and complete authenticator setup first.');
+        const { data: challenge, error: challengeError } = await db.auth.mfa.challenge({ factorId: verifiedFactor.id });
+        if (challengeError) throw challengeError;
+        setConversionMfaFactorId(verifiedFactor.id);
+        setConversionMfaChallengeId(challenge.id);
+        setConversionMfaCode('');
+        setConversionNotice('Enter the current code from your authenticator app to authorize this conversion.');
+        return;
+      }
+    } catch (mfaError) {
+      setConversionError(mfaError?.message || 'Could not start authenticator verification.');
+      return;
+    }
     const approved = window.confirm(
       'Convert 2,000,000,000,000 ORB into 10,000,000,000 ORBIT-internal TON units at 0.005? This debits ORB and credits non-withdrawable internal units only. No blockchain TON will be sent and no cash redemption is available.'
     );
@@ -184,6 +209,34 @@ export default function OrbitTelegramWallet() {
       setConversionBusy(false);
     }
   }, [internalConversion, loadInternalConversion]);
+
+  const verifyConversionMfa = useCallback(async () => {
+    if (!conversionMfaFactorId || !conversionMfaChallengeId || !/^\\d{6}$/.test(conversionMfaCode.trim())) {
+      setConversionError('Enter the six-digit code from your authenticator app.');
+      return;
+    }
+    setConversionMfaBusy(true);
+    setConversionError('');
+    try {
+      const { error: verifyError } = await db.auth.mfa.verify({
+        factorId: conversionMfaFactorId,
+        challengeId: conversionMfaChallengeId,
+        code: conversionMfaCode.trim(),
+      });
+      if (verifyError) throw verifyError;
+      const { data: assurance, error: assuranceError } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw assuranceError;
+      if (assurance?.currentLevel !== 'aal2') throw new Error('Authenticator was accepted, but this session has not upgraded to AAL2. Refresh the session and try again.');
+      setConversionMfaFactorId('');
+      setConversionMfaChallengeId('');
+      setConversionMfaCode('');
+      setConversionNotice('Authenticator verified. Select Review and execute internal conversion again to continue.');
+    } catch (verifyError) {
+      setConversionError(verifyError?.message || 'Authenticator verification failed.');
+    } finally {
+      setConversionMfaBusy(false);
+    }
+  }, [conversionMfaFactorId, conversionMfaChallengeId, conversionMfaCode]);
 
   useEffect(() => { loadInternalConversion(); }, [loadInternalConversion]);
 
@@ -328,9 +381,29 @@ export default function OrbitTelegramWallet() {
             <p><b>Status:</b> {internalConversion.status.replaceAll('_', ' ')}</p>
             <p className="muted">Internal units only. They are not TON Mainnet assets, cannot be withdrawn to a blockchain wallet, and cannot be redeemed for cash.</p>
             {internalConversion.status === 'pending_liquidity' && (
-              <button type="button" className="primary" disabled={conversionBusy} onClick={executeInternalConversion}>
+              <>
+                {conversionMfaChallengeId && (
+                  <div className="notice" role="group" aria-label="Authenticator verification">
+                    <label htmlFor="orbit-conversion-mfa-code">Authenticator code</label>
+                    <input
+                      id="orbit-conversion-mfa-code"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={conversionMfaCode}
+                      onChange={event => setConversionMfaCode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
+                      placeholder="6-digit code"
+                    />
+                    <button type="button" className="primary" disabled={conversionMfaBusy || conversionMfaCode.length !== 6} onClick={verifyConversionMfa}>
+                      {conversionMfaBusy ? 'Verifying…' : 'Verify authenticator'}
+                    </button>
+                  </div>
+                )}
+                <button type="button" className="primary" disabled={conversionBusy || conversionMfaBusy || Boolean(conversionMfaChallengeId)} onClick={executeInternalConversion}>
                 {conversionBusy ? 'Posting securely…' : 'Review and execute internal conversion'}
-              </button>
+                </button>
+              </>
             )}
             {internalConversion.status === 'converted_internal' && <p className="notice">Internal conversion posted. External blockchain payout remains disabled.</p>}
           </>
