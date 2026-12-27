@@ -120,3 +120,21 @@
  .mobile-bottom-nav{left:50%;right:auto;bottom:18px;width:min(640px,calc(100% - 40px));transform:translateX(-50%);border:1px solid #31445d;border-radius:18px;padding:8px;background:#0b1422ee}
  .mobile-more-sheet{left:50%;right:auto;width:min(600px,calc(100% - 40px));transform:translateX(-50%)}
 }
+
+/* ORBIT dashboard refinement: clearer hierarchy, touch targets and ETB target distinction */
+.oh-refresh{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:8px 12px;border:1px solid #344b66;border-radius:11px;background:#132238;color:#dce9f8;font-size:11px;font-weight:700}
+.oh-refresh:disabled{opacity:.65}
+.oh-spin{animation:oh-spin 1s linear infinite}
+@keyframes oh-spin{to{transform:rotate(360deg)}}
+.oh-valuation-card{display:flex;align-items:center;gap:13px;min-width:0;padding:16px;border:1px solid #3a5069;border-radius:16px;background:linear-gradient(110deg,#142338,#182d3d);color:#edf5ff}
+.oh-valuation-icon{display:grid;place-items:center;flex:none;width:40px;height:40px;border:1px solid #49627d;border-radius:12px;background:#223a52;color:#c5dcf7}
+.oh-valuation-copy{display:grid;gap:4px;flex:1;min-width:0}
+.oh-valuation-copy>span{color:#a9bfd8;font-size:9px;font-weight:850;letter-spacing:1.1px}
+.oh-valuation-copy strong{font-size:clamp(17px,4vw,23px);letter-spacing:-.5px;overflow-wrap:anywhere}
+.oh-valuation-copy p{margin:0;color:#9fb1c6;font-size:10px;line-height:1.45}
+.oh-target-tag{flex:none;padding:5px 8px;border:1px solid #6a6245;border-radius:20px;background:#302c20;color:#ead9a7;font-size:8px;font-weight:850;letter-spacing:.8px}
+.oh-action-card,.oh-service-list button,.mobile-bottom-nav button,.mobile-more-grid button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.oh-action-card:focus-visible,.oh-service-list button:focus-visible,.mobile-bottom-nav button:focus-visible,.mobile-more-grid button:focus-visible,.oh-refresh:focus-visible{outline:2px solid #9fc8f5;outline-offset:2px}
+.oh-action-card{transition:transform .16s ease,border-color .16s ease,background .16s ease}
+.oh-action-card:active,.oh-service-list button:active{transform:scale(.985)}
+@media(max-width:620px){.oh-valuation-card{align-items:flex-start;padding:14px;gap:10px}.oh-valuation-icon{width:36px;height:36px}.oh-target-tag{margin-left:auto}.oh-valuation-copy strong{font-size:17px}}
