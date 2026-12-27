@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import OrbitAuthGate from './OrbitAuthGate.jsx';
 import OrbitHome from './OrbitHome.jsx';
-import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X, Store, Megaphone, Building2 } from 'lucide-react';
+import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X, Store, Megaphone, Building2, Banknote } from 'lucide-react';
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
 const OrbitRevenueEngine = lazy(() => import('./OrbitRevenueEngine.jsx'));
@@ -20,6 +20,7 @@ const OrbitExchange = lazy(() => import('./OrbitExchange.jsx'));
 const OrbitTelegramWallet = lazy(() => import('./OrbitTelegramWallet.jsx'));
 const OrbitMerchantReview = lazy(() => import('./OrbitMerchantReview.jsx'));
 const OrbitAssetReserveCenter = lazy(() => import('./OrbitAssetReserveCenter.jsx'));
+const OrbitRedemption = lazy(() => import('./OrbitRedemption.jsx'));
 
 const NAV = [
   { label: 'Home', icon: Globe2 },
@@ -29,6 +30,7 @@ const NAV = [
   { label: 'Prosperity', icon: Handshake },
   { label: 'Transfers', icon: ArrowLeftRight },
   { label: 'Exchange', icon: RefreshCw },
+  { label: 'Redemption', icon: Banknote },
   { label: 'Receive', icon: ArrowDownToLine },
   { label: 'Payments', icon: CreditCard },
   { label: 'Phone payments', icon: RefreshCw },
@@ -113,6 +115,7 @@ export default function App() {
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
         {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
         {tab === 'Exchange' && <Suspense fallback={<p className="loading-panel">Opening exchange desk…</p>}><OrbitExchange /></Suspense>}
+        {tab === 'Redemption' && <Suspense fallback={<p className="loading-panel">Opening redemption desk…</p>}><OrbitRedemption /></Suspense>}
         {tab === 'Telegram Wallet' && <Suspense fallback={<p className="loading-panel">Opening TON wallet connection…</p>}><OrbitTelegramWallet /></Suspense>}
         {tab === 'Receive' && <Suspense fallback={<p className="loading-panel">Opening receiving workspace…</p>}><OrbitInternal tab="Receive" /></Suspense>}
         {tab === 'Payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><ChapaPayments /></Suspense>}
