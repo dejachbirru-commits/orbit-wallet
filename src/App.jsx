@@ -108,8 +108,10 @@ export default function App() {
         return;
       }
       const hasVerifiedAuthenticator = (factorResult.data?.totp || []).some(factor => factor.status === 'verified');
+      // MFA is optional unless the member has enrolled a verified factor.
+      // Do not force enrollment or show a verification prompt when no factor exists.
       if (!hasVerifiedAuthenticator) {
-        setMfaEnrollmentRequired(true);
+        setMfaEnrollmentRequired(false);
         setMfaRequired(false);
         return;
       }
@@ -138,7 +140,6 @@ export default function App() {
 
   if (mfaChecking) return <main className="orbit-auth-loading"><p>Checking your additional account protection…</p></main>;
   if (mfaCheckError) return <main className="orbit-auth-loading"><section className="card"><h2>Security check unavailable</h2><p>{mfaCheckError}</p><button type="button" onClick={signOut}>Sign out</button></section></main>;
-  if (mfaEnrollmentRequired) return <Suspense fallback={<main className="orbit-auth-loading"><p>Preparing required account protection…</p></main>}><OrbitSecurityCenter session={session} requireEnrollment onVerified={() => { setMfaEnrollmentRequired(false); setMfaRequired(false); }} /></Suspense>;
   if (mfaRequired) return <Suspense fallback={<main className="orbit-auth-loading"><p>Opening secure verification…</p></main>}><OrbitSecurityCenter session={session} requireMfa onVerified={() => setMfaRequired(false)} /></Suspense>;
   return (
     <div className="layout">
