@@ -48,7 +48,7 @@ export default function OrbitExchange() {
           .eq('owner_id', current.user.id).eq('status', 'active').order('name'),
         supabase.from('orbit_exchange_offers')
           .select('id,maker_id,offer_currency,want_currency,offer_amount_minor,want_amount_minor,status,memo,expires_at,created_at')
-          .eq('status', 'open').order('created_at', { ascending: false }).limit(100)
+          .eq('status', 'open').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(100)
       ]);
       if (accountResult.error) throw accountResult.error;
       if (offerResult.error) throw offerResult.error;
