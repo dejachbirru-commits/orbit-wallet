@@ -1,5 +1,4 @@
 import React from 'react';
-import { TonConnectUIProvider } from '@tonconnect/ui-react';
 import {createRoot} from 'react-dom/client';
 import App from './App.jsx';
 import InstallApp from './InstallApp.jsx';
@@ -48,15 +47,10 @@ if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
 const rootElement = document.getElementById('root');
 if (rootElement) {
   createRoot(rootElement).render(
-    <TonConnectUIProvider
-      manifestUrl="https://dejachbirru-commits.github.io/orbit-wallet/tonconnect-manifest.json"
-      analytics={{ mode: 'off' }}
-    >
-      <OrbitErrorBoundary>
-        <InstallApp />
-        <App />
-      </OrbitErrorBoundary>
-    </TonConnectUIProvider>
+    <OrbitErrorBoundary>
+      <InstallApp />
+      <App />
+    </OrbitErrorBoundary>
   );
 } else {
   document.body.innerHTML = '<main style="padding:24px;color:white;background:#090d18;font-family:sans-serif">ORBIT startup error: app root element is missing. Please reinstall the latest build.</main>';
