@@ -140,7 +140,6 @@ export default function App() {
 
   if (mfaChecking) return <main className="orbit-auth-loading"><p>Checking your additional account protection…</p></main>;
   if (mfaCheckError) return <main className="orbit-auth-loading"><section className="card"><h2>Security check unavailable</h2><p>{mfaCheckError}</p><button type="button" onClick={signOut}>Sign out</button></section></main>;
-  if (mfaRequired) return <Suspense fallback={<main className="orbit-auth-loading"><p>Opening secure verification…</p></main>}><OrbitSecurityCenter session={session} requireMfa onVerified={() => setMfaRequired(false)} /></Suspense>;
   return (
     <div className="layout">
       <main>
