@@ -22,6 +22,9 @@ export default function OrbitAssetReserveCenter({ session }) {
   const [accessState, setAccessState] = useState('loading');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [treasurySnapshot, setTreasurySnapshot] = useState(null);
+  const [treasuryBusy, setTreasuryBusy] = useState(false);
+  const [treasuryError, setTreasuryError] = useState('');
 
   const load = useCallback(async () => {
     if (!session?.user?.id) return;
@@ -53,6 +56,29 @@ export default function OrbitAssetReserveCenter({ session }) {
 
   useEffect(() => { load(); }, [load]);
 
+  const loadTreasurySnapshot = useCallback(async () => {
+    setTreasuryBusy(true);
+    setTreasuryError('');
+    try {
+      const response = await fetch('https://yreldfrbqpocgymszoif.supabase.co/functions/v1/orbit-ton-treasury-status', {
+        method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store'
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload?.error || 'Live TON treasury snapshot is unavailable.');
+      if (!payload?.native_ton?.amount || !payload?.usdt_ton?.amount || !payload?.observed_at) {
+        throw new Error('The TON indexer returned an incomplete treasury snapshot.');
+      }
+      setTreasurySnapshot(payload);
+    } catch (e) {
+      setTreasuryError(e?.message || 'Could not load the live TON treasury snapshot.');
+      setTreasurySnapshot(null);
+    } finally {
+      setTreasuryBusy(false);
+    }
+  }, []);
+
+  useEffect(() => { loadTreasurySnapshot(); }, [loadTreasurySnapshot]);
+
   const frameworkStatus = framework?.framework_status || 'not available';
   const reserveStatus = framework?.reserve_status || 'not available';
   const backingStatus = framework?.backing_policy_status || 'not available';
@@ -77,7 +103,7 @@ export default function OrbitAssetReserveCenter({ session }) {
 
       <div className="orac-head">
         <div><span className="orac-eyebrow">LIVE DATABASE STATUS</span><h3>ORB backing framework</h3></div>
-        <button type="button" onClick={load} disabled={busy}><RefreshCw size={15} className={busy ? 'orac-spin' : ''}/> Refresh</button>
+        <button type="button" onClick={() => { load(); loadTreasurySnapshot(); }} disabled={busy || treasuryBusy}><RefreshCw size={15} className={busy ? 'orac-spin' : ''}/> Refresh</button>
       </div>
 
       {accessState === 'loading' && <div className="card"><p>Loading reserve framework…</p></div>}
@@ -99,6 +125,19 @@ export default function OrbitAssetReserveCenter({ session }) {
           <article className="card"><span className="orac-stat-label">CIRCULATING SUPPLY IN REGISTRY</span><strong>{Number(framework.circulating_supply_units || 0).toLocaleString()}</strong><small>Registry supply field; internal member ledger entries are not external issuance.</small></article>
         </div>
       </>}
+
+      <div className="orac-head">
+        <div><span className="orac-eyebrow">LIVE ON-CHAIN DATA</span><h3>TON Mainnet treasury</h3></div>
+        <span className={treasurySnapshot ? 'orac-status-good' : 'orac-status-pending'}>{treasuryBusy ? 'Checking chain…' : treasurySnapshot ? 'Indexer response received' : 'Snapshot unavailable'}</span>
+      </div>
+      {treasuryError && <p className="error" role="alert">{treasuryError}</p>}
+      {treasurySnapshot && <div className="orac-stat-grid">
+        <article className="card"><span className="orac-stat-label">TREASURY TON BALANCE</span><strong>{Number(treasurySnapshot.native_ton.amount).toLocaleString(undefined, { maximumFractionDigits: 9 })} TON</strong><small>Live TON Center snapshot · {new Date(treasurySnapshot.observed_at).toLocaleString()}</small></article>
+        <article className="card"><span className="orac-stat-label">TREASURY USDT BALANCE</span><strong>{Number(treasurySnapshot.usdt_ton.amount).toLocaleString(undefined, { maximumFractionDigits: 6 })} USDT</strong><small>TON Jetton master verified by the treasury status reader</small></article>
+        <article className="card"><span className="orac-stat-label">NETWORK</span><strong>{treasurySnapshot.network}</strong><small>Read-only on-chain balance observation</small></article>
+        <article className="card"><span className="orac-stat-label">TREASURY ADDRESS</span><strong style={{fontSize: '0.78rem', overflowWrap: 'anywhere'}}>{treasurySnapshot.treasury_address}</strong><small>Configured ORBIT treasury destination</small></article>
+      </div>}
+      <p className="orac-footnote">On-chain balances are displayed as observed, not automatically converted into ETB or ORB reserves. Reserve admission still requires matching settled-deposit evidence and independent verification.</p>
 
       <div className="orac-section-grid">
         <article className="card">
