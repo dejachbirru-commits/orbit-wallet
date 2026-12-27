@@ -712,3 +712,37 @@ body{background:radial-gradient(ellipse at 78% 0%,#1a2a45 0%,transparent 36%),#0
 .orbit-merchant-review-list .oc-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
 .orbit-merchant-review-list .oc-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;margin:0}
 .orbit-merchant-review-list .oc-actions button:disabled{opacity:.5;cursor:not-allowed}
+
+
+/* ORBIT Asset & Reserve Centre — read-only governance workspace */
+.orbit-asset-reserve{display:grid;gap:16px;margin-top:16px}
+.orac-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:clamp(19px,3vw,28px);border:1px solid #34435e;border-radius:20px;background:linear-gradient(125deg,#101d31,#1b3850);color:#f4f7fc}
+.orac-eyebrow{font-size:9px;letter-spacing:1.5px;font-weight:800;color:#90abc7}
+.orac-hero h2{margin:8px 0;font-size:clamp(23px,4vw,34px)}
+.orac-hero p{max-width:650px;margin:0;color:#c0ccdc;font-size:12px;line-height:1.65}
+.orac-mark{display:grid;justify-items:center;gap:6px;min-width:86px;color:#c3d6e8}
+.orac-mark small{font-size:8px;letter-spacing:1.2px}
+.orac-notice,.orac-warning{display:flex;align-items:flex-start;gap:11px;padding:14px 16px;border:1px solid #8e7749;border-radius:13px;background:#fdf7e9;color:#624a20}
+.orac-notice>svg,.orac-warning>svg{flex:none;margin-top:2px}
+.orac-notice p,.orac-warning p{margin:5px 0 0;font-size:12px;line-height:1.6}
+.orac-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.orac-head h3{margin:4px 0 0}
+.orac-head button{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid var(--border,#d6dce4);border-radius:10px;background:var(--card,#fff);color:inherit}
+.orac-spin{animation:orac-spin 1s linear infinite}
+@keyframes orac-spin{to{transform:rotate(360deg)}}
+.orac-status-grid,.orac-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.orac-status-card{display:grid;gap:8px;padding:15px;border:1px solid var(--border,#d6dce4);border-radius:13px;background:var(--card,#fff);min-width:0}
+.orac-status-card>span,.orac-stat-label{font-size:9px;letter-spacing:1px;font-weight:800;color:var(--muted,#718096)}
+.orac-status-card>b{font-size:13px;text-transform:capitalize;overflow-wrap:anywhere}
+.orac-status-card>small,.orac-stat-grid small{font-size:10px;line-height:1.45;color:var(--muted,#718096)}
+.orac-status-good{color:#16815a}.orac-status-pending{color:#a16b17}.orac-status-danger{color:#b33c48}
+.orac-stat-grid .card{display:grid;gap:8px;margin:0;padding:15px;min-width:0}
+.orac-stat-grid strong{font-size:clamp(16px,2.4vw,23px);overflow-wrap:anywhere}
+.orac-section-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.orac-section-grid .card{margin:0;padding:17px}
+.orac-section-title{display:flex;align-items:center;gap:9px}
+.orac-section-title svg{color:#3980a3;flex:none}.orac-section-title h3{margin:0;font-size:15px}
+.orac-section-grid ul{padding-left:19px;margin:12px 0 0;color:var(--muted,#718096);font-size:12px;line-height:1.8}
+.orac-footnote{display:flex;align-items:center;gap:7px;margin:0;color:var(--muted,#718096);font-size:10px}
+@media(max-width:720px){.orac-status-grid,.orac-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.orac-section-grid{grid-template-columns:1fr}}
+@media(max-width:430px){.orac-hero{padding:17px}.orac-mark{display:none}.orac-status-card,.orac-stat-grid .card{padding:11px}.orac-status-card>span,.orac-stat-label{font-size:8px}.orac-status-card>b{font-size:11px}.orac-stat-grid strong{font-size:15px}}
