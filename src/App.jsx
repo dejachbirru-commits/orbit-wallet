@@ -47,7 +47,7 @@ const NAV = [
   { label: 'Trust Engine', icon: ShieldCheck },
   { label: 'Telegram Wallet', icon: Wallet }
 ];
-const MOBILE_PRIMARY = ['Home', 'Accounts', 'Market', 'Transfers'];
+const MOBILE_PRIMARY = ['Home', 'Accounts', 'Transfers', 'ORBIT Ledger'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
 const authClient = createClient(
   import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co',
@@ -99,8 +99,7 @@ export default function App() {
   return (
     <div className="layout">
       <main>
-        <header><div><small>ORBIT WORLD FINANCIAL NETWORK</small><h1>{tab}</h1><small className="orbit-session-email">Signed in: {session.user?.email || 'ORBIT member'}</small></div><button type="button" className="orbit-global-signout" onClick={signOut}>Sign out</button></header>
-        <section className="bank-welcome"><div><span className="bank-eyebrow">ONE FINANCIAL WORKSPACE</span><h2>Your money. Your world.</h2><p>Build your member economy with ORB listings, account records and secure financial workflows.</p></div><div className="bank-seal"><Globe2 size={48}/><span>ORBIT</span><small>YOUR WORLD</small></div></section>
+        <header className="orbit-app-header"><div><small>ORBIT WALLET</small><h1>{tab === 'Transfers' ? 'Send & transfer' : tab === 'ORBIT Ledger' ? 'Activity' : tab}</h1></div><button type="button" className="orbit-global-signout" onClick={signOut}>Sign out</button></header>
         {notice && <p className="notice" role="status">{notice}</p>}
         {tab === 'Home' && <OrbitHome session={session} onNavigate={openTab} />}
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
@@ -124,11 +123,10 @@ export default function App() {
         {tab === 'Lending' && <Suspense fallback={<p className="loading-panel">Opening lending workspace…</p>}><OrbitInternal tab="Lending" /></Suspense>}
         {tab === 'Merchant Review' && <Suspense fallback={<p className="loading-panel">Opening independent merchant review…</p>}><OrbitMerchantReview session={session} /></Suspense>}
         {['Messages', 'Approvals'].includes(tab) && <Suspense fallback={<p className="loading-panel">Opening ORBIT network…</p>}><OrbitConnect key={tab} initialTab={tab} /></Suspense>}
-        <section className="card" style={{ marginTop: 20 }}><h3><ShieldCheck size={17}/> ORBIT service status</h3><p>Sepolia and Bitcoin testnet customer flows remain excluded. ORB is an internal unit. Planned treasury allocation is not a spendable balance.</p><p className="muted">Live cash settlement, external transfers and lending disbursement require authorized partners, required approvals, verified funds and successful end-to-end tests.</p></section>
-        <footer>ORBIT · Internal marketplace and ledger foundation · External partner activation required for real-money services</footer>
+        <footer className="orbit-app-footer">ORBIT Wallet · Secure member workspace</footer>
       </main>
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        {NAV.filter(({ label }) => MOBILE_PRIMARY.includes(label)).map(({ label, icon: Icon }) => <button key={label} className={tab === label ? 'selected' : ''} onClick={() => openTab(label)}><Icon size={19}/><span>{label}</span></button>)}
+        {NAV.filter(({ label }) => MOBILE_PRIMARY.includes(label)).map(({ label, icon: Icon }) => <button key={label} className={tab === label ? 'selected' : ''} onClick={() => openTab(label)}><Icon size={19}/><span>{label === 'Transfers' ? 'Send' : label === 'ORBIT Ledger' ? 'Activity' : label}</span></button>)}
         <button className={moreOpen || MOBILE_MORE.some(({ label }) => label === tab) ? 'selected' : ''} onClick={() => setMoreOpen(open => !open)} aria-expanded={moreOpen}>{moreOpen ? <X size={19}/> : <MoreHorizontal size={19}/>}<span>More</span></button>
       </nav>
       {moreOpen && <><button className="mobile-more-backdrop" aria-label="Close menu" onClick={() => setMoreOpen(false)}/><section className="mobile-more-sheet" aria-label="More ORBIT sections"><div className="mobile-more-heading"><b>More ORBIT services</b><button onClick={() => setMoreOpen(false)} aria-label="Close menu"><X size={18}/></button></div><div className="mobile-more-grid">{MOBILE_MORE.map(({ label, icon: Icon }) => <button key={label} className={tab === label ? 'selected' : ''} onClick={() => openTab(label)}><Icon size={19}/><span>{label}</span></button>)}</div></section></>}
