@@ -78,15 +78,23 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
 
   const loadData = useCallback(async () => {
     if (!supabase) return;
+    if (!session?.user?.id) return;
     const [a, e] = await Promise.all([
-      supabase.from('orbit_account_balances').select('account_id,name,account_type,account_class,normal_balance,account_code,currency_code,status,net_debit_minor,posted_entry_count').order('name',{ascending:true}),
-      supabase.from('orbit_journal_entries').select('id,reference,description,currency_code,status,created_at,posted_at').order('created_at',{ascending:false}).limit(20)
+      supabase.from('orbit_account_balances')
+        .select('account_id,owner_id,name,account_type,account_class,normal_balance,account_code,currency_code,status,total_debits_minor,total_credits_minor,net_debit_minor,posted_entry_count')
+        .eq('owner_id', session.user.id)
+        .order('name',{ascending:true}),
+      supabase.from('orbit_journal_entries')
+        .select('id,owner_id,reference,description,currency_code,status,created_at,posted_at')
+        .eq('owner_id', session.user.id)
+        .order('created_at',{ascending:false})
+        .limit(20)
     ]);
     if (a.error) throw a.error;
     if (e.error) throw e.error;
     setAccounts((a.data || []).map(row => ({...row,id:row.account_id})));
     setEntries(e.data || []);
-  }, []);
+  }, [session?.user?.id]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -407,7 +415,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
           <p className="muted">Posting runs through the database transaction. Enter normal currency amounts; ORBIT converts them to exact integer minor units before posting.</p>
         </form>
       </div>
-      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_code ? a.account_code + ' · ' : ''}{a.account_type.replaceAll('_',' ')} · {a.account_class} · {a.currency_code} · {a.status}</span><span>Ledger balance: {formatMinor(a.normal_balance === 'credit' ? -BigInt(a.net_debit_minor || 0) : BigInt(a.net_debit_minor || 0), a.currency_code)} {a.currency_code} · {a.account_class} · {a.normal_balance}-normal · {a.posted_entry_count} posted entries</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
+      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_code ? a.account_code + ' · ' : ''}{a.account_type.replaceAll('_',' ')} · {a.account_class} · {a.currency_code} · {a.status}</span><span>Ledger balance: {formatMinor(a.normal_balance === 'credit' ? (BigInt(a.total_credits_minor || 0) - BigInt(a.total_debits_minor || 0)) : (BigInt(a.total_debits_minor || 0) - BigInt(a.total_credits_minor || 0)), a.currency_code)} {a.currency_code} · {a.account_class} · {a.normal_balance}-normal · {a.posted_entry_count} posted entries</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
       <div className="card orbit-ledger-list"><h3>Recent journal entries</h3>{entries.length ? entries.map(e=><article key={e.id}><b>{e.reference}</b><span>{e.description || 'No description'} · {e.currency_code} · {e.status}</span><small>{new Date(e.created_at).toLocaleString()}</small></article>) : <p className="muted">No journal entries yet.</p>}</div>
     </>}
   </section>;
