@@ -21,6 +21,7 @@ const OrbitTelegramWallet = lazy(() => import('./OrbitTelegramWalletRoute.jsx'))
 const OrbitMerchantReview = lazy(() => import('./OrbitMerchantReview.jsx'));
 const OrbitAssetReserveCenter = lazy(() => import('./OrbitAssetReserveCenter.jsx'));
 const OrbitRedemption = lazy(() => import('./OrbitRedemption.jsx'));
+const OrbitEtbTransfers = lazy(() => import('./OrbitEtbTransfers.jsx'));
 
 const NAV = [
   { label: 'Home', icon: Globe2 },
@@ -29,6 +30,7 @@ const NAV = [
   { label: 'Global commerce', icon: Globe2 },
   { label: 'Prosperity', icon: Handshake },
   { label: 'Transfers', icon: ArrowLeftRight },
+  { label: 'ETB Payments', icon: Banknote },
   { label: 'Exchange', icon: RefreshCw },
   { label: 'Redemption', icon: Banknote },
   { label: 'Receive', icon: ArrowDownToLine },
@@ -112,7 +114,8 @@ export default function App() {
         {tab === 'Prosperity' && <Suspense fallback={<p className="loading-panel">Opening community prosperity hub…</p>}><OrbitInternal tab="Aid" /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
-        {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
+        {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening legacy ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
+        {tab === 'ETB Payments' && <Suspense fallback={<p className="loading-panel">Opening ETB payment workspace…</p>}><OrbitEtbTransfers /></Suspense>}
         {tab === 'Exchange' && <Suspense fallback={<p className="loading-panel">Opening exchange desk…</p>}><OrbitExchange /></Suspense>}
         {tab === 'Redemption' && <Suspense fallback={<p className="loading-panel">Opening redemption desk…</p>}><OrbitRedemption /></Suspense>}
         {tab === 'Telegram Wallet' && <Suspense fallback={<p className="loading-panel">Opening TON wallet connection…</p>}><OrbitTelegramWallet /></Suspense>}
