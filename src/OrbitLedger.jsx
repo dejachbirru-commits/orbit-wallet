@@ -489,8 +489,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
           <span>Allocation journal: {openingSupply.personal_allocation_journal_id}</span>
           <small>Locked at {new Date(openingSupply.locked_at).toLocaleString()}. Ordinary application updates and deletion are blocked.</small>
         </article> :
-          <><p className="muted">Not yet locked. Apply the immutable internal monetary constitution migration in Supabase, then activate it once from this signed-in owner session.</p>
-          <button type="button" className="primary" onClick={activateOpeningSupply} disabled={supplyBusy}>{supplyBusy ? 'Locking and verifying internal ledger…' : 'Lock 3 trillion ORB and allocate to my wallet'}</button></>}
+          <><p className="muted">Legacy ORB bootstrap is retired. No new ORB supply is created from this screen. ETB is ORBIT's primary denomination; use funded ETB accounts and verified settlement workflows.</p></>}
       </div>
       <div className="orbit-ledger-stats"><article><small>ACCOUNTS</small><strong>{accounts.length}</strong></article><article><small>POSTED ENTRIES</small><strong>{entries.filter(e=>e.status==='posted').length}</strong></article><article><small>SESSION</small><strong>Secure</strong></article></div>
       <div className="orbit-ledger-grid">
