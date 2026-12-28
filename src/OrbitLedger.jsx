@@ -60,6 +60,9 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   const [accountClass, setAccountClass] = useState('asset');
   const [normalBalance, setNormalBalance] = useState('debit');
   const [accountCode, setAccountCode] = useState('');
+  const [editingAccountId, setEditingAccountId] = useState(null);
+  const [editingAccountName, setEditingAccountName] = useState('');
+  const [editingAccountCode, setEditingAccountCode] = useState('');
   const [journalLines, setJournalLines] = useState([{accountId:'',side:'debit',amount:''},{accountId:'',side:'credit',amount:''}]);
   const [accountCurrency, setAccountCurrency] = useState('ORB');
   const [ledgerCurrency, setLedgerCurrency] = useState('ORB');
@@ -276,6 +279,48 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
     } finally { setBusy(false); }
   }
 
+  async function saveAccountDetails(event, accountId) {
+    event.preventDefault();
+    if (!editingAccountName.trim()) return setError('Enter an account name.');
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const {data:{user},error:authError} = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error('Your ORBIT session has expired. Sign in again.');
+      const {data,error:updateError} = await supabase.from('orbit_accounts')
+        .update({name:editingAccountName.trim(),account_code:editingAccountCode.trim() || null,updated_at:new Date().toISOString()})
+        .eq('id',accountId).eq('owner_id',user.id).select('id').single();
+      if (updateError) throw updateError;
+      if (!data) throw new Error('Account update was not confirmed.');
+      setEditingAccountId(null);
+      await loadData();
+      setNotice('Account details updated.');
+    } catch(e) { setError(e.message || 'Account update failed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleAccountStatus(account) {
+    const nextStatus = account.status === 'active' ? 'frozen' : 'active';
+    const confirmed = window.confirm(nextStatus === 'frozen'
+      ? 'Freeze this account? New transfers and journal postings using it will be unavailable. Its transaction history will remain.'
+      : 'Reactivate this account?');
+    if (!confirmed) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const {data:{user},error:authError} = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) throw new Error('Your ORBIT session has expired. Sign in again.');
+      const {data,error:updateError} = await supabase.from('orbit_accounts')
+        .update({status:nextStatus,updated_at:new Date().toISOString()})
+        .eq('id',account.id).eq('owner_id',user.id).select('id,status').single();
+      if (updateError) throw updateError;
+      if (!data || data.status !== nextStatus) throw new Error('Account status change was not confirmed.');
+      await loadData();
+      setNotice(nextStatus === 'frozen' ? 'Account frozen. Its funds and history were not changed.' : 'Account reactivated.');
+    } catch(e) { setError(e.message || 'Account status change failed.'); }
+    finally { setBusy(false); }
+  }
+
   async function activateOpeningSupply() {
     if (!session || supplyBusy || openingSupply) return;
     const confirmed = window.confirm('Lock ORBIT internal monetary settings permanently: 3,000,000,000,000 ORB total supply, allocated once to your primary ORBIT wallet, with an internal reference of ETB 795 per ORB? This is an internal ORBIT ledger denomination, not external cash or redemption.');
@@ -417,7 +462,20 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
           <p className="muted">Posting runs through the database transaction. Enter normal currency amounts; ORBIT converts them to exact integer minor units before posting.</p>
         </form>
       </div>
-      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}><b>{a.name}</b><span>{a.account_code ? a.account_code + ' · ' : ''}{a.account_type.replaceAll('_',' ')} · {a.account_class} · {a.currency_code} · {a.status}</span><span>Ledger balance: {formatMinor(a.normal_balance === 'credit' ? (BigInt(a.total_credits_minor || 0) - BigInt(a.total_debits_minor || 0)) : (BigInt(a.total_debits_minor || 0) - BigInt(a.total_credits_minor || 0)), a.currency_code)} {a.currency_code} · {a.account_class} · {a.normal_balance}-normal · {a.posted_entry_count} posted entries</span></article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
+      <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}>
+        {editingAccountId === a.id ? <form onSubmit={event=>saveAccountDetails(event,a.id)}>
+          <label>Account name</label><input value={editingAccountName} onChange={event=>setEditingAccountName(event.target.value)} maxLength="120" required/>
+          <label>Account code</label><input value={editingAccountCode} onChange={event=>setEditingAccountCode(event.target.value)} maxLength="40" placeholder="Optional account code"/>
+          <div className="orbit-account-actions"><button className="primary" disabled={busy}>Save changes</button><button type="button" disabled={busy} onClick={()=>setEditingAccountId(null)}>Cancel</button></div>
+        </form> : <>
+          <b>{a.name}</b><span>{a.account_code ? a.account_code + ' · ' : ''}{a.account_type.replaceAll('_',' ')} · {a.account_class} · {a.currency_code} · {a.status}</span>
+          <span>Ledger balance: {formatMinor(a.normal_balance === 'credit' ? (BigInt(a.total_credits_minor || 0) - BigInt(a.total_debits_minor || 0)) : (BigInt(a.total_debits_minor || 0) - BigInt(a.total_credits_minor || 0)), a.currency_code)} {a.currency_code} · {a.account_class} · {a.normal_balance}-normal · {a.posted_entry_count} posted entries</span>
+          <div className="orbit-account-actions">
+            <button type="button" disabled={busy || a.status === 'closed'} onClick={()=>{setEditingAccountId(a.id);setEditingAccountName(a.name);setEditingAccountCode(a.account_code || '');}}>Edit details</button>
+            {a.status !== 'closed' && <button type="button" disabled={busy} onClick={()=>toggleAccountStatus(a)}>{a.status === 'active' ? 'Freeze account' : 'Reactivate account'}</button>}
+          </div>
+        </>}
+      </article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
       <div className="card orbit-ledger-list"><h3>Recent journal entries</h3>{entries.length ? entries.map(e=><article key={e.id}><b>{e.reference}</b><span>{e.description || 'No description'} · {e.currency_code} · {e.status}</span><small>{new Date(e.created_at).toLocaleString()}</small></article>) : <p className="muted">No journal entries yet.</p>}</div>
     </>}
   </section>;
