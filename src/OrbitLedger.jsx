@@ -151,20 +151,41 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   }), [statementRows,statementSearch,statementFrom,statementTo]);
 
   useEffect(() => {
-    if (!session?.user?.id || !statementAccountId) { setStatementLines([]); return; }
+    setStatementLines([]);
+    if (!session?.user?.id || !statementAccountId) {
+      setStatementBusy(false);
+      setStatementError('');
+      return;
+    }
     let active = true;
-    setStatementBusy(true); setStatementError('');
-    supabase.from('orbit_ledger_lines')
-      .select('id,entry_id,debit_minor,credit_minor,memo,orbit_journal_entries!inner(reference,description,currency_code,status,created_at,posted_at)')
-      .eq('account_id', statementAccountId)
-      .eq('orbit_journal_entries.status', 'posted')
-      .limit(500)
-      .then(({data,error:queryError}) => {
-        if (!active) return;
-        if (queryError) { setStatementError(queryError.message || 'Could not load account statement.'); setStatementLines([]); }
-        else setStatementLines(data || []);
-        setStatementBusy(false);
-      });
+    const pageSize = 500;
+    setStatementBusy(true);
+    setStatementError('');
+    async function loadStatement() {
+      const allLines = [];
+      try {
+        for (let offset = 0; ; offset += pageSize) {
+          const {data,error:queryError} = await supabase.from('orbit_ledger_lines')
+            .select('id,entry_id,debit_minor,credit_minor,memo,orbit_journal_entries!inner(reference,description,currency_code,status,created_at,posted_at)')
+            .eq('account_id', statementAccountId)
+            .eq('orbit_journal_entries.status', 'posted')
+            .range(offset, offset + pageSize - 1);
+          if (queryError) throw queryError;
+          const page = data || [];
+          allLines.push(...page);
+          if (page.length < pageSize) break;
+        }
+        if (active) setStatementLines(allLines);
+      } catch (queryError) {
+        if (active) {
+          setStatementError(queryError.message || 'Could not load the complete account statement.');
+          setStatementLines([]);
+        }
+      } finally {
+        if (active) setStatementBusy(false);
+      }
+    }
+    loadStatement();
     return () => { active = false; };
   }, [session?.user?.id,statementAccountId,accounts.length]);
 
