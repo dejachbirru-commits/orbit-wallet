@@ -28,6 +28,8 @@ const DEFAULT_CLASS_BY_TYPE = {
 };
 const defaultNormalBalance = accountClass => ['liability','equity','income'].includes(accountClass) ? 'credit' : 'debit';
 const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD','ORB'];
+// ETB wallet credits must come from verified settlement, never member-authored journals.
+const JOURNAL_CURRENCIES = CURRENCIES.filter(code => code !== 'ETB');
 const CURRENCY_EXPONENT = { JPY: 0 }; // Other supported currencies use two minor-unit decimal places.
 const createJournalReference = () => {
   const token = typeof crypto !== 'undefined' && crypto.randomUUID
@@ -390,7 +392,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
         </form>
         <form className="card" onSubmit={postTransfer}>
           <h3>Post balanced journal entry</h3>
-          <label>Currency</label><select value={ledgerCurrency} onChange={e=>setLedgerCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
+          <label>Journal currency</label><select value={ledgerCurrency} onChange={e=>setLedgerCurrency(e.target.value)}>{JOURNAL_CURRENCIES.map(x=><option key={x}>{x}</option>)}</select><small className="muted">ETB wallet credits are restricted to verified settlement and funded transfers. They cannot be created through manual journals.</small>
           <div className="orbit-journal-intro"><div><h4>Journal lines</h4><p>Each entry must have matching debit and credit totals.</p></div><span>{journalLines.length} lines</span></div>
           {journalLines.map((line,index)=><div className="orbit-journal-line" key={index}>
             <div className="orbit-journal-line-head"><b>Line {String(index + 1).padStart(2,'0')}</b><span className={line.side === 'debit' ? 'debit' : 'credit'}>{line.side.toUpperCase()}</span></div>
