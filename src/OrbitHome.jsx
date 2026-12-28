@@ -13,10 +13,10 @@ export default function OrbitHome({session,onNavigate}){
  const orbBalanceMinor=orb.reduce((sum,a)=>sum+BigInt(a.total_credits_minor||0)-BigInt(a.total_debits_minor||0),0n);
  const moneyMinor=n=>{const negative=n<0n;const value=negative?-n:n;return (negative?'-':'')+(value/100n).toLocaleString()+'.'+(value%100n).toString().padStart(2,'0');};
  const actions=[
-  {label:'Send',detail:'To an ORBIT member',tab:'Transfers',Icon:ArrowUpRight,primary:true},
+  {label:'Send ETB',detail:'To an ORBIT member',tab:'ETB Payments',Icon:ArrowUpRight,primary:true},
   {label:'Receive',detail:'Your receiving options',tab:'Receive',Icon:ArrowDownToLine},
   {label:'Exchange',detail:'Explore exchange offers',tab:'Exchange',Icon:RefreshCw},
-  {label:'Redeem',detail:'Request an external payout',tab:'Redemption',Icon:Banknote}
+  {label:'Redeem ETB',detail:'Request a verified external payout',tab:'Redemption',Icon:Banknote}
  ];
  const services=[
   {label:'All accounts',tab:'Accounts',Icon:Wallet},
