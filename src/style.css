@@ -138,3 +138,16 @@
 .oh-action-card{transition:transform .16s ease,border-color .16s ease,background .16s ease}
 .oh-action-card:active,.oh-service-list button:active{transform:scale(.985)}
 @media(max-width:620px){.oh-valuation-card{align-items:flex-start;padding:14px;gap:10px}.oh-valuation-icon{width:36px;height:36px}.oh-target-tag{margin-left:auto}.oh-valuation-copy strong{font-size:17px}}
+
+/* Account statement and transaction history */
+.orbit-statement-filters{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(130px,1fr));gap:12px;margin:14px 0;align-items:end}
+.orbit-statement-filters>div{min-width:0}
+.orbit-statement-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--border,#d9dee8);border-radius:12px}
+.orbit-statement-table{width:100%;border-collapse:collapse;min-width:680px;font-size:.88rem}
+.orbit-statement-table th,.orbit-statement-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--border,#e5e7eb);vertical-align:top;white-space:nowrap}
+.orbit-statement-table th{font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#64748b);background:var(--surface-muted,#f8fafc)}
+.orbit-statement-table td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+.orbit-statement-table td:nth-child(2){white-space:normal;min-width:190px}
+.orbit-statement-table td small{display:block;margin-top:4px;color:var(--muted,#64748b);white-space:normal}
+.orbit-statement-table tbody tr:last-child td{border-bottom:0}
+@media(max-width:640px){.orbit-statement-filters{grid-template-columns:1fr 1fr}.orbit-statement-filters>div:first-child{grid-column:1/-1}}

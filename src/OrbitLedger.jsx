@@ -80,6 +80,13 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   const [receipt, setReceipt] = useState(null);
   const [openingSupply, setOpeningSupply] = useState(null);
   const [supplyBusy, setSupplyBusy] = useState(false);
+  const [statementAccountId, setStatementAccountId] = useState('');
+  const [statementLines, setStatementLines] = useState([]);
+  const [statementBusy, setStatementBusy] = useState(false);
+  const [statementError, setStatementError] = useState('');
+  const [statementSearch, setStatementSearch] = useState('');
+  const [statementFrom, setStatementFrom] = useState('');
+  const [statementTo, setStatementTo] = useState('');
 
   const loadData = useCallback(async () => {
     if (!supabase) return;
@@ -122,6 +129,44 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
     supabase.from('orbit_internal_monetary_lock').select('*').eq('owner_id',session.user.id).maybeSingle()
       .then(({data,error:lockError}) => { if (!lockError) setOpeningSupply(data || null); });
   }, [session, loadData]);
+
+  const statementAccount = accounts.find(a => a.id === statementAccountId) || null;
+  const statementRows = useMemo(() => {
+    if (!statementAccount) return [];
+    const ordered = [...statementLines].sort((a,b) => new Date(a.orbit_journal_entries?.posted_at || a.orbit_journal_entries?.created_at || 0) - new Date(b.orbit_journal_entries?.posted_at || b.orbit_journal_entries?.created_at || 0));
+    let running = 0n;
+    return ordered.map(line => {
+      const debit = BigInt(line.debit_minor || 0);
+      const credit = BigInt(line.credit_minor || 0);
+      running += statementAccount.normal_balance === 'credit' ? credit - debit : debit - credit;
+      return {...line, runningMinor: running.toString()};
+    }).reverse();
+  }, [statementLines, statementAccount]);
+  const visibleStatementRows = useMemo(() => statementRows.filter(line => {
+    const entry = line.orbit_journal_entries || {};
+    const date = String(entry.posted_at || entry.created_at || '').slice(0,10);
+    const term = statementSearch.trim().toLowerCase();
+    const matchesTerm = !term || [entry.reference,entry.description,line.memo].some(value => String(value || '').toLowerCase().includes(term));
+    return matchesTerm && (!statementFrom || date >= statementFrom) && (!statementTo || date <= statementTo);
+  }), [statementRows,statementSearch,statementFrom,statementTo]);
+
+  useEffect(() => {
+    if (!session?.user?.id || !statementAccountId) { setStatementLines([]); return; }
+    let active = true;
+    setStatementBusy(true); setStatementError('');
+    supabase.from('orbit_ledger_lines')
+      .select('id,entry_id,debit_minor,credit_minor,memo,orbit_journal_entries!inner(reference,description,currency_code,status,created_at,posted_at)')
+      .eq('account_id', statementAccountId)
+      .eq('orbit_journal_entries.status', 'posted')
+      .limit(500)
+      .then(({data,error:queryError}) => {
+        if (!active) return;
+        if (queryError) { setStatementError(queryError.message || 'Could not load account statement.'); setStatementLines([]); }
+        else setStatementLines(data || []);
+        setStatementBusy(false);
+      });
+    return () => { active = false; };
+  }, [session?.user?.id,statementAccountId,accounts.length]);
 
   const matchingAccounts = useMemo(
     () => accounts.filter(a => a.status === 'active' && a.currency_code === ledgerCurrency),
@@ -476,6 +521,24 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
           </div>
         </>}
       </article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
+      <div className="card orbit-ledger-list orbit-account-statement">
+        <h3>Account statements & transaction history</h3>
+        <p className="muted">Posted ledger lines only. Opening and running balances are calculated from the account’s posted double-entry activity.</p>
+        <label htmlFor="orbit-statement-account">Account</label>
+        <select id="orbit-statement-account" value={statementAccountId} onChange={event=>setStatementAccountId(event.target.value)}>
+          <option value="">Choose an account</option>
+          {accounts.map(account=><option key={account.id} value={account.id}>{account.name} · {account.currency_code}</option>)}
+        </select>
+        {statementAccountId && <>
+          <div className="orbit-statement-filters">
+            <div><label htmlFor="orbit-statement-search">Search reference or description</label><input id="orbit-statement-search" value={statementSearch} onChange={event=>setStatementSearch(event.target.value)} placeholder="Search transactions" /></div>
+            <div><label htmlFor="orbit-statement-from">From</label><input id="orbit-statement-from" type="date" value={statementFrom} onChange={event=>setStatementFrom(event.target.value)} /></div>
+            <div><label htmlFor="orbit-statement-to">To</label><input id="orbit-statement-to" type="date" value={statementTo} onChange={event=>setStatementTo(event.target.value)} /></div>
+          </div>
+          <p className="muted">Current ledger balance: <b>{formatMinor(statementAccount.normal_balance === 'credit' ? (BigInt(statementAccount.total_credits_minor || 0) - BigInt(statementAccount.total_debits_minor || 0)) : (BigInt(statementAccount.total_debits_minor || 0) - BigInt(statementAccount.total_credits_minor || 0)), statementAccount.currency_code)} {statementAccount.currency_code}</b> · {statementAccount.posted_entry_count} posted entries</p>
+          {statementBusy ? <p className="muted">Loading posted transactions…</p> : statementError ? <p className="error" role="alert">{statementError}</p> : visibleStatementRows.length ? <div className="orbit-statement-table-wrap"><table className="orbit-statement-table"><thead><tr><th>Date</th><th>Reference / Details</th><th>Debit</th><th>Credit</th><th>Running balance</th></tr></thead><tbody>{visibleStatementRows.map(line=>{const entry=line.orbit_journal_entries || {};return <tr key={line.id}><td>{new Date(entry.posted_at || entry.created_at).toLocaleString()}</td><td><b>{entry.reference || '—'}</b><small>{line.memo || entry.description || 'No description'}</small></td><td>{BigInt(line.debit_minor || 0) ? formatMinor(line.debit_minor,statementAccount.currency_code) : '—'}</td><td>{BigInt(line.credit_minor || 0) ? formatMinor(line.credit_minor,statementAccount.currency_code) : '—'}</td><td><b>{formatMinor(line.runningMinor,statementAccount.currency_code)} {statementAccount.currency_code}</b></td></tr>})}</tbody></table></div> : <p className="muted">No posted transactions match this account and filter range.</p>}
+        </>}
+      </div>
       <div className="card orbit-ledger-list"><h3>Recent journal entries</h3>{entries.length ? entries.map(e=><article key={e.id}><b>{e.reference}</b><span>{e.description || 'No description'} · {e.currency_code} · {e.status}</span><small>{new Date(e.created_at).toLocaleString()}</small></article>) : <p className="muted">No journal entries yet.</p>}</div>
     </>}
   </section>;
