@@ -75,6 +75,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [monetary, setMonetary] = useState(null);
+  const [monetaryProfile, setMonetaryProfile] = useState(null);
   const [mainTreasury, setMainTreasury] = useState(null);
   const [monetaryError, setMonetaryError] = useState('');
   const [receipt, setReceipt] = useState(null);
@@ -111,6 +112,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   useEffect(() => {
     if (!supabase) return;
     supabase.from('orbit_system_accounts').select('account_key,display_name,account_class,currency_code,opening_balance_units,current_balance_units,planned_allocation_units,account_status').eq('account_key','ORBIT_MAIN_TREASURY').maybeSingle().then(({data}) => setMainTreasury(data));
+    supabase.from('orbit_monetary_profile').select('platform_name,denomination_code,denomination_name,declared_valuation_amount,declared_valuation_currency,valuation_label,issuance_authority_status,legal_tender_status,issuance_enabled,reserve_status,spendable_balance_source').eq('profile_key','ORBIT_PRIMARY').maybeSingle().then(({data,error:profileError}) => { if(profileError) setMonetaryError('Primary ETB monetary profile is temporarily unavailable.'); else setMonetaryProfile(data); });
     supabase.from('orbit_currency_registry').select('currency_code,currency_name,max_supply_units,circulating_supply_units,target_valuation_currency,target_valuation_amount,reserve_target_currency,reserve_target_amount,verified_reserve_amount,issuance_enabled,valuation_status,reserve_status,framework_status').eq('currency_code','ORB').maybeSingle().then(({data,error:registryError}) => {
       if (registryError) setMonetaryError('Monetary framework details are temporarily unavailable.');
       else setMonetary(data);
@@ -447,16 +449,17 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
     {notice && <p className="notice" role="status">{notice}</p>}
     {receipt && <OrbitReceipt receipt={receipt} />}
     <div className="orbit-account-actions" aria-label="Wallet actions">
-      <button type="button" onClick={() => onNavigate('Transfers')}>Send ORB</button>
-      <button type="button" onClick={() => onNavigate('Receive')}>Request ORB</button>
+      <button type="button" onClick={() => onNavigate('Transfers')}>Legacy ORB transfers</button>
+      <button type="button" onClick={() => onNavigate('Receive')}>Receive funds</button>
       <button type="button" onClick={() => onNavigate('Market')}>Open marketplace</button>
     </div>
     <details className="card orbit-monetary-details">
       <summary>ORBIT treasury and monetary policy details</summary>
+      <div className="orbit-ledger-list"><h3>Primary monetary profile</h3>{monetaryProfile ? <article><b>{monetaryProfile.platform_name} · {monetaryProfile.denomination_code}</b><span>Denomination: {monetaryProfile.denomination_name}</span><span>Declared valuation: {Number(monetaryProfile.declared_valuation_amount).toLocaleString('en-US',{style:'currency',currency:'ETB',maximumFractionDigits:2})} · {monetaryProfile.valuation_label}</span><span>Issuance: {monetaryProfile.issuance_enabled ? 'Enabled' : 'Disabled'} · Authority: {monetaryProfile.issuance_authority_status} · Legal tender: {monetaryProfile.legal_tender_status}</span><span>Reserve verification: {monetaryProfile.reserve_status}</span><span>Spendable balances source: {monetaryProfile.spendable_balance_source}</span></article> : <p className="muted">Loading primary ETB monetary profile…</p>}</div>
       <div className="orbit-ledger-list">
         <h3>ORBIT Main Treasury</h3>
         {mainTreasury ? <><article><b>{mainTreasury.display_name}</b><span>Account class: {mainTreasury.account_class} · Currency: {mainTreasury.currency_code}</span><span>Planned allocation: {Number(mainTreasury.planned_allocation_units).toLocaleString()} ORB</span><span>Opening balance: {Number(mainTreasury.opening_balance_units).toLocaleString()} ORB · Current issued ledger balance: {Number(mainTreasury.current_balance_units).toLocaleString()} ORB</span><span>Status: {mainTreasury.account_status}</span></article><p className="muted">A planned allocation is not issued or spendable. It is not a member wallet balance.</p></> : <p className="muted">Treasury details are temporarily unavailable.</p>}
-        <h3>ORB monetary framework</h3>
+        <h3>Legacy ORB internal-unit registry</h3>
         {monetaryError && <p className="muted">{monetaryError}</p>}
         {!monetary && !monetaryError && <p className="muted">Loading monetary framework…</p>}
         {monetary && <>
@@ -477,7 +480,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
     </form> : <>
       <div className="card orbit-ledger-list">
         <h3>ORBIT internal monetary constitution</h3>
-        <p className="muted">A one-time, immutable internal ORB configuration with a balanced personal-wallet allocation. This is an ORBIT ledger denomination, not external cash or a redemption promise.</p>
+        <p className="muted">Historical ORB internal-unit configuration. ETB is now ORBIT's primary denomination; this legacy ORB record is retained for audit and is not ETB cash, legal tender or a redemption promise.</p>
         {openingSupply ? <article>
           <b>3,000,000,000,000 ORB · LOCKED</b>
           <span>Personal allocation: 3,000,000,000,000 ORB</span>
