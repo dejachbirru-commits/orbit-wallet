@@ -49,5 +49,5 @@ test("rejects expired authorization, changed quote and insufficient source balan
 });
 
 test("does not trust a client-provided unverified account snapshot",()=>{
-  assert.equal(evaluateExecutionPolicy({phase:"quote",intent,route,account:{...account,balanceVerified:false},beneficiary,capabilities:["quote"]}).reason,"insufficient_or_unavailable_source_funds");
+  assert.equal(evaluateExecutionPolicy({phase:"quote",intent,route,account:{...account,balanceVerified:false},beneficiary,capabilities:["quote"]}).reason,"source_balance_not_independently_verified");
 });
