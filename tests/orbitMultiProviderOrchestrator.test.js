@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createProviderRegistry } from "../src/lib/orbitTransferEngine.js";
-import { collectProviderQuotes, reconcileProviderExecution } from "../src/lib/orbitMultiProviderOrchestrator.js";
+import { collectProviderQuotes, reconcileProviderExecution, verifySettlementForLedger } from "../src/lib/orbitMultiProviderOrchestrator.js";
 
 const route = (provider_code) => ({
   id: provider_code, provider_code, route_status: "enabled", environment: "production",
@@ -28,4 +28,19 @@ test("settlement-like provider success remains unposted pending independent proo
   assert.equal(result.status, "succeeded");
   assert.equal(result.settlementProofRequired, true);
   assert.equal(result.ledgerPostingAllowed, false);
+});
+
+test("only independent settlement quorum makes a transfer eligible for ledger posting", async () => {
+  const transfer = { id:"transfer-0001", providerReference:"provider-ref-01", amountMinor:1000, currency:"ETB" };
+  const evidence = ["bank-authority","switch-authority"].map((authorityId,i)=>({
+    evidenceId:`proof-record-00${i+1}`, authorityId, transferId:transfer.id,
+    providerReference:transfer.providerReference, amountMinor:1000, currency:"ETB",
+    status:"settled", observedAt:900, signature:"signed"
+  }));
+  const result = await verifySettlementForLedger({
+    transfer, evidence, trustedAuthorities:["bank-authority","switch-authority"],
+    verifyEvidenceSignature:async()=>true, now:1000
+  });
+  assert.equal(result.ledgerPostingEligible,true);
+  assert.equal(result.ledgerPostingPerformed,false);
 });
