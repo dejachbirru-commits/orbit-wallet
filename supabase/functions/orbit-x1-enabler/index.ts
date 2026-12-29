@@ -8,7 +8,7 @@ const cors = {
 };
 const reply = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: cors });
-const enc = (value: Uint8Array) => btoa(String.fromCharCode(...value)).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+const enc = (value: Uint8Array) => btoa(String.fromCharCode(...value)).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
 const dec = (value: string) => Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4)), c => c.charCodeAt(0));
 const bytes = (value: string) => new TextEncoder().encode(value);
 const canonical = (value: unknown) => JSON.stringify(value);
@@ -18,7 +18,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return reply(405, { error: "method_not_allowed" });
 
   const auth = req.headers.get("Authorization") || "";
-  const token = auth.replace(/^Bearer\\s+/i, "");
+  const token = (auth.startsWith("Bearer ") ? auth.slice(7) : auth);
   if (!token) return reply(401, { error: "authentication_required" });
 
   const url = Deno.env.get("SUPABASE_URL");
