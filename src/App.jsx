@@ -22,6 +22,7 @@ const OrbitMerchantReview = lazy(() => import('./OrbitMerchantReview.jsx'));
 const OrbitAssetReserveCenter = lazy(() => import('./OrbitAssetReserveCenter.jsx'));
 const OrbitRedemption = lazy(() => import('./OrbitRedemption.jsx'));
 const OrbitEtbTransfers = lazy(() => import('./OrbitEtbTransfers.jsx'));
+const OrbitMonetaryEngine = lazy(() => import('./OrbitMonetaryEngine.jsx'));
 
 const NAV = [
   { label: 'Home', icon: Globe2 },
@@ -43,6 +44,7 @@ const NAV = [
   { label: 'Merchant Review', icon: ShieldCheck },
   { label: 'ORBIT Ledger', icon: Landmark },
   { label: 'Asset & Reserves', icon: Building2 },
+  { label: 'Monetary Engine', icon: Landmark },
   { label: 'Revenue Engine', icon: Landmark },
   { label: 'Ad Connect Hub', icon: Megaphone },
   { label: 'Security', icon: ShieldCheck },
@@ -107,6 +109,7 @@ export default function App() {
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'Asset & Reserves' && <Suspense fallback={<p className="loading-panel">Opening asset and reserve centre…</p>}><OrbitAssetReserveCenter session={session} /></Suspense>}
+        {tab === 'Monetary Engine' && <Suspense fallback={<p className="loading-panel">Opening monetary engine…</p>}><OrbitMonetaryEngine session={session} /></Suspense>}
         {tab === 'Revenue Engine' && <Suspense fallback={<p className="loading-panel">Opening private revenue console…</p>}><OrbitRevenueEngine session={session} /></Suspense>}
         {tab === 'Ad Connect Hub' && <Suspense fallback={<p className="loading-panel">Opening advertising connection hub…</p>}><OrbitAdvertisingConnectHub /></Suspense>}
         {tab === 'Security' && <Suspense fallback={<p className="loading-panel">Opening security centre…</p>}><OrbitSecurityCenter session={session} /></Suspense>}
