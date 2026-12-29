@@ -98,10 +98,25 @@ Deno.serve(async (req: Request) => {
         header = JSON.parse(new TextDecoder().decode(dec(parts[0])));
         payload = JSON.parse(new TextDecoder().decode(dec(parts[1])));
       } catch { return reply(400, { error: "malformed_envelope" }); }
+      const now = Math.floor(Date.now() / 1000);
+      const allowedScopes = ["transfer_intent", "identity_proof", "message_authentication"];
+      const issuedAt = Number(payload.issuedAt);
+      const expiresAt = Number(payload.expiresAt);
+      const validJti = typeof payload.jti === "string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payload.jti);
+      const validTransfer = payload.scope !== "transfer_intent" ||
+        (payload.currency === "ETB" && Number.isSafeInteger(payload.amountMinor) &&
+          Number(payload.amountMinor) > 0 &&
+          (payload.recipientReference === null ||
+            (typeof payload.recipientReference === "string" && payload.recipientReference.length <= 160)));
       if (header.alg !== "EdDSA" || header.typ !== "ORBIT-X1" || header.kid !== keyId ||
           payload.protocol !== "ORBIT-X1" || payload.version !== 1 || payload.keyId !== keyId ||
-          payload.subject !== userData.user.id || typeof payload.jti !== "string" ||
-          !Number.isInteger(payload.expiresAt) || Number(payload.expiresAt) <= Math.floor(Date.now() / 1000)) {
+          payload.subject !== userData.user.id || !validJti ||
+          !allowedScopes.includes(String(payload.scope)) || payload.environment !== "test" ||
+          payload.settlement !== "not_submitted" ||
+          !Number.isInteger(issuedAt) || !Number.isInteger(expiresAt) ||
+          issuedAt > now + 30 || expiresAt <= now || expiresAt <= issuedAt ||
+          expiresAt - issuedAt > 300 || !validTransfer) {
         return reply(400, { valid: false, error: "envelope_claims_invalid_or_expired" });
       }
       const signingInput = parts[0] + "." + parts[1];
@@ -117,7 +132,7 @@ Deno.serve(async (req: Request) => {
       }
       return reply(200, {
         valid: true, protocol: "ORBIT-X1", scope: payload.scope,
-        environment: payload.environment, replayProtected: true,
+        payload, environment: payload.environment, replayProtected: true,
         moneyMovement: false,
         note: "Signature and ownership verified; this does not prove funds, settlement, or external network acceptance."
       });
