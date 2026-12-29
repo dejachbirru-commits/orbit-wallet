@@ -4,6 +4,7 @@
  * automatically replayed to another provider after an ambiguous response.
  */
 import { createTransferQuote, submitQuotedTransfer, verifyProviderTransfer } from "./orbitTransferEngine.js";
+import { verifyIndependentSettlementProof } from "./orbitSettlementProof.js";
 
 export async function collectProviderQuotes({ registry, routes, intent, now = Date.now() }) {
   if (!Array.isArray(routes) || routes.length === 0) return Object.freeze({ quotes: [], failures: [] });
@@ -33,5 +34,21 @@ export async function reconcileProviderExecution({ registry, providerCode, provi
     ...verification,
     settlementProofRequired: verification.status === "succeeded",
     ledgerPostingAllowed: false
+  });
+}
+
+/**
+ * Verifies settlement with independent authorities after provider verification.
+ * A positive result is eligibility evidence only; ledger posting must still be
+ * performed by the server's atomic, balanced-ledger RPC.
+ */
+export async function verifySettlementForLedger({ transfer, evidence, trustedAuthorities, minimumQuorum = 2, verifyEvidenceSignature, now = Date.now() }) {
+  const proof = await verifyIndependentSettlementProof({
+    transfer, evidence, trustedAuthorities, minimumQuorum, verifyEvidenceSignature, now
+  });
+  return Object.freeze({
+    ...proof,
+    ledgerPostingEligible: proof.verified === true,
+    ledgerPostingPerformed: false
   });
 }
