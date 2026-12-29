@@ -50,7 +50,17 @@ function operationSecurity(operation, rootSecurity, rootSecuritySchemes) {
     if (!isPlainObject(requirement) || Object.keys(requirement).length === 0) {
       fail("provider_security_requirement_invalid");
     }
-    return Object.keys(requirement).sort();
+    const names = Object.keys(requirement);
+    for (const name of names) {
+      if (!Object.prototype.hasOwnProperty.call(rootSecuritySchemes || {}, name)) {
+        fail("provider_security_scheme_undefined");
+      }
+      const scopes = requirement[name];
+      if (!Array.isArray(scopes) || scopes.some((scope) => typeof scope !== "string")) {
+        fail("provider_security_scopes_invalid");
+      }
+    }
+    return names.sort();
   });
 }
 
