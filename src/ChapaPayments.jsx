@@ -39,7 +39,7 @@ export default function ChapaPayments() {
   const loadOrders = useCallback(async () => {
     if (!session || !supabase) return;
     const { data, error: queryError } = await supabase.from('orbit_payment_orders')
-      .select('id,tx_ref,amount_etb,currency_code,status,provider_reference,created_at')
+      .select('id,tx_ref,amount_etb,currency_code,status,provider_reference,settlement_journal_entry_id,created_at')
       .order('created_at', { ascending: false }).limit(20);
     if (queryError) setError(queryError.message);
     else setOrders(data || []);
@@ -62,7 +62,7 @@ export default function ChapaPayments() {
     supabase.functions.invoke('chapa-verify', { body: { tx_ref: txRef } })
       .then(({ data, error: invokeError }) => {
         if (invokeError) throw invokeError;
-        setNotice(data?.status === 'paid' ? 'Chapa payment verified successfully.' : (data?.message || 'Payment is not yet verified.'));
+        setNotice(data?.wallet_credited ? 'ETB deposit verified and credited to your ORBIT wallet.' : (data?.message || 'Payment is not yet verified.'));
         return loadOrders();
       })
       .catch(async e => setError(await readableFunctionError(e, 'Could not verify payment.')))
@@ -109,7 +109,7 @@ export default function ChapaPayments() {
     try {
       const { data, error: invokeError } = await supabase.functions.invoke('chapa-verify', { body: { tx_ref } });
       if (invokeError) throw invokeError;
-      setNotice(data?.message || ('Payment status: ' + data?.status));
+      setNotice(data?.wallet_credited ? 'Verified ETB deposit is posted to your ORBIT wallet.' : (data?.message || ('Payment status: ' + data?.status)));
       await loadOrders();
     } catch (e) { setError(await readableFunctionError(e, 'Verification failed.')); }
     finally { setBusy(false); }
@@ -139,15 +139,15 @@ export default function ChapaPayments() {
 
   return <section className="orbit-ledger">
     <div className="orbit-ledger-head">
-      <div><span className="bank-eyebrow">ETHIOPIAN PAYMENT NETWORK</span><h2>ETB Payments</h2><p className="muted">Merchant checkout · Chapa verification · ETB</p></div>
+      <div><span className="bank-eyebrow">ETHIOPIAN PAYMENT NETWORK</span><h2>ETB Payments</h2><p className="muted">Wallet deposits · Chapa verification · ETB</p></div>
       <button onClick={signOut}>Sign out</button>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className="orbit-ledger-grid">
       <form className="card" onSubmit={startPayment}>
-        <span className="bank-eyebrow">SECURE CHECKOUT</span><h3>Make an ETB payment</h3>
-        <p className="muted">Continue to Chapa's hosted checkout to choose an available local payment method.</p>
+        <span className="bank-eyebrow">SECURE CHECKOUT</span><h3>Add money to your ORBIT wallet</h3>
+        <p className="muted">Pay through Chapa's hosted checkout. After Chapa confirms the exact ETB payment, ORBIT posts a balanced deposit journal to your wallet.</p>
         <label>Amount (ETB)</label><input type="number" min="1" max="1000000" step="0.01" required value={amount} onChange={e=>setAmount(e.target.value)}/>
         <label>First name</label><input required maxLength="80" value={firstName} onChange={e=>setFirstName(e.target.value)}/>
         <label>Last name</label><input required maxLength="80" value={lastName} onChange={e=>setLastName(e.target.value)}/>
@@ -156,18 +156,18 @@ export default function ChapaPayments() {
         <p className="muted">Your card, bank or mobile-money PIN is entered only on the provider's hosted checkout—not in ORBIT.</p>
       </form>
       <div className="card">
-        <h3>Payment security</h3>
+        <h3>Deposit and settlement controls</h3>
         <p><ShieldCheck size={17}/> Provider verification is performed server-side before an order is marked paid.</p>
-        <p><Wallet size={17}/> Payment receipts are recorded separately from wallet balances.</p>
-        <p className="muted">This integration supports merchant checkout. It does not itself create a bank account, cash balance, wallet deposit, or payout entitlement.</p>
+        <p><Wallet size={17}/> Verified ETB deposits post through a balanced, idempotent double-entry journal.</p>
+        <p className="muted">Only a successful provider verification matching the original ETB amount and transaction reference can trigger a wallet credit. No valuation or unverified payment can create a spendable balance.</p>
       </div>
     </div>
     <div className="card orbit-ledger-list">
       <div className="bank-section-title"><h3>Your payment history</h3><button onClick={loadOrders} disabled={busy}><RefreshCw size={15}/> Refresh</button></div>
       {orders.length ? orders.map(order => <article key={order.id}>
-        <b>{order.tx_ref}</b><span>ETB {Number(order.amount_etb).toFixed(2)} · {order.status.toUpperCase()}</span>
+        <b>{order.tx_ref}</b><span>ETB {Number(order.amount_etb).toFixed(2)} · {order.status.toUpperCase()} · {order.settlement_journal_entry_id ? 'WALLET CREDITED' : 'NOT CREDITED'}</span>
         <small>{new Date(order.created_at).toLocaleString()}</small>
-        {order.status === 'pending' && <button onClick={()=>verify(order.tx_ref)} disabled={busy}>Verify payment</button>}
+        {order.status === 'pending' && <button onClick={()=>verify(order.tx_ref)} disabled={busy}>Verify and credit wallet</button>}
       </article>) : <p className="muted">No payment records yet.</p>}
     </div>
   </section>;
