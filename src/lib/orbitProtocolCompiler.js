@@ -38,7 +38,7 @@ function validateServerUrl(value) {
       url.hostname === "127.0.0.1" || url.hostname === "::1") {
     fail("provider_server_url_not_public");
   }
-  return url.origin + url.pathname.replace(/\\/$/, "");
+  return url.origin + url.pathname.replace(/\/$/, "");
 }
 
 function operationSecurity(operation, rootSecurity, rootSecuritySchemes) {
