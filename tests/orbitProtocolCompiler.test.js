@@ -24,7 +24,7 @@ test("compiles an OpenAPI document into a review-only manifest", () => {
   });
   assert.deepEqual(manifest.operations.map((x) => x.role), ["quote", "submit", "verify"]);
   assert.equal(manifest.liveExecutionEnabled, false);
-  assert.equal(manifest.activationState, "manifest_only_requires_review");
+  assert.equal(manifest.activationState, "manifest_only_requires_review");\n  assert.deepEqual(manifest.serverOrigins, ["https://api.provider.example/v1"]);
   assert.equal(assertManifestNotLive(manifest), true);
 });
 
@@ -62,4 +62,9 @@ test("rejects embedded credentials and local endpoints", () => {
   assert.throws(() => compileProviderSpecification(spec({
     servers: [{ url: "https://localhost/v1" }]
   }), { providerCode: "provider" }), /not_public/);
+});
+
+test("rejects operations referencing undefined security schemes", () => {
+  const input = spec({ security: [{ missingAuth: [] }] });
+  assert.throws(() => compileProviderSpecification(input, { providerCode: "provider" }), /security_scheme_undefined/);
 });
