@@ -38,10 +38,10 @@ function validateServerUrl(value) {
       url.hostname === "127.0.0.1" || url.hostname === "::1") {
     fail("provider_server_url_not_public");
   }
-  return url.origin;
+  return url.origin + url.pathname.replace(/\\/$/, "");
 }
 
-function operationSecurity(operation, rootSecurity) {
+function operationSecurity(operation, rootSecurity, rootSecuritySchemes) {
   const security = operation.security ?? rootSecurity ?? [];
   if (!Array.isArray(security) || security.length === 0) {
     fail("provider_operation_security_missing");
@@ -108,7 +108,7 @@ export function compileProviderSpecification(input, options = {}) {
       if (!SAFE_NAME.test(String(operation.operationId || ""))) {
         fail("provider_operation_id_required");
       }
-      const security = operationSecurity(operation, spec.security);
+      const security = operationSecurity(operation, spec.security, spec.components.securitySchemes);
       roleCounts[role] += 1;
       operations.push(Object.freeze({
         role,
