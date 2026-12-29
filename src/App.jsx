@@ -13,6 +13,7 @@ const OrbitConnect = lazy(() => import('./OrbitConnect.jsx'));
 const OrbitInternal = lazy(() => import('./OrbitInternal.jsx'));
 const OrbitTransfers = lazy(() => import('./OrbitTransfers.jsx'));
 const OrbitExternalTransfers = lazy(() => import('./OrbitExternalTransfers.jsx'));
+const OrbitX1 = lazy(() => import('./OrbitX1.jsx'));
 const ChapaPayments = lazy(() => import('./ChapaPayments.jsx'));
 const OrbitGlobalCommerce = lazy(() => import('./OrbitGlobalCommerce.jsx'));
 const PhonePayments = lazy(() => import('./PhonePayments.jsx'));
@@ -33,6 +34,7 @@ const NAV = [
   { label: 'Prosperity', icon: Handshake },
   { label: 'Transfers', icon: ArrowLeftRight },
   { label: 'External Transfer', icon: Globe2 },
+  { label: 'ORBIT-X1', icon: ShieldCheck },
   { label: 'ETB Payments', icon: Banknote },
   { label: 'Exchange', icon: RefreshCw },
   { label: 'Redemption', icon: Banknote },
@@ -121,6 +123,7 @@ export default function App() {
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
         {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening legacy ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
         {tab === 'External Transfer' && <Suspense fallback={<p className="loading-panel">Checking external network routes…</p>}><OrbitExternalTransfers /></Suspense>}
+        {tab === 'ORBIT-X1' && <Suspense fallback={<p className="loading-panel">Opening ORBIT-X1 protocol…</p>}><OrbitX1 /></Suspense>}
         {tab === 'ETB Payments' && <Suspense fallback={<p className="loading-panel">Opening ETB payment workspace…</p>}><OrbitEtbTransfers /></Suspense>}
         {tab === 'Exchange' && <Suspense fallback={<p className="loading-panel">Opening exchange desk…</p>}><OrbitExchange /></Suspense>}
         {tab === 'Redemption' && <Suspense fallback={<p className="loading-panel">Opening redemption desk…</p>}><OrbitRedemption /></Suspense>}
