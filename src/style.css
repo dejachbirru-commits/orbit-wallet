@@ -207,3 +207,38 @@
  .oh-service-grid{grid-template-columns:1fr}
  .oh-dashboard-section-title{align-items:flex-start;flex-direction:column;gap:3px}
 }
+
+/* ORBIT-X1: simplified mobile-first transfer flow */
+.ox1-simple{display:grid;gap:14px;max-width:760px;margin:0 auto;padding-bottom:18px}
+.ox1-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 2px 16px;border-bottom:1px solid #26384e;color:#edf4ff}
+.ox1-heading>div>span{font-size:10px;font-weight:800;letter-spacing:1.3px;color:#9bb9dc}
+.ox1-heading h2{margin:7px 0;font-size:clamp(26px,6vw,34px)}
+.ox1-heading p{margin:0;color:#9eafc4;font-size:13px;line-height:1.5}
+.ox1-card{display:grid;gap:10px;padding:17px;border:1px solid #30445c;border-radius:16px;background:#111e30;color:#edf4ff}
+.ox1-card-title{display:flex;align-items:center;gap:11px;margin-bottom:5px}
+.ox1-step{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#244263;color:#d8eaff;font-weight:800}
+.ox1-card-title>div{flex:1;min-width:0}
+.ox1-card-title h3{margin:0;font-size:16px}
+.ox1-card-title p{margin:3px 0 0;color:#9eafc4;font-size:11px;line-height:1.4}
+.ox1-refresh{display:grid;place-items:center;width:36px;height:36px;border:1px solid #38516d;border-radius:10px;background:#172a40;color:#dceaff}
+.ox1-card label{font-size:12px;font-weight:700;color:#c8d7e9;margin-top:3px}
+.ox1-card input:not([type=checkbox]),.ox1-card select,.ox1-card textarea{box-sizing:border-box;width:100%;min-height:46px;padding:11px 12px;border:1px solid #405773;border-radius:10px;background:#0b1625;color:#f2f6fc;font:inherit;font-size:14px}
+.ox1-card textarea{resize:vertical}
+.ox1-balance,.ox1-review{display:grid;gap:5px;padding:13px;border:1px solid #344e68;border-radius:11px;background:#172b41}
+.ox1-balance span,.ox1-review span{color:#aabdd2;font-size:11px}
+.ox1-balance strong,.ox1-review strong{font-size:20px;font-variant-numeric:tabular-nums}
+.ox1-review small{color:#b4c6da;overflow-wrap:anywhere}
+.ox1-confirm{display:flex;align-items:center;gap:9px!important;line-height:1.45}
+.ox1-confirm input{width:18px;height:18px;flex:none}
+.ox1-primary{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:12px 16px;border:1px solid #6287b0;border-radius:11px;background:#244a70;color:white;font-size:14px;font-weight:800}
+.ox1-primary:disabled{opacity:.45}
+.ox1-empty{padding:13px;border-radius:10px;background:#2a2330;color:#e7cbd0;font-size:12px;line-height:1.5}
+.ox1-muted{margin:2px 0;color:#aabbd0;font-size:11px;line-height:1.5}
+.ox1-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.ox1-buttons button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:9px 13px;border:1px solid #405773;border-radius:10px;background:#1a2b40;color:#edf4ff;font-weight:700}
+.ox1-result{display:grid;gap:8px;padding:13px;border:1px solid #36536e;border-radius:11px;background:#0d1b2b;font-size:12px;line-height:1.5}
+.ox1-result>b{display:flex;align-items:center;gap:7px;color:#bfe5cf}
+.ox1-result p{margin:0;color:#c0cddd}
+.ox1-footnote{display:flex;align-items:flex-start;gap:8px;margin:0;padding:11px 3px;color:#9eafc4;font-size:10px;line-height:1.55}
+.ox1-footnote svg{flex:none;margin-top:1px}
+.ox1-simple button{touch-action:manipulation}
