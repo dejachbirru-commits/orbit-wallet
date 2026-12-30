@@ -1,11 +1,12 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {createClient} from '@supabase/supabase-js';
+import {parseMinorUnits} from './money.js';
 import {ArrowLeftRight,RefreshCw,ShieldCheck} from 'lucide-react';
 
 const db=createClient(import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgymszoif.supabase.co',import.meta.env.VITE_SUPABASE_ANON_KEY||'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const balanceMinor=a=>BigInt(a.total_credits_minor||0)-BigInt(a.total_debits_minor||0);
 const money=n=>{const v=BigInt(n||0);return (v/100n).toLocaleString()+'.'+(v%100n).toString().padStart(2,'0');};
-const parseMinor=s=>{const v=String(s||'').trim();if(!/^\d+(?:\.\d{1,2})?$/.test(v))return null;const [w,f='']=v.split('.');return BigInt(w)*100n+BigInt((f+'00').slice(0,2));};
+const parseMinor=s=>{try{return parseMinorUnits(String(s||''),2);}catch{return null;}};
 
 export default function OrbitEtbTransfers(){
  const [session,setSession]=useState(null),[accounts,setAccounts]=useState([]),[sender,setSender]=useState(''),[recipient,setRecipient]=useState(''),[amount,setAmount]=useState(''),[memo,setMemo]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[history,setHistory]=useState([]);
