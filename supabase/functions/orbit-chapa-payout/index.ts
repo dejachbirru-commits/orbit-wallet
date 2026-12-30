@@ -110,16 +110,40 @@ Deno.serve(async (req) => {
         .eq("id", requestId).single();
       if (readError || !redemption) return json({ error: "Redemption request not found." }, 404);
       if (redemption.status !== "approved_for_settlement") return json({ error: "Only treasury-approved requests can be submitted." }, 409);
-      if (redemption.currency_code !== "ETB" || redemption.destination_country !== "ET" ||
+      if (!["ETB","ORB"].includes(redemption.currency_code) || redemption.destination_country !== "ET" ||
           !["mobile_money","bank_transfer"].includes(redemption.payout_method)) {
-        return json({ error: "This adapter currently supports ETB payouts to Ethiopian bank or mobile-money destinations only." }, 422);
+        return json({ error: "This adapter supports ETB-funded payouts to Ethiopian bank or mobile-money destinations only." }, 422);
       }
-      const amountMinor = Number(redemption.amount_minor);
-      if (!Number.isSafeInteger(amountMinor) || amountMinor < 100) return json({ error: "Payout amount must be at least 100 minor units and safely representable." }, 422);
+      let amountMinor = Number(redemption.amount_minor);
+      if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return json({ error: "Payout amount must be positive and safely representable." }, 422);
+      if (redemption.currency_code === "ORB") {
+        const { data: capacity, error: capacityError } = await admin.from("orbit_rolling_redemption_capacity_v")
+          .select("verified_etb,max_fundable_orb_units,partial_redemption_enabled,redemption_reference_rate,redemption_reference_status")
+          .eq("currency_code","ORB").maybeSingle();
+        if (capacityError || !capacity || capacity.partial_redemption_enabled !== true ||
+            capacity.redemption_reference_status !== "verified") {
+          return json({ error: "ORB redemption is not executable: verified reserves, a verified rate, qualified route and independent signer are required." }, 409);
+        }
+        const orbUnits = amountMinor / 100;
+        const fundableOrb = Number(capacity.max_fundable_orb_units);
+        const rate = Number(capacity.redemption_reference_rate);
+        if (!Number.isFinite(fundableOrb) || orbUnits > fundableOrb || !Number.isFinite(rate) || rate <= 0) {
+          return json({ error: "ORB request exceeds verified fundable capacity or has no executable rate." }, 409);
+        }
+        amountMinor = Math.round(amountMinor * rate);
+      }
+      if (!Number.isSafeInteger(amountMinor) || amountMinor < 100) return json({ error: "Converted ETB payout must be at least 100 minor units and safely representable." }, 422);
 
-      const { data: route, error: routeError } = await admin.from("orbit_payout_provider_routes")
-        .select("id,provider_code,environment,route_status,contract_status,regulatory_status,compliance_status,settlement_status,security_status,source_country,destination_country,source_currency,payout_method")
-        .eq("id", redemption.provider_route_id).single();
+      let routeQuery = admin.from("orbit_payout_provider_routes")
+        .select("id,provider_code,environment,route_status,contract_status,regulatory_status,compliance_status,settlement_status,security_status,source_country,destination_country,source_currency,payout_method");
+      if (redemption.provider_route_id) {
+        routeQuery = routeQuery.eq("id", redemption.provider_route_id);
+      } else {
+        routeQuery = routeQuery.eq("provider_code","chapa").eq("environment","production")
+          .eq("source_currency","ETB").eq("destination_country",redemption.destination_country)
+          .eq("payout_method",redemption.payout_method);
+      }
+      const { data: route, error: routeError } = await routeQuery.maybeSingle();
       if (routeError || !route || route.provider_code !== "chapa" || route.environment !== "production" ||
           route.route_status !== "enabled" || route.contract_status !== "active" || route.regulatory_status !== "approved" ||
           route.compliance_status !== "approved" || route.settlement_status !== "verified" || route.security_status !== "approved" ||
