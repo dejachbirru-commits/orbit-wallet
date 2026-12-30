@@ -45,6 +45,22 @@ test("maps durable lease and event RPC responses", async () => {
   assert.equal(calls.length, 2);
 });
 
+
+test("uses the coordinator clock when converting lease expiry to a duration", async () => {
+  let call;
+  const client = {
+    rpc: async (name, args) => {
+      call = { name, args };
+      return { data: [{ acquired: true, fencing_token: 3, lease_until: "2026-12-30T07:00:10Z" }], error: null };
+    },
+    from: () => { throw new Error("unexpected_table_access"); }
+  };
+  const store = createOrbitSupabaseExecutionStore(client, { now: () => 100000 });
+  await store.acquireLease({ executionId: "exec-1", workerId: "worker-a", leaseUntil: 110000 });
+  assert.equal(call.name, "orbit_claim_execution_lease");
+  assert.equal(call.args.p_lease_ms, 10000);
+});
+
 test("propagates database errors instead of reporting success", async () => {
   const client = {
     rpc: async () => ({ data: null, error: { code: "42501" } }),
