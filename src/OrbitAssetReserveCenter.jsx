@@ -25,18 +25,23 @@ export default function OrbitAssetReserveCenter({ session }) {
   const [treasurySnapshot, setTreasurySnapshot] = useState(null);
   const [treasuryBusy, setTreasuryBusy] = useState(false);
   const [treasuryError, setTreasuryError] = useState('');
+  const [orbAllocations, setOrbAllocations] = useState([]);
+  const [allocationError, setAllocationError] = useState('');
 
   const load = useCallback(async () => {
     if (!session?.user?.id) return;
     setBusy(true);
     setError('');
-    const [registry, assets, verifications] = await Promise.all([
+    const [registry, assets, verifications, allocations] = await Promise.all([
       db.from('orbit_currency_registry')
         .select('currency_code,currency_name,circulating_supply_units,issuance_enabled,valuation_status,reserve_status,framework_status,verified_reserve_amount,backing_policy_status,updated_at')
         .eq('currency_code', 'ORB')
         .maybeSingle(),
       db.from('orbit_reserve_assets').select('id', { count: 'exact', head: true }),
-      db.from('orbit_etb_reserve_verifications').select('id', { count: 'exact', head: true })
+      db.from('orbit_etb_reserve_verifications').select('id', { count: 'exact', head: true }),
+      db.from('orbit_orb_allocation_register')
+        .select('account_id,account_name,account_type,account_class,account_status,normal_balance_minor,posted_journal_count')
+        .eq('owner_id', session.user.id).order('account_name')
     ]);
     if (registry.error) {
       setError(registry.error.message || 'Could not load the ORB framework status.');
@@ -48,6 +53,8 @@ export default function OrbitAssetReserveCenter({ session }) {
     }
     setAssetCount(assets.error ? null : assets.count ?? 0);
     setVerificationCount(verifications.error ? null : verifications.count ?? 0);
+    setOrbAllocations(allocations.error ? [] : (allocations.data || []));
+    setAllocationError(allocations.error?.message || '');
     if (assets.error || verifications.error) {
       setError(current => [current, 'Reserve detail tables are not readable under the current member access policy. Asset registration and verification remain restricted.'].filter(Boolean).join(' '));
     }
@@ -111,6 +118,10 @@ export default function OrbitAssetReserveCenter({ session }) {
       {accessState === 'missing' && <div className="card"><p>No ORB framework record was returned.</p></div>}
 
       {framework && <>
+        <div className="orac-head"><div><span className="orac-eyebrow">CONNECTED MASTER ALLOCATION REGISTER</span><h3>Existing ORB ledger allocations</h3></div><span className="orac-status-good">Register connected</span></div>
+        <div className="orac-notice"><ShieldCheck size={20}/><div><b>{Number(framework.circulating_supply_units || 0).toLocaleString()} ORB registered supply</b><p>Account positions below are filtered to the signed-in owner's accessible ledger records. The global supply figure is not treated as one treasury cash balance, and this connection does not move or reassign ownership.</p></div></div>
+        {allocationError ? <p className="error" role="alert">Allocation register could not be read: {allocationError}</p> : orbAllocations.length ? <div className="orac-stat-grid">{orbAllocations.filter(a => Number(a.normal_balance_minor) !== 0).map(a => <article className="card" key={a.account_id}><span className="orac-stat-label">{a.account_name}</span><strong>{(Number(a.normal_balance_minor) / 100).toLocaleString(undefined, {maximumFractionDigits: 2})} ORB</strong><small>{a.account_type} · {a.account_class} · {label(a.account_status)} · {a.posted_journal_count} posted journals</small></article>)}</div> : <div className="card"><p>No non-zero ORB allocations are visible to this member session.</p></div>}
+      
         <div className="orac-status-grid">
           <article className="orac-status-card"><span>FRAMEWORK</span><b className={statusTone(frameworkStatus)}>{label(frameworkStatus)}</b><small>Registry configuration only</small></article>
           <article className="orac-status-card"><span>RESERVE POSITION</span><b className={statusTone(reserveStatus)}>{label(reserveStatus)}</b><small>Not evidence of available funds</small></article>
