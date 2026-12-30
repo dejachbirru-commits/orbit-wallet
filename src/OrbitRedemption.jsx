@@ -68,8 +68,8 @@ export default function OrbitRedemption() {
           .select('account_id,owner_id,name,account_type,account_class,normal_balance,currency_code,status,total_credits_minor,total_debits_minor')
           .eq('owner_id',userData.user.id).eq('status','active').order('name'),
         db.from('orbit_redemption_requests')
-          .select('id,wallet_account_id,currency_code,amount_minor,destination_country,payout_method,status,status_reason,created_at,updated_at')
-          .order('created_at',{ascending:false}).limit(50)
+          .select('id,owner_id,wallet_account_id,currency_code,amount_minor,destination_country,payout_method,status,status_reason,created_at,updated_at')
+          .eq('owner_id',userData.user.id).order('created_at',{ascending:false}).limit(50)
       ]);
       if (walletError) throw walletError;
       if (requestError) throw requestError;
@@ -194,6 +194,7 @@ export default function OrbitRedemption() {
         <div className="orbit-redemption-request-top"><b>{amountText(request.amount_minor,request.currency_code)} {request.currency_code}</b><span className="orbit-redemption-status">{statusLabel(request.status)}</span></div>
         <small>{request.destination_country} · {statusLabel(request.payout_method)} · {new Date(request.created_at).toLocaleString()}</small>
         <p>{request.status_reason}</p>
+        {request.status === 'settlement_proven' && <p className="orbit-redemption-notice"><ShieldCheck size={16}/> Independent settlement proof verified. Accounting ledger reconciliation is separate; this status does not mean the wallet ledger has been posted.</p>}
         {canCancel(request.status) && <button type="button" className="secondary" disabled={busy} onClick={() => cancel(request.id)}><XCircle size={15}/> Cancel request</button>}
       </article>)}
     </div>}
