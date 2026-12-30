@@ -32,7 +32,7 @@ set search_path = pg_catalog, public
 as $function$
 declare v_id uuid;
 begin
-  if auth.role() <> 'service_role' then raise exception 'service_role_required'; end if;
+  if current_setting('request.jwt.claim.role', true) <> 'service_role' then raise exception 'service_role_required'; end if;
   if p_nonce is null or length(p_nonce) < 8 or p_key_id is null or p_subject_id is null
     or p_source_account_id is null or p_currency_code <> 'ETB' or p_amount_minor <= 0
     or p_quote_id is null or p_quote_fingerprint is null or p_idempotency_key is null
