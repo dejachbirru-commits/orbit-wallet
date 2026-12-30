@@ -60,7 +60,7 @@ export default function OrbitTelegramWallet() {
   const [tonConnectUI] = useTonConnectUI();
   const [copied, setCopied] = useState('');
   const [asset, setAsset] = useState('TON');
-  const [recipient, setRecipient] = useState('');
+  const [recipient, setRecipient] = useState('UQDqDqWT18_0i4lr-M1Q4w3K-20ZrmLI-EtMCQ51dlnqtA_e');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -466,7 +466,7 @@ export default function OrbitTelegramWallet() {
               <option value="USDT" disabled={!canSendUsdt}>USDT {!canSendUsdt ? '(wallet does not support Jetton send)' : ''}</option>
             </select>
             <label htmlFor="orbit-treasury-recipient">External recipient TON address</label>
-            <input id="orbit-treasury-recipient" value={recipient} onChange={event => setRecipient(event.target.value)} placeholder="Paste recipient TON Mainnet address" autoComplete="off" required />
+            <input id="orbit-treasury-recipient" value={recipient} onChange={event => setRecipient(event.target.value)} placeholder="Telegram Wallet TON Mainnet address" autoComplete="off" required />
             <label htmlFor="orbit-treasury-amount">Amount ({asset})</label>
             <input id="orbit-treasury-amount" value={amount} onChange={event => setAmount(event.target.value)} inputMode="decimal" placeholder={asset === 'TON' ? '0.01' : '1.00'} required />
             <button type="submit" className="primary" disabled={busy || (asset === 'USDT' && !canSendUsdt)}>
