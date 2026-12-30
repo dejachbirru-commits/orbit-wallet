@@ -64,6 +64,18 @@ Deno.serve(async (req: Request) => {
           requiredBinding.some(key => typeof input[key] !== "string" || input[key].length < 8 || input[key].length > 160))) {
         return reply(400, { error: "explicit_confirmation_and_complete_transfer_binding_required" });
       }
+      if (scope === "transfer_intent") {
+        const { data: sourceAccount, error: accountError } = await admin
+          .from("orbit_accounts")
+          .select("id,owner_id,currency_code,status")
+          .eq("id", input.sourceAccountId)
+          .maybeSingle();
+        if (accountError) return reply(503, { error: "source_account_check_unavailable" });
+        if (!sourceAccount || sourceAccount.owner_id !== userData.user.id ||
+            sourceAccount.currency_code !== "ETB" || sourceAccount.status !== "active") {
+          return reply(403, { error: "active_owned_etb_source_account_required" });
+        }
+      }
       const now = Math.floor(Date.now() / 1000);
       const payload = {
         protocol: "ORBIT-X1",
