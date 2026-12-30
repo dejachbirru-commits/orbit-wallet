@@ -72,7 +72,10 @@ export default function OrbitRedemption() {
           .eq('owner_id',userData.user.id).eq('status','active').order('name'),
         db.from('orbit_redemption_requests')
           .select('id,owner_id,wallet_account_id,currency_code,amount_minor,destination_country,payout_method,status,status_reason,created_at,updated_at')
-          .eq('owner_id',userData.user.id).order('created_at',{ascending:false}).limit(50)
+          .eq('owner_id',userData.user.id).order('created_at',{ascending:false}).limit(50),
+        db.from('orbit_currency_registry')
+          .select('redemption_reference_currency,redemption_reference_rate,redemption_reference_status')
+          .eq('currency_code','ORB').maybeSingle()
       ]);
       if (walletError) throw walletError;
       if (requestError) throw requestError;
