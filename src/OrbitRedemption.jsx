@@ -22,6 +22,8 @@ const canCancel = status => ['pending_route','pending_backing','queued_for_revie
 export default function OrbitRedemption() {
   const [accounts, setAccounts] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [executionIntegrity, setExecutionIntegrity] = useState(null);
+  const [integrityError, setIntegrityError] = useState('');
   const [orbRate, setOrbRate] = useState(null);
   const [orbRateStatus, setOrbRateStatus] = useState('unset');
   const [accountId, setAccountId] = useState('');
@@ -78,6 +80,9 @@ export default function OrbitRedemption() {
       setOrbRateStatus(currencyRows?.redemption_reference_status || 'unset');
       setAccounts((walletRows || []).filter(a => a.account_type === 'personal' && a.account_class === 'liability' && a.normal_balance === 'credit'));
       setRequests(requestRows || []);
+      const { data: integrityData, error: integrityFetchError } = await db.functions.invoke('orbit-execution-integrity', { method: 'GET' });
+      if (integrityFetchError) { setIntegrityError(integrityFetchError.message || 'Integrity snapshot unavailable.'); }
+      else { setExecutionIntegrity(integrityData?.snapshot || null); setIntegrityError(''); }
     } catch (e) { setError(e.message || 'Could not load redemption workspace.'); }
     finally { setLoading(false); }
   }, []);
@@ -153,6 +158,25 @@ export default function OrbitRedemption() {
       <Banknote size={34}/>
     </div>
     {error && <p className="orbit-redemption-alert error" role="alert">{error}</p>}
+    <div className="card orbit-redemption-form" aria-live="polite">
+      <div className="orbit-redemption-heading"><ShieldCheck size={19}/><div><h3>ORBIT network execution integrity</h3><p>Live network-wide control snapshot · refreshed with this workspace</p></div></div>
+      {integrityError && <p className="orbit-redemption-alert error">{integrityError}</p>}
+      {!executionIntegrity && !integrityError && <p className="muted">Loading verified execution snapshot…</p>}
+      {executionIntegrity && <>
+        <div className="orbit-redemption-grid">
+          <div><small>Existing ORB supply</small><p><b>{Number(executionIntegrity.existing_orb_supply || 0).toLocaleString()} ORB</b></p></div>
+          <div><small>Verified ETB backing</small><p><b>ETB {Number(executionIntegrity.verified_etb || 0).toLocaleString()}</b></p></div>
+          <div><small>Fundable ORB</small><p><b>{Number(executionIntegrity.currently_fundable_orb || 0).toLocaleString()} ORB</b></p></div>
+          <div><small>Qualified live payout routes</small><p><b>{executionIntegrity.qualified_live_routes ?? 0}</b></p></div>
+          <div><small>Independent settlement signers</small><p><b>{executionIntegrity.independent_signers ?? 0}</b></p></div>
+          <div><small>Verified settlement proofs</small><p><b>{executionIntegrity.verified_settlement_proofs ?? 0}</b></p></div>
+          <div><small>Requests awaiting reconciliation</small><p><b>{executionIntegrity.payout_attempts_needing_reconciliation ?? 0}</b></p></div>
+          <div><small>Governance blockers</small><p><b>{executionIntegrity.governance_blocker_count ?? 0}</b></p></div>
+        </div>
+        <p className="orbit-redemption-notice"><Info size={18}/><span>Redemption: {executionIntegrity.partial_redemption_enabled ? 'funded partial redemption conditions currently satisfied' : 'not enabled — verified backing, production route, signer and governance conditions remain incomplete'}. Rate ETB {Number(executionIntegrity.indicative_etb_rate || 0).toFixed(2)} is indicative. Snapshot time: {new Date(executionIntegrity.observed_at).toLocaleString()}.</span></p>
+      </>}
+    </div>
+
     {notice && <p className="orbit-redemption-alert success" role="status">{notice}</p>}
     <div className="orbit-redemption-notice"><Info size={18}/><span>Submitting a request does not debit your wallet or send cash. Settlement requires verified reserves, a live production payout route and treasury confirmation. Session assurance: {aal === 'aal2' ? 'Authenticator verified (AAL2)' : 'Standard sign-in (AAL1)'}.</span></div>
     {aal !== 'aal2' && <div className="card orbit-redemption-form"><h3>Confirm your identity</h3>{totpFactor ? <><label>Authenticator code<input inputMode="numeric" autoComplete="one-time-code" value={totpCode} onChange={e=>setTotpCode(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="6-digit code"/></label><button type="button" disabled={busy || totpCode.length < 6} onClick={verifyAuthenticator}>{busy ? 'Verifying…' : 'Verify authenticator'}</button></> : <p className="muted">No verified authenticator is enrolled. Enroll an authenticator in ORBIT Security before submitting a redemption request.</p>}</div>}
