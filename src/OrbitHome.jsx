@@ -104,7 +104,7 @@ export default function OrbitHome({ session, onNavigate }) {
 
       <div className="oh-trust-note">
         <ShieldCheck size={18} />
-        <p><b>Clear, verified balances.</b> Only posted ledger entries are counted. Pending requests and valuation targets are never shown as available money.</p>
+        <p><b>Ledger-based balances.</b> Only posted ledger entries are counted. Pending requests and valuation targets are never shown as available money.</p>
       </div>
 
       <section className="oh-dashboard-section">
