@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import {
   ArrowDownToLine, ArrowLeftRight, ArrowUpRight, RefreshCw, ShieldCheck,
-  ShoppingBag, Wallet, Users, HandCoins, Heart, Zap, Landmark, Activity
+  Wallet, Activity, Store, MoreHorizontal
 } from 'lucide-react';
+import { createClient } from '@supabase/supabase-js';
 
 const db = createClient(
   import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co',
@@ -15,7 +15,7 @@ function minorToMoney(value) {
   const amount = typeof value === 'bigint' ? value : BigInt(value || 0);
   const negative = amount < 0n;
   const absolute = negative ? -amount : amount;
-  return `${negative ? '-' : ''}${(absolute / 100n).toLocaleString() }.${(absolute % 100n).toString().padStart(2, '0')}`;
+  return `${negative ? '-' : ''}${(absolute / 100n).toLocaleString()}.${(absolute % 100n).toString().padStart(2, '0')}`;
 }
 
 export default function OrbitHome({ session, onNavigate }) {
@@ -51,33 +51,28 @@ export default function OrbitHome({ session, onNavigate }) {
   const balanceFor = currency => personalAccounts
     .filter(a => a.currency_code === currency)
     .reduce((total, a) => total + BigInt(a.total_credits_minor || 0) - BigInt(a.total_debits_minor || 0), 0n);
-  const etbBalance = balanceFor('ETB');
   const orbBalance = balanceFor('ORB');
+  const etbBalance = balanceFor('ETB');
 
-  const primaryActions = [
-    { label: 'Send', description: 'Transfer ETB to a member', tab: 'ETB Payments', Icon: ArrowUpRight, primary: true },
-    { label: 'Receive', description: 'View your receiving options', tab: 'Receive', Icon: ArrowDownToLine },
-    { label: 'Exchange', description: 'Browse member offers', tab: 'Exchange', Icon: ArrowLeftRight }
+  const actions = [
+    { label: 'Send', description: 'Send ORB to a member', tab: 'Transfers', Icon: ArrowUpRight },
+    { label: 'Receive', description: 'Your receiving options', tab: 'Receive', Icon: ArrowDownToLine },
+    { label: 'Exchange', description: 'Swap through member offers', tab: 'Exchange', Icon: ArrowLeftRight }
   ];
   const services = [
-    { label: 'All accounts', tab: 'Accounts', Icon: Wallet },
+    { label: 'Accounts', tab: 'Accounts', Icon: Wallet },
     { label: 'Activity', tab: 'ORBIT Ledger', Icon: Activity },
-    { label: 'Phone payments', tab: 'Phone payments', Icon: Zap },
-    { label: 'Marketplace', tab: 'Market', Icon: ShoppingBag },
-    { label: 'People & messages', tab: 'Messages', Icon: Users },
-    { label: 'Lending', tab: 'Lending', Icon: HandCoins },
-    { label: 'Community aid', tab: 'Prosperity', Icon: Heart },
-    { label: 'Security', tab: 'Security', Icon: ShieldCheck },
-    { label: 'Assets & reserves', tab: 'Asset & Reserves', Icon: Landmark }
+    { label: 'Marketplace', tab: 'Market', Icon: Store },
+    { label: 'All services', tab: 'More', Icon: MoreHorizontal }
   ];
 
   return (
-    <section className="oh-dashboard" aria-label="ORBIT wallet overview">
-      <div className="oh-dashboard-heading">
+    <section className="oh-home-simple" aria-label="ORBIT wallet">
+      <div className="oh-greeting">
         <div>
-          <span className="oh-eyebrow">YOUR ORBIT WALLET</span>
-          <h2>Welcome back</h2>
-          <p>{session?.user?.email || 'Your secure member account'}</p>
+          <span className="oh-kicker">YOUR WALLET</span>
+          <h2>Hello</h2>
+          <p>{session?.user?.email || 'Your secure ORBIT account'}</p>
         </div>
         <button className="oh-refresh" type="button" onClick={load} disabled={busy}>
           <RefreshCw size={15} className={busy ? 'oh-spin' : ''} />
@@ -87,42 +82,33 @@ export default function OrbitHome({ session, onNavigate }) {
 
       {error && <div className="oh-error" role="alert">{error} <button type="button" onClick={load}>Try again</button></div>}
 
-      <div className="oh-overview-grid">
-        <article className="oh-money-card oh-money-card-main">
-          <div className="oh-money-label"><span>AVAILABLE ETB</span><span className="oh-status-dot">POSTED BALANCE</span></div>
-          <strong>{busy ? '—' : error ? 'Unavailable' : minorToMoney(etbBalance)} <small>ETB</small></strong>
-          <p>Funds recorded in your active personal ETB accounts.</p>
-          <button type="button" onClick={() => onNavigate('Accounts')}>View ETB accounts <ArrowUpRight size={15} /></button>
-        </article>
-        <article className="oh-money-card oh-money-card-secondary">
-          <div className="oh-money-label"><span>INTERNAL ORB</span><span className="oh-status-dot">SEPARATE UNIT</span></div>
-          <strong>{busy ? '—' : error ? 'Unavailable' : minorToMoney(orbBalance)} <small>ORB</small></strong>
-          <p>Internal ORBIT ledger balance. Not an ETB or external cash balance.</p>
-          <button type="button" onClick={() => onNavigate('Accounts')}>View ORB accounts <ArrowUpRight size={15} /></button>
-        </article>
+      <article className="oh-balance-card">
+        <div className="oh-balance-top"><span>YOUR ORB BALANCE</span><span className="oh-ledger-pill">POSTED LEDGER</span></div>
+        <strong>{busy ? '—' : error ? 'Unavailable' : minorToMoney(orbBalance)} <small>ORB</small></strong>
+        <p>Internal ORBIT wallet balance</p>
+        <button type="button" onClick={() => onNavigate('Accounts')}>View accounts <ArrowUpRight size={15} /></button>
+      </article>
+
+      <div className="oh-footnote">
+        <ShieldCheck size={17} />
+        <p>ETB wallet: <b>{busy ? '—' : error ? 'Unavailable' : `ETB ${minorToMoney(etbBalance)}`}</b>. ORB and ETB balances are shown separately. Only posted ledger entries count.</p>
       </div>
 
-      <div className="oh-trust-note">
-        <ShieldCheck size={18} />
-        <p><b>Ledger-based balances.</b> Only posted ledger entries are counted. Pending requests and valuation targets are never shown as available money.</p>
-      </div>
-
-      <section className="oh-dashboard-section">
-        <div className="oh-dashboard-section-title"><h3>Quick actions</h3><span>What would you like to do?</span></div>
-        <div className="oh-primary-actions">
-          {primaryActions.map(({ label, description, tab, Icon, primary }) => (
-            <button key={label} type="button" className={primary ? 'oh-primary-action is-primary' : 'oh-primary-action'} onClick={() => onNavigate(tab)}>
-              <span className="oh-primary-action-icon"><Icon size={20} /></span>
-              <span className="oh-primary-action-copy"><b>{label}</b><small>{description}</small></span>
-              <ArrowUpRight className="oh-action-arrow" size={16} />
+      <section className="oh-action-section">
+        <div className="oh-section-heading"><h3>What do you want to do?</h3></div>
+        <div className="oh-action-grid">
+          {actions.map(({ label, description, tab, Icon }) => (
+            <button key={label} type="button" className={label === 'Send' ? 'oh-action-card primary' : 'oh-action-card'} onClick={() => onNavigate(tab)}>
+              <span className="oh-action-icon"><Icon size={20} /></span>
+              <b>{label}</b><small>{description}</small>
             </button>
           ))}
         </div>
       </section>
 
-      <section className="oh-dashboard-section">
-        <div className="oh-dashboard-section-title"><h3>Explore services</h3><span>{personalAccounts.length} active personal account{personalAccounts.length === 1 ? '' : 's'}</span></div>
-        <div className="oh-service-grid">
+      <section className="oh-action-section">
+        <div className="oh-section-heading"><h3>More</h3><span>Other wallet areas</span></div>
+        <div className="oh-service-list">
           {services.map(({ label, tab, Icon }) => (
             <button key={label} type="button" onClick={() => onNavigate(tab)}>
               <span><Icon size={18} /></span><b>{label}</b><ArrowUpRight size={15} />
