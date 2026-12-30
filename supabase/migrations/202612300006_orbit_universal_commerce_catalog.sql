@@ -39,9 +39,6 @@ drop policy if exists orbit_commerce_merchants_owner_select on public.orbit_comm
 create policy orbit_commerce_merchants_owner_select on public.orbit_commerce_merchants for select to authenticated using (owner_id = auth.uid());
 drop policy if exists orbit_commerce_merchants_owner_insert on public.orbit_commerce_merchants;
 create policy orbit_commerce_merchants_owner_insert on public.orbit_commerce_merchants for insert to authenticated with check (owner_id = auth.uid() and status = 'pending_review' and api_access_status = 'not_connected');
-drop policy if exists orbit_commerce_merchants_owner_update on public.orbit_commerce_merchants;
-create policy orbit_commerce_merchants_owner_update on public.orbit_commerce_merchants for update to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid());
-
 drop policy if exists orbit_commerce_products_owner_select on public.orbit_commerce_products;
 create policy orbit_commerce_products_owner_select on public.orbit_commerce_products for select to authenticated using (
   exists (select 1 from public.orbit_commerce_merchants m where m.id = merchant_id and m.owner_id = auth.uid())
@@ -61,6 +58,6 @@ create policy orbit_commerce_products_owner_delete on public.orbit_commerce_prod
   exists (select 1 from public.orbit_commerce_merchants m where m.id = merchant_id and m.owner_id = auth.uid())
 );
 
-grant select, insert, update on public.orbit_commerce_merchants to authenticated;
+grant select, insert on public.orbit_commerce_merchants to authenticated;
 grant select, insert, update, delete on public.orbit_commerce_products to authenticated;
 grant select on public.orbit_commerce_products to anon;
