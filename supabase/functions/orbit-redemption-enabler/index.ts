@@ -70,7 +70,7 @@ Deno.serve(async (req: Request) => {
   }
   const amountMinor = Number(redemption.amount_minor);
   const fundable = Number(capacity.max_fundable_orb_units);
-  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || !Number.isFinite(fundable) || amountMinor > fundable) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || !Number.isFinite(fundable) || amountMinor / 100 > fundable) {
     return reply({ error: "request_exceeds_verified_fundable_capacity", readiness }, 409);
   }
 
