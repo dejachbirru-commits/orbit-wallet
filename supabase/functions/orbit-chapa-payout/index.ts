@@ -128,15 +128,15 @@ Deno.serve(async (req) => {
         return json({ error: "No fully verified production Chapa route is configured for this request." }, 409);
       }
 
-      const execution = await beginExecution(admin, redemption.owner_id, requestId);
-      if (execution.conflict) {
-        return json({ error: "This redemption already has a durable execution record; inspect its existing state rather than creating another payout.", execution_id: execution.executionId, execution_state: execution.state }, 409);
-      }
       const idempotencyKey = "orbit-redemption-" + requestId;
       const merchantReference = "OR" + requestId.replaceAll("-", "").slice(0, 18);
       const { data: existing } = await admin.from("orbit_payout_execution_attempts")
         .select("id,status,provider_reference").eq("redemption_request_id", requestId).maybeSingle();
       if (existing) return json({ error: "A payout attempt already exists; verify its existing provider reference instead of resubmitting.", attempt: existing }, 409);
+      const execution = await beginExecution(admin, redemption.owner_id, requestId);
+      if (execution.conflict) {
+        return json({ error: "This redemption already has a durable execution record; inspect its existing state rather than creating another payout.", execution_id: execution.executionId, execution_state: execution.state }, 409);
+      }
 
       const payload = {
         amount: amountMinor,
