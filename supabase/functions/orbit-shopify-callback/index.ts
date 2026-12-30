@@ -1,0 +1,24 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+const html=(title,msg,status=200)=>new Response(`<!doctype html><html><meta name="viewport" content="width=device-width"><title>${title}</title><body style="font:16px system-ui;max-width:620px;margin:12vh auto;padding:24px"><h2>${title}</h2><p>${msg}</p><p>You can close this tab and return to ORBIT.</p></body></html>`,{status,headers:{"Content-Type":"text/html; charset=utf-8"}});
+async function hmac(secret,msg){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",k,new TextEncoder().encode(msg)))).map(x=>x.toString(16).padStart(2,"0")).join("");}
+async function encryptToken(token,secret){const raw=Uint8Array.from(atob(secret),c=>c.charCodeAt(0));if(raw.length!==32)throw new Error("ORBIT_SHOPIFY_TOKEN_ENCRYPTION_KEY_must_be_32_bytes_base64");const key=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt"]);const iv=crypto.getRandomValues(new Uint8Array(12));const data=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(token));const bytes=new Uint8Array([...iv,...new Uint8Array(data)]);return btoa(String.fromCharCode(...bytes));}
+Deno.serve(async req=>{if(req.method!=="GET")return html("Shopify connection failed","Invalid callback method.",405);try{
+const u=new URL(req.url),p=u.searchParams,secret=Deno.env.get("SHOPIFY_API_SECRET"),apiKey=Deno.env.get("SHOPIFY_API_KEY"),url=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),enc=Deno.env.get("ORBIT_SHOPIFY_TOKEN_ENCRYPTION_KEY"),app=Deno.env.get("ORBIT_APP_URL");
+if(!secret||!apiKey||!url||!service||!enc||!app)return html("Shopify setup incomplete","ORBIT's Shopify server credentials are not configured yet.",503);
+const shop=(p.get("shop")||"").toLowerCase(),state=p.get("state")||"",code=p.get("code")||"",provided=p.get("hmac")||"",timestamp=Number(p.get("timestamp")||0);
+if(!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop)||!state||!code||!provided||Math.abs(Date.now()/1000-timestamp)>600)return html("Shopify verification failed","The callback parameters are invalid or expired.",400);
+const message=[...p.entries()].filter(([k])=>k!=="hmac"&&k!=="signature").sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>k+"="+v).join("&");
+const expected=await hmac(secret,message);let diff=expected.length^provided.length;for(let i=0;i<Math.min(expected.length,provided.length);i++)diff|=expected.charCodeAt(i)^provided.charCodeAt(i);if(diff!==0)return html("Shopify verification failed","Shopify signature did not validate.",401);
+const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+const stateHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(state)))).map(x=>x.toString(16).padStart(2,"0")).join("");
+const {data:record,error:re}=await admin.from("orbit_shopify_oauth_states").select("*").eq("state_hash",stateHash).eq("shop_domain",shop).is("consumed_at",null).gt("expires_at",new Date().toISOString()).maybeSingle();
+if(re||!record)return html("Shopify connection expired","Start the Shopify connection again from ORBIT.",401);
+const {data:consumed,error:ce}=await admin.from("orbit_shopify_oauth_states").update({consumed_at:new Date().toISOString()}).eq("state_hash",stateHash).is("consumed_at",null).select("state_hash").maybeSingle();if(ce||!consumed)return html("Shopify connection already used","This authorization request cannot be reused.",409);
+const tokenRes=await fetch("https://"+shop+"/admin/oauth/access_token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({client_id:apiKey,client_secret:secret,code})});
+const tokenBody=await tokenRes.json();if(!tokenRes.ok||!tokenBody.access_token)return html("Shopify token exchange failed","Shopify did not issue an access token.",502);
+const encrypted=await encryptToken(tokenBody.access_token,enc);
+const {error:up}=await admin.from("orbit_shopify_integrations").upsert({owner_id:record.owner_id,merchant_id:record.merchant_id,shop_domain:shop,access_token_ciphertext:encrypted,scopes:tokenBody.scope||"",status:"connected",updated_at:new Date().toISOString()},{onConflict:"merchant_id"});
+if(up)return html("Could not save connection","ORBIT could not securely save the integration.",500);
+await admin.from("orbit_commerce_merchants").update({api_access_status:"authorized",storefront_url:"https://"+shop}).eq("id",record.merchant_id).eq("owner_id",record.owner_id);
+return Response.redirect(app.replace(/\/$/,"")+"/?shopify=connected",303);
+}catch(e){return html("Shopify connection failed",e?.message||"Unexpected error.",500);}});
