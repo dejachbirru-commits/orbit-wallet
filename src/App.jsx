@@ -72,7 +72,7 @@ export default function App() {
   const [tab, setTab] = useState('Home');
   const [notice, setNotice] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
-  const openTab = (next) => { setTab(next); setNotice(''); setMoreOpen(false); };
+  const openTab = (next) => { if (next === 'More') { setMoreOpen(true); return; } setTab(next); setNotice(''); setMoreOpen(false); };
 
   useEffect(() => {
     let alive = true;
