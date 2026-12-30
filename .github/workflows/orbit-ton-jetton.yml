@@ -1,0 +1,64 @@
+name: ORBIT TON Jetton validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "docs/orbit-ton-jetton/**"
+      - "scripts/*orbit-jetton*"
+      - ".github/workflows/orbit-ton-jetton.yml"
+  push:
+    branches: [feature/orbit-ton-jetton-launch]
+    paths:
+      - "docs/orbit-ton-jetton/**"
+      - "scripts/*orbit-jetton*"
+      - ".github/workflows/orbit-ton-jetton.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: orbit-ton-jetton-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  validate:
+    name: Generate, build and test Jetton template
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Verify ORB supply arithmetic
+        run: node scripts/verify-orbit-jetton-supply.mjs
+
+      - name: Setup Acton
+        uses: ton-blockchain/setup-acton@0f9f436843d740466cae2d7411ff59072dde942e # v1.2.0
+
+      - name: Generate official Jetton project
+        run: acton new orbit-jetton --template jetton --agents
+
+      - name: Build contracts
+        working-directory: orbit-jetton
+        run: acton build
+
+      - name: Check formatting
+        working-directory: orbit-jetton
+        run: acton fmt --check
+
+      - name: Lint contracts
+        working-directory: orbit-jetton
+        run: acton check --output-format github
+
+      - name: Run contract tests
+        working-directory: orbit-jetton
+        run: acton test
