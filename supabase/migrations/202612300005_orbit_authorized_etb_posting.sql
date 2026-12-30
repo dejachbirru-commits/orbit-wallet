@@ -70,6 +70,8 @@ begin
     raise exception 'insufficient_available_etb_balance';
   end if;
 
+  if v_quote.fee_minor <> 0 then raise exception 'fee_account_not_configured'; end if;
+
   v_reference := 'ETB-X1:' || v_auth.idempotency_key;
   select * into v_existing from public.orbit_journal_entries
   where owner_id=v_auth.owner_user_id and reference=v_reference;
