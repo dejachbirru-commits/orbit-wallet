@@ -134,19 +134,42 @@ Deno.serve(async (req: Request) => {
       const signingInput = parts[0] + "." + parts[1];
       const valid = await crypto.subtle.verify("Ed25519", verifyKey, dec(parts[2]), bytes(signingInput));
       if (!valid) return reply(400, { valid: false, error: "signature_invalid" });
-      const { error: nonceError } = await admin.from("orbit_x1_nonces").insert({
-        nonce: payload.jti, key_id: keyId, subject_id: userData.user.id,
-        expires_at: new Date(Number(payload.expiresAt) * 1000).toISOString()
-      });
-      if (nonceError) {
-        if (nonceError.code === "23505") return reply(409, { valid: false, error: "replay_detected" });
-        return reply(503, { valid: false, error: "replay_protection_unavailable" });
+      let authorizationRecordId: string | null = null;
+      if (payload.scope === "transfer_intent") {
+        const { data: recordId, error: consumeError } = await admin.rpc("orbit_x1_consume_transfer_authorization", {
+          p_nonce: payload.jti,
+          p_key_id: keyId,
+          p_subject_id: userData.user.id,
+          p_expires_at: new Date(Number(payload.expiresAt) * 1000).toISOString(),
+          p_source_account_id: payload.sourceAccountId,
+          p_currency_code: payload.currency,
+          p_amount_minor: payload.amountMinor,
+          p_quote_id: payload.quoteId,
+          p_quote_fingerprint: payload.quoteFingerprint,
+          p_idempotency_key: payload.idempotencyKey,
+          p_recipient_fingerprint: payload.recipientFingerprint,
+          p_issued_at: new Date(Number(payload.issuedAt) * 1000).toISOString()
+        });
+        if (consumeError) {
+          if (consumeError.code === "23505") return reply(409, { valid: false, error: "replay_or_duplicate_idempotency_key" });
+          return reply(503, { valid: false, error: "authorization_record_unavailable" });
+        }
+        authorizationRecordId = recordId;
+      } else {
+        const { error: nonceError } = await admin.from("orbit_x1_nonces").insert({
+          nonce: payload.jti, key_id: keyId, subject_id: userData.user.id,
+          expires_at: new Date(Number(payload.expiresAt) * 1000).toISOString()
+        });
+        if (nonceError) {
+          if (nonceError.code === "23505") return reply(409, { valid: false, error: "replay_detected" });
+          return reply(503, { valid: false, error: "replay_protection_unavailable" });
+        }
       }
       return reply(200, {
         valid: true, protocol: "ORBIT-X1", scope: payload.scope,
-        payload, environment: payload.environment, replayProtected: true,
+        payload, authorizationRecordId, environment: payload.environment, replayProtected: true,
         moneyMovement: false,
-        note: "Signature and ownership verified; this does not prove funds, settlement, or external network acceptance."
+        note: "Signature and ownership verified; authorization evidence is durably consumed. This does not prove funds, settlement, or external network acceptance."
       });
     }
     return reply(400, { error: "action_must_be_create_or_verify" });
