@@ -65,10 +65,26 @@ Deno.serve(async (req: Request) => {
         return reply(400, { error: "explicit_confirmation_and_complete_transfer_binding_required" });
       }
       if (scope === "transfer_intent") {
+        const { data: quote, error: quoteError } = await admin
+          .from("orbit_transfer_quotes")
+          .select("id,owner_id,source_account_id,recipient_account_id,currency_code,amount_minor,fee_minor,recipient_fingerprint,quote_fingerprint,idempotency_key,status,expires_at")
+          .eq("id", input.quoteId)
+          .eq("owner_id", userData.user.id)
+          .eq("status", "issued")
+          .gt("expires_at", new Date().toISOString())
+          .maybeSingle();
+        if (quoteError) return reply(503, { error: "trusted_quote_lookup_unavailable" });
+        if (!quote || quote.source_account_id !== input.sourceAccountId ||
+            quote.currency_code !== currency || Number(quote.amount_minor) !== Number(amountMinor) ||
+            quote.quote_fingerprint !== input.quoteFingerprint ||
+            quote.recipient_fingerprint !== input.recipientFingerprint ||
+            quote.idempotency_key !== input.idempotencyKey || Number(quote.fee_minor) < 0) {
+          return reply(409, { error: "quote_missing_expired_or_binding_mismatch" });
+        }
         const { data: sourceAccount, error: accountError } = await admin
           .from("orbit_accounts")
           .select("id,owner_id,currency_code,status")
-          .eq("id", input.sourceAccountId)
+          .eq("id", quote.source_account_id)
           .maybeSingle();
         if (accountError) return reply(503, { error: "source_account_check_unavailable" });
         if (!sourceAccount || sourceAccount.owner_id !== userData.user.id ||
