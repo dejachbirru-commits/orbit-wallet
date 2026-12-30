@@ -1,0 +1,8 @@
+{
+  "name": "ORBIT",
+  "symbol": "ORB",
+  "description": "ORBIT network token. Metadata identifies the token only and does not represent a claim of fiat backing, redemption, or guaranteed value.",
+  "decimals": "9",
+  "amount_style": "n",
+  "render_type": "currency"
+}

@@ -8,7 +8,9 @@ on:
       - "scripts/*orbit-jetton*"
       - ".github/workflows/orbit-ton-jetton.yml"
   push:
-    branches: [feature/orbit-ton-jetton-launch]
+    branches:
+      - feature/orbit-ton-jetton-launch
+      - feature/orbit-jetton-testnet-prep
     paths:
       - "docs/orbit-ton-jetton/**"
       - "scripts/*orbit-jetton*"
@@ -40,6 +42,9 @@ jobs:
 
       - name: Verify ORB supply arithmetic
         run: node scripts/verify-orbit-jetton-supply.mjs
+
+      - name: Verify ORB TEP-64 metadata
+        run: node scripts/verify-orbit-jetton-metadata.mjs
 
       - name: Setup Acton
         uses: ton-blockchain/setup-acton@0f9f436843d740466cae2d7411ff59072dde942e # v1.2.0
