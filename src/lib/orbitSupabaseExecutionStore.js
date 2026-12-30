@@ -28,7 +28,7 @@ export function createOrbitSupabaseExecutionStore(serviceClient) {
         version: Number(row.version),
         created: row.created === true
       });
-    }
+    },
 
     async acquireLease({ executionId, workerId, leaseUntil }) {
       if (!executionId || !workerId || !Number.isFinite(leaseUntil)) throw new Error("execution_lease_arguments_invalid");
