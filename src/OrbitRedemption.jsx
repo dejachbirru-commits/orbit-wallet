@@ -33,6 +33,11 @@ export default function OrbitRedemption() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [authUser, setAuthUser] = useState(null);
+  const [aal, setAal] = useState('aal1');
+  const [totpFactor, setTotpFactor] = useState(null);
+  const [totpChallenge, setTotpChallenge] = useState(null);
+  const [totpCode, setTotpCode] = useState('');
 
   const selected = accounts.find(a => a.account_id === accountId);
   const spendable = selected ? available(selected) : 0n;
@@ -40,10 +45,19 @@ export default function OrbitRedemption() {
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
+      const { data: userData, error: userError } = await db.auth.getUser();
+      if (userError || !userData?.user) throw new Error('Your ORBIT session has expired. Sign in again.');
+      setAuthUser(userData.user);
+      const { data: assurance, error: assuranceError } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw assuranceError;
+      setAal(assurance?.currentLevel || 'aal1');
+      const { data: factors, error: factorError } = await db.auth.mfa.listFactors();
+      if (factorError) throw factorError;
+      setTotpFactor((factors?.totp || []).find(f => f.status === 'verified') || null);
       const [{ data: walletRows, error: walletError }, { data: requestRows, error: requestError }, { data: currencyRows, error: currencyError }] = await Promise.all([
         db.from('orbit_account_balances')
           .select('account_id,owner_id,name,account_type,account_class,normal_balance,currency_code,status,total_credits_minor,total_debits_minor')
-          .eq('status','active').order('name'),
+          .eq('owner_id',userData.user.id).eq('status','active').order('name'),
         db.from('orbit_redemption_requests')
           .select('id,wallet_account_id,currency_code,amount_minor,destination_country,payout_method,status,status_reason,created_at,updated_at')
           .order('created_at',{ascending:false}).limit(50)
@@ -63,9 +77,35 @@ export default function OrbitRedemption() {
 
   const positiveAccounts = useMemo(() => accounts.filter(a => available(a) > 0n), [accounts]);
 
+  async function verifyAuthenticator() {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      if (!totpFactor) throw new Error('No verified authenticator is enrolled. Open Security to enroll one first.');
+      let challengeId = totpChallenge;
+      if (!challengeId) {
+        const { data, error: challengeError } = await db.auth.mfa.challenge({ factorId: totpFactor.id });
+        if (challengeError) throw challengeError;
+        challengeId = data.id; setTotpChallenge(challengeId);
+      }
+      const { error: verifyError } = await db.auth.mfa.verify({ factorId: totpFactor.id, challengeId, code: totpCode.trim() });
+      if (verifyError) throw verifyError;
+      setTotpCode(''); setTotpChallenge(null);
+      const { data, error: assuranceError } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw assuranceError;
+      setAal(data?.currentLevel || 'aal1');
+      if (data?.currentLevel !== 'aal2') throw new Error('Authenticator verification did not elevate this session to AAL2.');
+      setNotice('Authenticator verified. This session now has AAL2 assurance.');
+    } catch (e) { setError(e.message || 'Authenticator verification failed.'); }
+    finally { setBusy(false); }
+  }
+
   async function submit(event) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
+      if (!authUser) throw new Error('Sign in again to continue.');
+      const { data: assuranceNow, error: assuranceError } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw assuranceError;
+      if (assuranceNow?.currentLevel !== 'aal2') throw new Error(totpFactor ? 'Verify your authenticator code before submitting this redemption.' : 'Redemption requires a verified authenticator. Enroll one in ORBIT Security, then return here.');
       if (!selected) throw new Error('Choose a wallet account.');
       if (!/^[A-Z]{2}$/.test(country)) throw new Error('Use a two-letter uppercase destination country code.');
       if (!beneficiaryRef.trim()) throw new Error('Enter a provider-issued beneficiary reference.');
@@ -105,7 +145,8 @@ export default function OrbitRedemption() {
     </div>
     {error && <p className="orbit-redemption-alert error" role="alert">{error}</p>}
     {notice && <p className="orbit-redemption-alert success" role="status">{notice}</p>}
-    <div className="orbit-redemption-notice"><Info size={18}/><span>Submitting a request does not debit your wallet or send cash. Settlement requires verified reserves, a live production payout route and treasury confirmation.</span></div>
+    <div className="orbit-redemption-notice"><Info size={18}/><span>Submitting a request does not debit your wallet or send cash. Settlement requires verified reserves, a live production payout route and treasury confirmation. Session assurance: {aal === 'aal2' ? 'Authenticator verified (AAL2)' : 'Standard sign-in (AAL1)'}.</span></div>
+    {aal !== 'aal2' && <div className="card orbit-redemption-form"><h3>Confirm your identity</h3>{totpFactor ? <><label>Authenticator code<input inputMode="numeric" autoComplete="one-time-code" value={totpCode} onChange={e=>setTotpCode(e.target.value.replace(/\D/g,'').slice(0,8))} placeholder="6-digit code"/></label><button type="button" disabled={busy || totpCode.length < 6} onClick={verifyAuthenticator}>{busy ? 'Verifying…' : 'Verify authenticator'}</button></> : <p className="muted">No verified authenticator is enrolled. Enroll an authenticator in ORBIT Security before submitting a redemption request.</p>}</div>}
 
     <form className="card orbit-redemption-form" onSubmit={submit}>
       <div className="orbit-redemption-heading"><ShieldCheck size={19}/><div><h3>New redemption request</h3><p>Use a provider-issued beneficiary reference. Do not enter a password, PIN, card number or full bank credentials.</p></div></div>
