@@ -24,6 +24,8 @@ export default function OrbitExchange() {
   const [session, setSession] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [offers, setOffers] = useState([]);
+  const [orbAllocations, setOrbAllocations] = useState([]);
+  const [allocationError, setAllocationError] = useState('');
   const [offerAccount, setOfferAccount] = useState('');
   const [receiveAccount, setReceiveAccount] = useState('');
   const [offerAmount, setOfferAmount] = useState('');
@@ -47,19 +49,24 @@ export default function OrbitExchange() {
       const { data: { session: current }, error: authError } = await supabase.auth.getSession();
       if (authError) throw authError;
       setSession(current || null);
-      if (!current?.user?.id) { setAccounts([]); setOffers([]); return; }
-      const [accountResult, offerResult] = await Promise.all([
+      if (!current?.user?.id) { setAccounts([]); setOffers([]); setOrbAllocations([]); return; }
+      const [accountResult, offerResult, allocationResult] = await Promise.all([
         supabase.from('orbit_account_balances')
           .select('account_id,owner_id,name,account_type,account_class,normal_balance,currency_code,status,net_debit_minor')
           .eq('owner_id', current.user.id).eq('status', 'active').order('name'),
         supabase.from('orbit_exchange_offers')
           .select('id,maker_id,offer_currency,want_currency,offer_amount_minor,want_amount_minor,status,memo,expires_at,created_at')
-          .eq('status', 'open').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(100)
+          .eq('status', 'open').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(100),
+        supabase.from('orbit_orb_allocation_register')
+          .select('account_id,account_name,account_type,account_class,account_status,normal_balance_minor,posted_journal_count')
+          .eq('owner_id', current.user.id).order('account_name')
       ]);
       if (accountResult.error) throw accountResult.error;
       if (offerResult.error) throw offerResult.error;
       setAccounts(accountResult.data || []);
       setOffers(offerResult.data || []);
+      setOrbAllocations(allocationResult.error ? [] : (allocationResult.data || []));
+      setAllocationError(allocationResult.error?.message || '');
     } catch (e) {
       setError(e.message || 'Could not load the ORBIT exchange book.');
     } finally { setLoading(false); }
@@ -140,6 +147,11 @@ export default function OrbitExchange() {
     </div>
     {error && <p className="orbit-exchange-alert error" role="alert">{error}</p>}
     {notice && <p className="orbit-exchange-alert success" role="status"><CheckCircle2 size={16}/>{notice}</p>}
+    <div className="card orbit-exchange-allocation">
+      <div className="orbit-exchange-section-title"><Info size={19}/><div><h3>ORBIT supply allocation · connected ledger</h3><p>Owner-visible posted ORB account positions from the master allocation register.</p></div></div>
+      {allocationError ? <p className="muted">Allocation register is not available to this session: {allocationError}</p> : orbAllocations.length ? <div className="orbit-exchange-offers">{orbAllocations.filter(a => Number(a.normal_balance_minor) !== 0).map(a => <div className="orbit-exchange-offer" key={a.account_id}><b>{a.account_name}</b><small>{a.account_type} · {a.account_class} · {a.account_status}</small><strong>{display(a.normal_balance_minor, 'ORB')} ORB</strong><small>{a.posted_journal_count} posted journals</small></div>)}</div> : <p className="muted">No non-zero ORB allocations are visible to this member session.</p>}
+      <small className="muted">This is an ownership-filtered view, not the global 6T supply total. Frozen balances remain visible but cannot be offered until the account is active and transfer rules permit it.</small>
+    </div>
     <div className="orbit-exchange-info"><Info size={17}/><span>Settlement is peer-to-peer between existing ORBIT personal wallet balances. Both sides are checked and posted together; no new currency is created by a trade.</span></div>
 
     <form className="card orbit-exchange-create" onSubmit={createOffer}>
