@@ -15,14 +15,20 @@ export function createOrbitSupabaseExecutionStore(serviceClient) {
       if (!ownerId || typeof idempotencyKey !== "string" || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
         throw new Error("execution_creation_arguments_invalid");
       }
-      const { data, error } = await serviceClient
-        .from("orbit_execution_coordinations")
-        .insert({ owner_id: ownerId, idempotency_key: idempotencyKey })
-        .select("execution_id,state,version")
-        .single();
+      const { data, error } = await serviceClient.rpc("orbit_create_execution", {
+        p_owner_id: ownerId,
+        p_idempotency_key: idempotencyKey
+      });
       if (error) throw new Error(error.code || "execution_create_failed");
-      return Object.freeze({ executionId: data.execution_id, state: data.state, version: data.version });
-    },
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row?.execution_id) throw new Error("execution_create_result_invalid");
+      return Object.freeze({
+        executionId: row.execution_id,
+        state: row.state,
+        version: Number(row.version),
+        created: row.created === true
+      });
+    }
 
     async acquireLease({ executionId, workerId, leaseUntil }) {
       if (!executionId || !workerId || !Number.isFinite(leaseUntil)) throw new Error("execution_lease_arguments_invalid");
