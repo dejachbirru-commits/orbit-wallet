@@ -3,7 +3,7 @@ create table if not exists public.orbit_commerce_merchants (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
   display_name text not null check (char_length(display_name) between 2 and 120),
-  storefront_url text,
+  storefront_url text check (storefront_url is null or storefront_url ~ '^https://'),
   status text not null default 'pending_review' check (status in ('pending_review','approved','rejected','suspended')),
   api_access_status text not null default 'not_connected' check (api_access_status in ('not_connected','authorization_pending','authorized','revoked')),
   created_at timestamptz not null default now(),
@@ -42,6 +42,11 @@ create policy orbit_commerce_merchants_owner_insert on public.orbit_commerce_mer
 drop policy if exists orbit_commerce_products_owner_select on public.orbit_commerce_products;
 create policy orbit_commerce_products_owner_select on public.orbit_commerce_products for select to authenticated using (
   exists (select 1 from public.orbit_commerce_merchants m where m.id = merchant_id and m.owner_id = auth.uid())
+  or (visibility = 'published' and exists (select 1 from public.orbit_commerce_merchants m where m.id = merchant_id and m.status = 'approved'))
+);
+drop policy if exists orbit_commerce_products_public_select on public.orbit_commerce_products;
+create policy orbit_commerce_products_public_select on public.orbit_commerce_products for select to anon using (
+  visibility = 'published' and exists (select 1 from public.orbit_commerce_merchants m where m.id = merchant_id and m.status = 'approved')
 );
 drop policy if exists orbit_commerce_products_owner_insert on public.orbit_commerce_products;
 create policy orbit_commerce_products_owner_insert on public.orbit_commerce_products for insert to authenticated with check (
@@ -58,6 +63,8 @@ create policy orbit_commerce_products_owner_delete on public.orbit_commerce_prod
   exists (select 1 from public.orbit_commerce_merchants m where m.id = merchant_id and m.owner_id = auth.uid())
 );
 
+revoke all on public.orbit_commerce_merchants from anon, authenticated;
+revoke all on public.orbit_commerce_products from anon, authenticated;
 grant select, insert on public.orbit_commerce_merchants to authenticated;
 grant select, insert, update, delete on public.orbit_commerce_products to authenticated;
 grant select on public.orbit_commerce_products to anon;
