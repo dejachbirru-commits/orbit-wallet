@@ -258,10 +258,11 @@ Deno.serve(async (req) => {
       if (updateError) throw updateError;
       let executionState = String(executionRow.state);
       if (nextStatus === "provider_success") {
-        if (executionState === "unknown") {
+        if (executionState === "unknown" || executionState === "submitting") {
+          const priorState = executionState;
           await appendExecutionEvent(admin, {
             executionId: executionRow.execution_id, workerId, fencingToken,
-            expectedState: "unknown", nextState: "submitted_pending_verification",
+            expectedState: priorState, nextState: "submitted_pending_verification",
             eventId: requestId + ":verified-submitted:" + crypto.randomUUID(),
             payload: { provider: "chapa", provider_reference: attempt.provider_reference, provider_status: providerStatus }
           });
@@ -277,7 +278,7 @@ Deno.serve(async (req) => {
           executionState = "proof_pending";
         }
       } else if (nextStatus === "failed" || nextStatus === "reversed") {
-        if (executionState === "unknown" || executionState === "submitted_pending_verification") {
+        if (executionState === "unknown" || executionState === "submitting" || executionState === "submitted_pending_verification") {
           await appendExecutionEvent(admin, {
             executionId: executionRow.execution_id, workerId, fencingToken,
             expectedState: executionState, nextState: "failed",
