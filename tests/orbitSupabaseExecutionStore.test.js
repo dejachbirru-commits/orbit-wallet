@@ -6,6 +6,22 @@ test("requires a Supabase service client", () => {
   assert.throws(() => createOrbitSupabaseExecutionStore({}), /service_client_required/);
 });
 
+test("creates executions through the idempotent service RPC", async () => {
+  let call;
+  const client = {
+    rpc: async (name, args) => {
+      call = { name, args };
+      return { data: [{ execution_id: "exec-1", state: "created", version: 0, created: true }], error: null };
+    },
+    from: () => { throw new Error("unexpected_table_access"); }
+  };
+  const store = createOrbitSupabaseExecutionStore(client);
+  const result = await store.createExecution({ ownerId: "owner-1", idempotencyKey: "idempotency-key-0001" });
+  assert.equal(call.name, "orbit_create_execution");
+  assert.equal(result.executionId, "exec-1");
+  assert.equal(result.created, true);
+});
+
 test("maps durable lease and event RPC responses", async () => {
   const calls = [];
   const client = {
