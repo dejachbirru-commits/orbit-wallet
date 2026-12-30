@@ -13,6 +13,12 @@ const display = (minor, code) => {
   try { return formatMinorUnits(minor, decimals(code)); }
   catch { return '—'; }
 };
+const exchangeRate = (offerMinor, offerCode, wantMinor, wantCode) => {
+  const offered = Number(offerMinor) / (10 ** decimals(offerCode));
+  const wanted = Number(wantMinor) / (10 ** decimals(wantCode));
+  if (!Number.isFinite(offered) || !Number.isFinite(wanted) || offered <= 0 || wanted <= 0) return '—';
+  return new Intl.NumberFormat(undefined, { maximumSignificantDigits: 8 }).format(wanted / offered);
+};
 
 export default function OrbitExchange() {
   const [session, setSession] = useState(null);
@@ -158,6 +164,7 @@ export default function OrbitExchange() {
           <input inputMode="decimal" value={wantAmount} onChange={e => setWantAmount(e.target.value)} placeholder="0.00" required/>
         </label>
       </div>
+      {offerAmount && wantAmount && Number(offerAmount) > 0 && Number(wantAmount) > 0 && selectedOffer && wallets.find(a => a.account_id === receiveAccount) && <p className="orbit-exchange-info"><Info size={16}/><span>Indicative offer rate: 1 {selectedOffer.currency_code} = {exchangeRate(Number(offerAmount) * (10 ** decimals(selectedOffer.currency_code)), selectedOffer.currency_code, Number(wantAmount) * (10 ** decimals(wallets.find(a => a.account_id === receiveAccount).currency_code)), wallets.find(a => a.account_id === receiveAccount).currency_code)} {wallets.find(a => a.account_id === receiveAccount).currency_code}. This is your proposed price, not a market guarantee.</span></p>}
       <label>Offer note (optional)<input value={memo} onChange={e => setMemo(e.target.value)} maxLength={250} placeholder="Terms or details for the other member"/></label>
       <button type="submit" disabled={busy || loading || !wallets.length}>{busy ? 'Processing…' : 'Publish exchange offer'}</button>
       {!wallets.length && <small className="muted">Create or fund personal wallets in two different currencies before publishing an offer.</small>}
@@ -173,6 +180,7 @@ export default function OrbitExchange() {
         return <article className="card orbit-exchange-offer" key={offer.id}>
           <div className="orbit-exchange-offer-top"><span>{own ? 'YOUR OFFER' : 'MEMBER OFFER'}</span><small>{new Date(offer.created_at).toLocaleString()}</small></div>
           <div className="orbit-exchange-pair"><div><small>OFFERED</small><b>{display(offer.offer_amount_minor,offer.offer_currency)} {offer.offer_currency}</b></div><ArrowLeftRight size={20}/><div><small>REQUESTED</small><b>{display(offer.want_amount_minor,offer.want_currency)} {offer.want_currency}</b></div></div>
+          <small className="muted">Offer rate: 1 {offer.offer_currency} = {exchangeRate(offer.offer_amount_minor, offer.offer_currency, offer.want_amount_minor, offer.want_currency)} {offer.want_currency}</small>
           {offer.memo && <p className="orbit-exchange-memo">{offer.memo}</p>}
           <small className="muted">Expires {new Date(offer.expires_at).toLocaleString()}</small>
           {own ? <button type="button" className="secondary" disabled={busy} onClick={() => cancelOffer(offer.id)}><XCircle size={15}/> Cancel offer</button> : <div className="orbit-exchange-accept">
