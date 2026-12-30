@@ -1,0 +1,14 @@
+{
+  "name": "ORBIT",
+  "symbol": "ORB",
+  "description": "ORBIT network token",
+  "decimals": 9,
+  "wholeTokenSupply": "6000000000000",
+  "atomicSupply": "6000000000000000000000",
+  "standard": "TEP-74",
+  "targetNetwork": "ton-mainnet",
+  "stagingNetwork": "ton-testnet",
+  "adminAddress": "SET_ONLY_AFTER_WALLET_CONTROL_IS_VERIFIED",
+  "mintRecipient": "SET_AFTER_ALLOCATION_AND_CUSTODY_REVIEW",
+  "image": ""
+}
