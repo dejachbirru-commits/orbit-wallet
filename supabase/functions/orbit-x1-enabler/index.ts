@@ -59,6 +59,11 @@ Deno.serve(async (req: Request) => {
       }
       const currency = typeof input.currency === "string" ? input.currency.toUpperCase() : "ETB";
       if (scope === "transfer_intent" && currency !== "ETB") return reply(400, { error: "unsupported_currency_for_initial_x1", supported: ["ETB"] });
+      const requiredBinding = ["sourceAccountId", "quoteId", "quoteFingerprint", "idempotencyKey", "recipientFingerprint"];
+      if (scope === "transfer_intent" && (input.senderConfirmed !== true ||
+          requiredBinding.some(key => typeof input[key] !== "string" || input[key].length < 8 || input[key].length > 160))) {
+        return reply(400, { error: "explicit_confirmation_and_complete_transfer_binding_required" });
+      }
       const now = Math.floor(Date.now() / 1000);
       const payload = {
         protocol: "ORBIT-X1",
@@ -69,6 +74,11 @@ Deno.serve(async (req: Request) => {
         scope,
         currency: scope === "transfer_intent" ? currency : null,
         amountMinor: scope === "transfer_intent" ? amountMinor : null,
+        sourceAccountId: scope === "transfer_intent" ? input.sourceAccountId : null,
+        quoteId: scope === "transfer_intent" ? input.quoteId : null,
+        quoteFingerprint: scope === "transfer_intent" ? input.quoteFingerprint : null,
+        idempotencyKey: scope === "transfer_intent" ? input.idempotencyKey : null,
+        recipientFingerprint: scope === "transfer_intent" ? input.recipientFingerprint : null,
         recipientReference: typeof input.recipientReference === "string" ? input.recipientReference.slice(0, 160) : null,
         issuedAt: now,
         expiresAt: now + 300,
@@ -104,9 +114,11 @@ Deno.serve(async (req: Request) => {
       const expiresAt = Number(payload.expiresAt);
       const validJti = typeof payload.jti === "string" &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payload.jti);
+      const bindingFields = ["sourceAccountId", "quoteId", "quoteFingerprint", "idempotencyKey", "recipientFingerprint"];
       const validTransfer = payload.scope !== "transfer_intent" ||
         (payload.currency === "ETB" && Number.isSafeInteger(payload.amountMinor) &&
           Number(payload.amountMinor) > 0 &&
+          bindingFields.every(key => typeof payload[key] === "string" && payload[key].length >= 8 && payload[key].length <= 160) &&
           (payload.recipientReference === null ||
             (typeof payload.recipientReference === "string" && payload.recipientReference.length <= 160)));
       if (header.alg !== "EdDSA" || header.typ !== "ORBIT-X1" || header.kid !== keyId ||
