@@ -20,6 +20,7 @@ const PhonePayments = lazy(() => import('./PhonePayments.jsx'));
 const PhoneAddress = lazy(() => import('./PhoneAddress.jsx'));
 const OrbitExchange = lazy(() => import('./OrbitExchange.jsx'));
 const OrbitTelegramWallet = lazy(() => import('./OrbitTelegramWalletRoute.jsx'));
+const OrbitJettonTestnet = lazy(() => import('./OrbitJettonTestnetRoute.jsx'));
 const OrbitMerchantReview = lazy(() => import('./OrbitMerchantReview.jsx'));
 const OrbitAssetReserveCenter = lazy(() => import('./OrbitAssetReserveCenter.jsx'));
 const OrbitRedemption = lazy(() => import('./OrbitRedemption.jsx'));
@@ -53,7 +54,8 @@ const NAV = [
   { label: 'Ad Connect Hub', icon: Megaphone },
   { label: 'Security', icon: ShieldCheck },
   { label: 'Trust Engine', icon: ShieldCheck },
-  { label: 'Telegram Wallet', icon: Wallet }
+  { label: 'Telegram Wallet', icon: Wallet },
+  { label: 'ORB Testnet', icon: ShieldCheck }
 ];
 const MOBILE_PRIMARY = ['Home', 'Accounts', 'Transfers', 'ORBIT Ledger'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
@@ -128,6 +130,7 @@ export default function App() {
         {tab === 'Exchange' && <Suspense fallback={<p className="loading-panel">Opening exchange desk…</p>}><OrbitExchange /></Suspense>}
         {tab === 'Redemption' && <Suspense fallback={<p className="loading-panel">Opening redemption desk…</p>}><OrbitRedemption /></Suspense>}
         {tab === 'Telegram Wallet' && <Suspense fallback={<p className="loading-panel">Opening TON wallet connection…</p>}><OrbitTelegramWallet /></Suspense>}
+        {tab === 'ORB Testnet' && <Suspense fallback={<p className="loading-panel">Opening ORB Testnet launch console…</p>}><OrbitJettonTestnet /></Suspense>}
         {tab === 'Receive' && <Suspense fallback={<p className="loading-panel">Opening receiving workspace…</p>}><OrbitInternal tab="Receive" /></Suspense>}
         {tab === 'Payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><ChapaPayments /></Suspense>}
         {tab === 'Phone payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><PhonePayments /></Suspense>}
