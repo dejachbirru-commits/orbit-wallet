@@ -151,7 +151,16 @@ Deno.serve(async (req) => {
         merchant_reference: merchantReference, amount_minor: amountMinor, currency_code: "ETB",
         status: "created", request_payload: { ...payload, account_reference: "[stored provider reference]" }
       }).select("id").single();
-      if (insertError || !attempt) return json({ error: "Could not reserve the unique payout attempt.", detail: insertError?.message }, 409);
+      if (insertError || !attempt) {
+        await appendExecutionEvent(admin, {
+          executionId: execution.executionId, workerId: execution.workerId, fencingToken: execution.fencingToken,
+          expectedState: "submitting", nextState: "failed",
+          eventId: requestId + ":attempt-reservation-failed",
+          payload: { provider: "chapa", reason: "attempt_reservation_failed" }
+        });
+        await releaseExecutionLease(admin, execution.executionId, execution.workerId, execution.fencingToken);
+        return json({ error: "Could not reserve the unique payout attempt.", detail: insertError?.message }, 409);
+      }
 
       let response: Response;
       let result: any;
