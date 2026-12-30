@@ -22,6 +22,8 @@ const canCancel = status => ['pending_route','pending_backing','queued_for_revie
 export default function OrbitRedemption() {
   const [accounts, setAccounts] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [orbRate, setOrbRate] = useState(null);
+  const [orbRateStatus, setOrbRateStatus] = useState('unset');
   const [accountId, setAccountId] = useState('');
   const [amount, setAmount] = useState('');
   const [country, setCountry] = useState('ET');
@@ -38,7 +40,7 @@ export default function OrbitRedemption() {
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const [{ data: walletRows, error: walletError }, { data: requestRows, error: requestError }] = await Promise.all([
+      const [{ data: walletRows, error: walletError }, { data: requestRows, error: requestError }, { data: currencyRows, error: currencyError }] = await Promise.all([
         db.from('orbit_account_balances')
           .select('account_id,owner_id,name,account_type,account_class,normal_balance,currency_code,status,total_credits_minor,total_debits_minor')
           .eq('status','active').order('name'),
@@ -48,6 +50,9 @@ export default function OrbitRedemption() {
       ]);
       if (walletError) throw walletError;
       if (requestError) throw requestError;
+      if (currencyError) throw currencyError;
+      setOrbRate(currencyRows?.redemption_reference_currency === 'ETB' ? Number(currencyRows.redemption_reference_rate) : null);
+      setOrbRateStatus(currencyRows?.redemption_reference_status || 'unset');
       setAccounts((walletRows || []).filter(a => a.account_type === 'personal' && a.account_class === 'liability' && a.normal_balance === 'credit'));
       setRequests(requestRows || []);
     } catch (e) { setError(e.message || 'Could not load redemption workspace.'); }
@@ -111,6 +116,7 @@ export default function OrbitRedemption() {
         </select>
       </label>
       {selected && <p className="orbit-redemption-balance">Available posted balance: <b>{amountText(spendable,selected.currency_code)} {selected.currency_code}</b></p>}
+      {selected?.currency_code === 'ORB' && <div className="orbit-redemption-notice"><Info size={18}/><span>Indicative reference: 1 ORB = ETB {orbRate?.toFixed(2) || '—'}. {orbRateStatus === 'indicative' ? 'This is a reference quote only, not a guaranteed payout.' : 'Reference rate is not currently available.'} {amount.trim() && Number.isFinite(Number(amount)) && Number(amount) > 0 && orbRate ? `Estimated value: ETB ${(Number(amount) * orbRate).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}.` : ''} Actual redemption remains subject to verified reserves and an eligible production payout route.</span></div>}
       <div className="orbit-redemption-grid">
         <label>Amount
           <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" required/>
