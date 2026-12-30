@@ -197,11 +197,21 @@ Deno.serve(async (req) => {
         await releaseExecutionLease(admin, execution.executionId, execution.workerId, execution.fencingToken);
         return json({ error: "Chapa did not accept the payout.", provider: result }, 502);
       }
-      await admin.from("orbit_payout_execution_attempts").update({
+      const { error: attemptUpdateError } = await admin.from("orbit_payout_execution_attempts").update({
         status: status === "SUCCESS" ? "provider_success" : "pending",
         provider_reference: providerRef, provider_message: String(result?.message || "").slice(0, 500),
         response_payload: result, submitted_at: new Date().toISOString(), updated_at: new Date().toISOString()
       }).eq("id", attempt.id);
+      if (attemptUpdateError) {
+        await appendExecutionEvent(admin, {
+          executionId: execution.executionId, workerId: execution.workerId, fencingToken: execution.fencingToken,
+          expectedState: "submitting", nextState: "unknown",
+          eventId: requestId + ":attempt-update-unknown",
+          payload: { provider: "chapa", provider_reference: providerRef, reason: "local_attempt_update_failed" }
+        });
+        await releaseExecutionLease(admin, execution.executionId, execution.workerId, execution.fencingToken);
+        return json({ error: "Provider accepted the request but local recording failed. Reconcile this exact provider reference; do not resubmit.", provider_reference: providerRef, execution_id: execution.executionId }, 202);
+      }
       await appendExecutionEvent(admin, {
         executionId: execution.executionId, workerId: execution.workerId, fencingToken: execution.fencingToken,
         expectedState: "submitting", nextState: "submitted_pending_verification",
