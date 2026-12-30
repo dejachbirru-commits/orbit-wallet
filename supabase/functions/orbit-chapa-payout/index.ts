@@ -3,6 +3,71 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
+
+async function appendExecutionEvent(admin: any, input: {
+  executionId: string; workerId: string; fencingToken: number;
+  expectedState: string; nextState: string; eventId: string; payload?: Record<string, unknown>;
+}) {
+  const { data, error } = await admin.rpc("orbit_append_execution_event", {
+    p_execution_id: input.executionId,
+    p_worker_id: input.workerId,
+    p_fencing_token: input.fencingToken,
+    p_expected_state: input.expectedState,
+    p_next_state: input.nextState,
+    p_event_id: input.eventId,
+    p_payload: input.payload || {}
+  });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (row?.committed !== true) throw new Error("execution_transition_rejected:" + String(row?.reason || "unknown"));
+  return row;
+}
+
+async function beginExecution(admin: any, ownerId: string, requestId: string) {
+  const idempotencyKey = "orbit-redemption-" + requestId;
+  const { data, error } = await admin.rpc("orbit_create_execution", {
+    p_owner_id: ownerId,
+    p_idempotency_key: idempotencyKey
+  });
+  if (error) throw error;
+  const execution = Array.isArray(data) ? data[0] : data;
+  if (!execution?.execution_id || execution.created !== true || execution.state !== "created") {
+    return { conflict: true, executionId: execution?.execution_id || null, state: execution?.state || "unknown" };
+  }
+
+  const workerId = "chapa-payout:" + requestId;
+  const { data: leaseData, error: leaseError } = await admin.rpc("orbit_claim_execution_lease", {
+    p_execution_id: execution.execution_id,
+    p_worker_id: workerId,
+    p_lease_ms: 60000
+  });
+  if (leaseError) throw leaseError;
+  const lease = Array.isArray(leaseData) ? leaseData[0] : leaseData;
+  if (lease?.acquired !== true || lease?.fencing_token == null) {
+    throw new Error("execution_lease_unavailable");
+  }
+  const fencingToken = Number(lease.fencing_token);
+  await appendExecutionEvent(admin, {
+    executionId: execution.execution_id, workerId, fencingToken,
+    expectedState: "created", nextState: "quoted",
+    eventId: requestId + ":quote",
+    payload: { provider: "chapa", currency: "ETB" }
+  });
+  await appendExecutionEvent(admin, {
+    executionId: execution.execution_id, workerId, fencingToken,
+    expectedState: "quoted", nextState: "authorized",
+    eventId: requestId + ":authorize",
+    payload: { authorization: "treasury-approved-redemption" }
+  });
+  await appendExecutionEvent(admin, {
+    executionId: execution.execution_id, workerId, fencingToken,
+    expectedState: "authorized", nextState: "submitting",
+    eventId: requestId + ":submit",
+    payload: { provider: "chapa" }
+  });
+  return { conflict: false, executionId: execution.execution_id, workerId, fencingToken };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
   const expected = Deno.env.get("ORBIT_TREASURY_EXECUTION_SECRET");
@@ -31,7 +96,7 @@ Deno.serve(async (req) => {
 
     if (action === "submit") {
       const { data: redemption, error: readError } = await admin.from("orbit_redemption_requests")
-        .select("id,amount_minor,currency_code,destination_country,payout_method,beneficiary_reference,status,provider_route_id")
+        .select("id,owner_id,amount_minor,currency_code,destination_country,payout_method,beneficiary_reference,status,provider_route_id")
         .eq("id", requestId).single();
       if (readError || !redemption) return json({ error: "Redemption request not found." }, 404);
       if (redemption.status !== "approved_for_settlement") return json({ error: "Only treasury-approved requests can be submitted." }, 409);
@@ -53,6 +118,10 @@ Deno.serve(async (req) => {
         return json({ error: "No fully verified production Chapa route is configured for this request." }, 409);
       }
 
+      const execution = await beginExecution(admin, redemption.owner_id, requestId);
+      if (execution.conflict) {
+        return json({ error: "This redemption already has a durable execution record; inspect its existing state rather than creating another payout.", execution_id: execution.executionId, execution_state: execution.state }, 409);
+      }
       const idempotencyKey = "orbit-redemption-" + requestId;
       const merchantReference = "OR" + requestId.replaceAll("-", "").slice(0, 18);
       const { data: existing } = await admin.from("orbit_payout_execution_attempts")
@@ -74,12 +143,24 @@ Deno.serve(async (req) => {
       }).select("id").single();
       if (insertError || !attempt) return json({ error: "Could not reserve the unique payout attempt.", detail: insertError?.message }, 409);
 
-      const response = await fetch("https://api.chapa.global/v2/payouts", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + chapaKey, "Idempotency-Key": idempotencyKey, "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const result = await response.json().catch(() => ({}));
+      let response: Response;
+      let result: any;
+      try {
+        response = await fetch("https://api.chapa.global/v2/payouts", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + chapaKey, "Idempotency-Key": idempotencyKey, "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        result = await response.json().catch(() => ({}));
+      } catch (_networkError) {
+        await appendExecutionEvent(admin, {
+          executionId: execution.executionId, workerId: execution.workerId, fencingToken: execution.fencingToken,
+          expectedState: "submitting", nextState: "unknown",
+          eventId: requestId + ":unknown",
+          payload: { provider: "chapa", reason: "network_outcome_ambiguous" }
+        });
+        return json({ error: "Payout submission outcome is unknown. The existing provider request must be reconciled; ORBIT will not submit it again.", execution_id: execution.executionId }, 202);
+      }
       const providerRef = result?.data?.chapa_reference;
       const status = String(result?.data?.status || "").toUpperCase();
       if (!response.ok || result?.status !== "success" || typeof providerRef !== "string") {
@@ -87,6 +168,12 @@ Deno.serve(async (req) => {
           status: "failed", provider_message: String(result?.message || "Chapa payout creation failed").slice(0, 500),
           response_payload: result, updated_at: new Date().toISOString()
         }).eq("id", attempt.id);
+        await appendExecutionEvent(admin, {
+          executionId: execution.executionId, workerId: execution.workerId, fencingToken: execution.fencingToken,
+          expectedState: "submitting", nextState: "failed",
+          eventId: requestId + ":failed",
+          payload: { provider: "chapa", provider_status: status || "REJECTED" }
+        });
         return json({ error: "Chapa did not accept the payout.", provider: result }, 502);
       }
       await admin.from("orbit_payout_execution_attempts").update({
@@ -94,8 +181,14 @@ Deno.serve(async (req) => {
         provider_reference: providerRef, provider_message: String(result?.message || "").slice(0, 500),
         response_payload: result, submitted_at: new Date().toISOString(), updated_at: new Date().toISOString()
       }).eq("id", attempt.id);
-      return json({ attempt_id: attempt.id, provider_reference: providerRef, status: status || "PENDING",
-        message: "Payout request accepted. This is not proof of settlement; verify the provider status before reconciliation." }, 202);
+      await appendExecutionEvent(admin, {
+        executionId: execution.executionId, workerId: execution.workerId, fencingToken: execution.fencingToken,
+        expectedState: "submitting", nextState: "submitted_pending_verification",
+        eventId: requestId + ":submitted",
+        payload: { provider: "chapa", provider_reference: providerRef, provider_status: status || "PENDING" }
+      });
+      return json({ attempt_id: attempt.id, execution_id: execution.executionId, provider_reference: providerRef, status: status || "PENDING",
+        message: "Payout request accepted. This is not proof of settlement; independent settlement evidence is still required." }, 202);
     }
 
     if (action === "verify") {
