@@ -24,6 +24,7 @@ export default function OrbitRedemption() {
   const [requests, setRequests] = useState([]);
   const [executionIntegrity, setExecutionIntegrity] = useState(null);
   const [integrityError, setIntegrityError] = useState('');
+  const [enablerReadiness, setEnablerReadiness] = useState(null);
   const [orbRate, setOrbRate] = useState(null);
   const [orbRateStatus, setOrbRateStatus] = useState('unset');
   const [accountId, setAccountId] = useState('');
@@ -83,6 +84,9 @@ export default function OrbitRedemption() {
       const { data: integrityData, error: integrityFetchError } = await db.functions.invoke('orbit-execution-integrity', { method: 'GET' });
       if (integrityFetchError) { setIntegrityError(integrityFetchError.message || 'Integrity snapshot unavailable.'); }
       else { setExecutionIntegrity(integrityData?.snapshot || null); setIntegrityError(''); }
+      const { data: enablerData, error: enablerError } = await db.functions.invoke('orbit-redemption-enabler', { body: { action: 'inspect' } });
+      if (enablerError) setEnablerReadiness({ error: enablerError.message || 'Live execution readiness unavailable.' });
+      else setEnablerReadiness(enablerData?.readiness || null);
     } catch (e) { setError(e.message || 'Could not load redemption workspace.'); }
     finally { setLoading(false); }
   }, []);
@@ -140,6 +144,18 @@ export default function OrbitRedemption() {
     finally { setBusy(false); }
   }
 
+  async function executeRedemption(id) {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const { data, error: executeError } = await db.functions.invoke('orbit-redemption-enabler', { body: { action: 'execute', redemption_request_id: id } });
+      if (executeError) throw executeError;
+      if (data?.error) throw new Error(data.error);
+      setNotice(data?.message || 'Execution request processed. Independent settlement proof is still required.');
+      await load();
+    } catch (e) { setError(e.message || 'ORBIT execution could not proceed.'); }
+    finally { setBusy(false); }
+  }
+
   async function cancel(id) {
     setBusy(true); setError(''); setNotice('');
     try {
@@ -175,6 +191,7 @@ export default function OrbitRedemption() {
         </div>
         <p className="orbit-redemption-notice"><Info size={18}/><span>Redemption: {executionIntegrity.partial_redemption_enabled ? 'funded partial redemption conditions currently satisfied' : 'not enabled — verified backing, production route, signer and governance conditions remain incomplete'}. Rate ETB {Number(executionIntegrity.indicative_etb_rate || 0).toFixed(2)} is indicative. Snapshot time: {new Date(executionIntegrity.observed_at).toLocaleString()}.</span></p>
       </>}
+      {enablerReadiness && <div className="orbit-redemption-notice"><Info size={18}/><span>Live redemption enabler: {enablerReadiness.error || (enablerReadiness.partial_redemption_enabled ? 'execution gates satisfied' : `blocked — ${enablerReadiness.primary_blocker || 'capacity unavailable'}`)}. Verified reserves ETB {Number(enablerReadiness.verified_etb || 0).toLocaleString()}; fundable ORB {Number(enablerReadiness.max_fundable_orb_units || 0).toLocaleString()}; qualified routes {enablerReadiness.qualified_live_routes ?? 0}; independent signers {enablerReadiness.independent_signers ?? 0}.</span></div>}
     </div>
 
     {notice && <p className="orbit-redemption-alert success" role="status">{notice}</p>}
@@ -219,6 +236,7 @@ export default function OrbitRedemption() {
         <small>{request.destination_country} · {statusLabel(request.payout_method)} · {new Date(request.created_at).toLocaleString()}</small>
         <p>{request.status_reason}</p>
         {request.status === 'settlement_proven' && <p className="orbit-redemption-notice"><ShieldCheck size={16}/> Independent settlement proof verified. Accounting ledger reconciliation is separate; this status does not mean the wallet ledger has been posted.</p>}
+        {request.status === 'approved_for_settlement' && <button type="button" disabled={busy || enablerReadiness?.partial_redemption_enabled !== true} onClick={() => executeRedemption(request.id)}>{busy ? 'Executing…' : 'Execute eligible redemption'}</button>}
         {canCancel(request.status) && <button type="button" className="secondary" disabled={busy} onClick={() => cancel(request.id)}><XCircle size={15}/> Cancel request</button>}
       </article>)}
     </div>}
