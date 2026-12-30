@@ -23,6 +23,16 @@ async function appendExecutionEvent(admin: any, input: {
   return row;
 }
 
+async function releaseExecutionLease(admin: any, executionId: string, workerId: string, fencingToken: number) {
+  const { data, error } = await admin.rpc("orbit_release_execution_lease", {
+    p_execution_id: executionId,
+    p_worker_id: workerId,
+    p_fencing_token: fencingToken
+  });
+  if (error) throw error;
+  if (data !== true) throw new Error("execution_lease_release_rejected");
+}
+
 async function beginExecution(admin: any, ownerId: string, requestId: string) {
   const idempotencyKey = "orbit-redemption-" + requestId;
   const { data, error } = await admin.rpc("orbit_create_execution", {
@@ -159,6 +169,7 @@ Deno.serve(async (req) => {
           eventId: requestId + ":unknown",
           payload: { provider: "chapa", reason: "network_outcome_ambiguous" }
         });
+        await releaseExecutionLease(admin, execution.executionId, execution.workerId, execution.fencingToken);
         return json({ error: "Payout submission outcome is unknown. The existing provider request must be reconciled; ORBIT will not submit it again.", execution_id: execution.executionId }, 202);
       }
       const providerRef = result?.data?.chapa_reference;
@@ -174,6 +185,7 @@ Deno.serve(async (req) => {
           eventId: requestId + ":failed",
           payload: { provider: "chapa", provider_status: status || "REJECTED" }
         });
+        await releaseExecutionLease(admin, execution.executionId, execution.workerId, execution.fencingToken);
         return json({ error: "Chapa did not accept the payout.", provider: result }, 502);
       }
       await admin.from("orbit_payout_execution_attempts").update({
@@ -187,6 +199,7 @@ Deno.serve(async (req) => {
         eventId: requestId + ":submitted",
         payload: { provider: "chapa", provider_reference: providerRef, provider_status: status || "PENDING" }
       });
+      await releaseExecutionLease(admin, execution.executionId, execution.workerId, execution.fencingToken);
       return json({ attempt_id: attempt.id, execution_id: execution.executionId, provider_reference: providerRef, status: status || "PENDING",
         message: "Payout request accepted. This is not proof of settlement; independent settlement evidence is still required." }, 202);
     }
@@ -201,6 +214,19 @@ Deno.serve(async (req) => {
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result?.status !== "success") return json({ error: "Provider verification did not complete.", provider: result }, 502);
       const providerStatus = String(result?.data?.status || "").toUpperCase();
+      const { data: executionRow, error: executionReadError } = await admin.from("orbit_execution_coordinations")
+        .select("execution_id,state").eq("idempotency_key", "orbit-redemption-" + requestId).maybeSingle();
+      if (executionReadError || !executionRow) return json({ error: "Durable execution record unavailable; provider result requires manual reconciliation." }, 503);
+      const workerId = "chapa-verify:" + requestId;
+      const { data: leaseData, error: leaseError } = await admin.rpc("orbit_claim_execution_lease", {
+        p_execution_id: executionRow.execution_id, p_worker_id: workerId, p_lease_ms: 30000
+      });
+      if (leaseError) throw leaseError;
+      const lease = Array.isArray(leaseData) ? leaseData[0] : leaseData;
+      if (lease?.acquired !== true || lease?.fencing_token == null) {
+        return json({ error: "Execution is currently being processed; retry verification later.", execution_id: executionRow.execution_id }, 409);
+      }
+      const fencingToken = Number(lease.fencing_token);
       const mapping: Record<string,string> = {
         SUCCESS: "provider_success", FAILED: "failed", REVERSED: "reversed", BLOCKED: "blocked",
         AUTH_NEEDED: "auth_needed", OTP_NEEDED: "otp_needed", PENDING: "pending"
@@ -211,10 +237,42 @@ Deno.serve(async (req) => {
         response_payload: result, verified_at: new Date().toISOString(), updated_at: new Date().toISOString()
       }).eq("id", attempt.id);
       if (updateError) throw updateError;
-      return json({ provider_reference: attempt.provider_reference, status: providerStatus || "PENDING",
-        orbit_status: nextStatus,
-        message: nextStatus === "provider_success"
-          ? "Provider reports success. ORBIT redemption remains unsettled until treasury reconciliation posts the corresponding ledger entry."
+      let executionState = String(executionRow.state);
+      if (nextStatus === "provider_success") {
+        if (executionState === "unknown") {
+          await appendExecutionEvent(admin, {
+            executionId: executionRow.execution_id, workerId, fencingToken,
+            expectedState: "unknown", nextState: "submitted_pending_verification",
+            eventId: requestId + ":verified-submitted:" + crypto.randomUUID(),
+            payload: { provider: "chapa", provider_reference: attempt.provider_reference, provider_status: providerStatus }
+          });
+          executionState = "submitted_pending_verification";
+        }
+        if (executionState === "submitted_pending_verification") {
+          await appendExecutionEvent(admin, {
+            executionId: executionRow.execution_id, workerId, fencingToken,
+            expectedState: "submitted_pending_verification", nextState: "proof_pending",
+            eventId: requestId + ":proof-pending:" + crypto.randomUUID(),
+            payload: { provider: "chapa", provider_reference: attempt.provider_reference, provider_status: providerStatus }
+          });
+          executionState = "proof_pending";
+        }
+      } else if (nextStatus === "failed" || nextStatus === "reversed") {
+        if (executionState === "unknown" || executionState === "submitted_pending_verification") {
+          await appendExecutionEvent(admin, {
+            executionId: executionRow.execution_id, workerId, fencingToken,
+            expectedState: executionState, nextState: "failed",
+            eventId: requestId + ":verified-failed:" + crypto.randomUUID(),
+            payload: { provider: "chapa", provider_reference: attempt.provider_reference, provider_status: providerStatus }
+          });
+          executionState = "failed";
+        }
+      }
+      await releaseExecutionLease(admin, executionRow.execution_id, workerId, fencingToken);
+      return json({ provider_reference: attempt.provider_reference, execution_id: executionRow.execution_id,
+        status: providerStatus || "PENDING", orbit_status: nextStatus, execution_state: executionState,
+        message: executionState === "proof_pending"
+          ? "Provider reports success. Independent settlement proof is still required; no ORBIT ledger posting has occurred."
           : "Provider status recorded. No wallet ledger entry was posted." });
     }
     return json({ error: "action must be submit or verify" }, 400);
