@@ -5,7 +5,7 @@
  * service-role key inside a trusted Edge Function/server process only.
  * Never import this module into browser code or expose the service key.
  */
-export function createOrbitSupabaseExecutionStore(serviceClient) {
+export function createOrbitSupabaseExecutionStore(serviceClient, { now = Date.now } = {}) {
   if (!serviceClient || typeof serviceClient.rpc !== "function" || typeof serviceClient.from !== "function") {
     throw new Error("supabase_service_client_required");
   }
@@ -32,7 +32,9 @@ export function createOrbitSupabaseExecutionStore(serviceClient) {
 
     async acquireLease({ executionId, workerId, leaseUntil }) {
       if (!executionId || !workerId || !Number.isFinite(leaseUntil)) throw new Error("execution_lease_arguments_invalid");
-      const leaseMs = Math.max(1000, Math.min(120000, Math.floor(leaseUntil - Date.now())));
+      const currentTime = now();
+      if (!Number.isSafeInteger(currentTime)) throw new Error("execution_clock_invalid");
+      const leaseMs = Math.max(1000, Math.min(120000, Math.floor(leaseUntil - currentTime)));
       const { data, error } = await serviceClient.rpc("orbit_claim_execution_lease", {
         p_execution_id: executionId,
         p_worker_id: workerId,
