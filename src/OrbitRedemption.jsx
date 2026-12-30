@@ -41,6 +41,15 @@ export default function OrbitRedemption() {
 
   const selected = accounts.find(a => a.account_id === accountId);
   const spendable = selected ? available(selected) : 0n;
+  const estimatedEtbMinor = (() => {
+    if (selected?.currency_code !== 'ORB' || !orbRate || !amount.trim()) return null;
+    try {
+      const orbMinor = parseMinorUnits(amount, 2);
+      if (orbMinor <= 0n) return null;
+      // ETB 2.50 per ORB: 250 ETB cents per 100 ORB minor units.
+      return (orbMinor * 250n + 50n) / 100n;
+    } catch { return null; }
+  })();
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -157,7 +166,7 @@ export default function OrbitRedemption() {
         </select>
       </label>
       {selected && <p className="orbit-redemption-balance">Available posted balance: <b>{amountText(spendable,selected.currency_code)} {selected.currency_code}</b></p>}
-      {selected?.currency_code === 'ORB' && <div className="orbit-redemption-notice"><Info size={18}/><span>Indicative reference: 1 ORB = ETB {orbRate?.toFixed(2) || '—'}. {orbRateStatus === 'indicative' ? 'This is a reference quote only, not a guaranteed payout.' : 'Reference rate is not currently available.'} {amount.trim() && Number.isFinite(Number(amount)) && Number(amount) > 0 && orbRate ? `Estimated value: ETB ${(Number(amount) * orbRate).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}.` : ''} Actual redemption remains subject to verified reserves and an eligible production payout route.</span></div>}
+      {selected?.currency_code === 'ORB' && <div className="orbit-redemption-notice"><Info size={18}/><span>Indicative reference: 1 ORB = ETB {orbRate?.toFixed(2) || '—'}. {orbRateStatus === 'indicative' ? 'This is a reference quote only, not a guaranteed payout.' : 'Reference rate is not currently available.'} {estimatedEtbMinor !== null ? `Estimated value: ETB ${amountText(estimatedEtbMinor,'ETB')}.` : ''} Actual redemption remains subject to verified reserves and an eligible production payout route.</span></div>}
       <div className="orbit-redemption-grid">
         <label>Amount
           <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" required/>
