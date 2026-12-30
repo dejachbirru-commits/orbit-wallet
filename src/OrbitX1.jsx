@@ -24,6 +24,16 @@ export default function OrbitX1() {
   } catch(e){setError(e.message||'Code generation failed.');} finally{setBusy(false);}
  }
  async function copyCode() { try { await navigator.clipboard.writeText(envelope); setCopied(true); setError(''); } catch { setError('Clipboard access was unavailable. Select and copy the code manually.'); } }
+ async function executeTransfer() {
+  setBusy(true);setError('');
+  try {
+   if(!result?.valid||!result?.authorizationRecordId) throw new Error('Verify the signed transfer authorization first.');
+   const {data,error:invokeError}=await supabase.functions.invoke('orbit-execute-etb-transfer',{body:{authorizationRecordId:result.authorizationRecordId}});
+   if(invokeError) throw invokeError;
+   if(data?.error) throw new Error(data.error);
+   setResult({...result,execution:data});
+  } catch(e){setError(e.message||'Transfer execution failed.');} finally{setBusy(false);}
+ }
  async function verifyCode() {
   setBusy(true);setError('');setResult(null);
   try{setResult(await call({action:'verify',envelope:envelope.trim()}));}catch(e){setError(e.message||'Verification failed.');}finally{setBusy(false);}
@@ -33,7 +43,7 @@ export default function OrbitX1() {
   <div className="card"><h3><ShieldCheck size={18}/> Generate signed code</h3><label>Amount (ETB)</label><input type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)}/><label>Sender ETB account ID</label><input value={sourceAccountId} onChange={e=>setSourceAccountId(e.target.value)} placeholder="Your active ORBIT ETB account UUID"/><label>Recipient ETB account ID</label><input value={recipientAccountId} onChange={e=>setRecipientAccountId(e.target.value)} placeholder="Recipient's active ORBIT ETB account UUID"/><label>Recipient reference (optional)</label><input value={recipient} onChange={e=>setRecipient(e.target.value)} maxLength={160} placeholder="Payment description"/><label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I confirm this exact recipient and amount.</label><button type="button" onClick={createCode} disabled={busy||!confirmed}>Get server quote and sign ORBIT-X1</button></div>
   <div className="card"><h3>Signed authorization envelope</h3><textarea rows={5} value={envelope} onChange={e=>setEnvelope(e.target.value)} placeholder="Generated code appears here; paste a code to verify it."/><button type="button" onClick={verifyCode} disabled={busy||!envelope.trim()}>Verify code</button><button type="button" onClick={copyCode} disabled={!envelope}> <Copy size={16}/> {copied?'Copied':'Copy code'}</button></div>
   {error&&<p className="error" role="alert">{error}</p>}
-  {result&&<div className="card"><h3>{result.valid?'Signature verified':result.verification==='signature_generated'?'Signed code generated':'Protocol response'}</h3>{result.payload&&<p>Amount: {(result.payload.amountMinor/100).toFixed(2)} ETB · Expires: {new Date(result.payload.expiresAt*1000).toLocaleString()}</p>}{result.quote&&<p>Server quote: {result.quote.id} · Fee: {(Number(result.quote.feeMinor)/100).toFixed(2)} ETB · Quote expiry: {new Date(result.quote.expiresAt).toLocaleString()}</p>}{result.valid&&<p>Replay protection: {result.replayProtected?'Passed':'Not confirmed'}</p>}<p>{result.note}</p></div>}
+  {result&&<div className="card"><h3>{result.valid?'Signature verified':result.verification==='signature_generated'?'Signed code generated':'Protocol response'}</h3>{result.payload&&<p>Amount: {(result.payload.amountMinor/100).toFixed(2)} ETB · Expires: {new Date(result.payload.expiresAt*1000).toLocaleString()}</p>}{result.quote&&<p>Server quote: {result.quote.id} · Fee: {(Number(result.quote.feeMinor)/100).toFixed(2)} ETB · Quote expiry: {new Date(result.quote.expiresAt).toLocaleString()}</p>}{result.valid&&<p>Replay protection: {result.replayProtected?'Passed':'Not confirmed'}</p>}{result.valid&&result.authorizationRecordId&&!result.execution&&<button type="button" onClick={executeTransfer} disabled={busy}>Execute authorized ETB transfer</button>}{result.execution&&<p>Ledger status: {result.execution.status} · Entry: {result.execution.ledgerEntryId}</p>}<p>{result.execution?.note||result.note}</p></div>}
   <p className="notice"><AlertTriangle size={17}/> Test authorization only. It does not debit an account, create ETB, or submit an external payout. A successfully verified code cannot be reused.</p>
  </section>;
 }
