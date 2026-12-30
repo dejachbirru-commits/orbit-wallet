@@ -40,6 +40,7 @@ declare
   v_quote_id uuid;
   v_recipient_fp text;
   v_quote_fp text;
+  v_existing public.orbit_transfer_quotes%rowtype;
   v_exp timestamptz := now() + interval '5 minutes';
 begin
   if current_setting('request.jwt.claim.role',true) <> 'service_role' then raise exception 'service_role_required'; end if;
@@ -63,12 +64,17 @@ begin
   where l.account_id=v_source.id and e.status='posted';
   if v_balance < p_amount_minor then raise exception 'insufficient_available_etb_balance'; end if;
 
-  select q.id,q.quote_fingerprint,q.recipient_fingerprint,q.expires_at
-    into v_quote_id,v_quote_fp,v_recipient_fp,v_exp
-  from public.orbit_transfer_quotes q
+  select * into v_existing from public.orbit_transfer_quotes q
   where q.owner_id=p_owner_id and q.idempotency_key=p_idempotency_key;
   if found then
-    return query select v_quote_id,v_quote_fp,v_recipient_fp,'ETB'::text,p_amount_minor,0::bigint,v_exp;
+    if v_existing.source_account_id <> p_source_account_id
+      or v_existing.recipient_account_id <> p_recipient_account_id
+      or v_existing.amount_minor <> p_amount_minor
+      or v_existing.status <> 'issued' or v_existing.expires_at <= now() then
+      raise exception 'quote_idempotency_conflict_or_expired';
+    end if;
+    return query select v_existing.id,v_existing.quote_fingerprint,v_existing.recipient_fingerprint,
+      v_existing.currency_code,v_existing.amount_minor,v_existing.fee_minor,v_existing.expires_at;
     return;
   end if;
 
