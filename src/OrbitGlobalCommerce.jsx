@@ -1,4 +1,5 @@
 import React,{useMemo,useEffect,useState} from 'react';
+import OrbitSellerConsole from './OrbitSellerConsole.jsx';
 import {ArrowUpRight,Globe2,Search,Store,Package,Truck,PlugZap,ShieldCheck,ExternalLink,Upload,Download,Trash2} from 'lucide-react';
 
 const ethiopianMarketplaces=[
@@ -61,6 +62,7 @@ export default function OrbitGlobalCommerce(){
    {products.length>0&&<button type="button" onClick={()=>{if(window.confirm('Clear the imported catalogue saved on this device?')){setProducts([]);setFeedMessage('Local catalogue cleared.');}}}><Trash2 size={15}/> Clear local catalogue</button>}
   </div>
   <div className="card"><h3><ShieldCheck size={18}/> Integration status and safeguards</h3><div className="orbit-commerce-status"><span className="orbit-commerce-status-dot"/> <b>Marketplace directory + local seller-feed import available</b></div><p>Direct Ethiopian marketplace APIs are not yet confirmed or connected. Each marketplace or merchant must authorize access before ORBIT can sync listings, inventory, orders or fulfilment. The CSV importer prepares seller data locally; it does not create a marketplace connection.</p><p className="muted">Never enter marketplace passwords or API secrets in this screen. Credentials must be stored server-side after secure authorized access. External checkout is not routed through ORB.</p></div>
+  <OrbitSellerConsole />
   <div className="card"><h3><Truck size={18}/> Connected-store capabilities</h3><div className="orbit-commerce-capabilities"><span>Product catalogue sync</span><span>Inventory updates</span><span>Order status sync</span><span>Supplier discovery</span><span>Fulfilment tracking</span><span>Seller account controls</span></div><p className="muted">These activate per provider only after official authorization, API implementation and end-to-end verification.</p></div>
  </section>;
 }
