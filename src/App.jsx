@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import OrbitAuthGate from './OrbitAuthGate.jsx';
 import OrbitCommandDashboard from './OrbitCommandDashboard.jsx';
 import './OrbitUnifiedTheme.css';
+import './OrbitHoloEnhancements.css';
 import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X, Store, Megaphone, Building2, Banknote, Search, Sparkles } from 'lucide-react';
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
