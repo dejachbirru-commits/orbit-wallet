@@ -5,6 +5,7 @@ import OrbitCommandDashboard from './OrbitCommandDashboard.jsx';
 import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X, Store, Megaphone, Building2, Banknote, Search, Sparkles } from 'lucide-react';
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
+const OrbitLiveMarket = lazy(() => import('./OrbitLiveMarket.jsx'));
 const OrbitRevenueEngine = lazy(() => import('./OrbitRevenueEngine.jsx'));
 const OrbitAdvertisingConnectHub = lazy(() => import('./OrbitAdvertisingConnectHub.jsx'));
 const OrbitSecurityCenter = lazy(() => import('./OrbitSecurityCenter.jsx'));
@@ -142,7 +143,7 @@ export default function App() {
         {tab === 'Security' && <Suspense fallback={<p className="loading-panel">Opening security centre…</p>}><OrbitSecurityCenter session={session} /></Suspense>}
         {tab === 'Trust Engine' && <Suspense fallback={<p className="loading-panel">Starting adaptive trust checks…</p>}><OrbitTrustEngine session={session} /></Suspense>}
         {tab === 'Prosperity' && <Suspense fallback={<p className="loading-panel">Opening community prosperity hub…</p>}><OrbitInternal tab="Aid" /></Suspense>}
-        {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Opening ORBIT World…</p>}><OrbitInternal tab="Market" /></Suspense>}
+        {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Connecting to live market feeds…</p>}><OrbitLiveMarket onNavigate={openTab} /></Suspense>}
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
         {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening legacy ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
         {tab === 'External Transfer' && <Suspense fallback={<p className="loading-panel">Checking external network routes…</p>}><OrbitExternalTransfers /></Suspense>}
