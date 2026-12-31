@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import OrbitAuthGate from './OrbitAuthGate.jsx';
-import OrbitHome from './OrbitHome.jsx';
+import OrbitCommandDashboard from './OrbitCommandDashboard.jsx';
 import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard, Landmark, ShieldCheck, RefreshCw, MoreHorizontal, X, Store, Megaphone, Building2, Banknote, Search, Sparkles } from 'lucide-react';
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
@@ -131,7 +131,7 @@ export default function App() {
       <main>
         <header className="orbit-app-header"><div><small>ORBIT WALLET</small><h1>{tab === 'Transfers' ? 'Send & transfer' : tab === 'ORBIT Ledger' ? 'Activity' : tab}</h1></div><button type="button" className="orbit-global-signout" onClick={signOut}>Sign out</button></header>
         {notice && <p className="notice" role="status">{notice}</p>}
-        {tab === 'Home' && <OrbitHome session={session} onNavigate={openTab} />}
+        {tab === 'Home' && <OrbitCommandDashboard session={session} onNavigate={openTab} />}
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'Asset & Reserves' && <Suspense fallback={<p className="loading-panel">Opening asset and reserve centre…</p>}><OrbitAssetReserveCenter session={session} /></Suspense>}
