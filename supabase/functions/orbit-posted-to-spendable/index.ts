@@ -24,9 +24,49 @@ Deno.serve(async (req: Request) => {
       .select("account_id,owner_id,currency_code,account_status,posted_ledger_balance_minor,spendable_verified_minor,posted_settled_remaining_minor,bucket_version,reserved_spendable_minor,available_spendable_minor")
       .eq("owner_id", userData.user.id).order("account_id", { ascending: true });
     if (error) return reply(503, { error: "reconciliation_unavailable" });
+
+    const { data: creditLines, error: creditError } = await admin.from("orbit_ledger_lines")
+      .select("entry_id,account_id,credit_minor,orbit_journal_entries!inner(reference,description,currency_code,status,posted_at,created_at,owner_id)")
+      .eq("orbit_journal_entries.owner_id", userData.user.id)
+      .eq("orbit_journal_entries.status", "posted")
+      .gt("credit_minor", 0)
+      .order("created_at", { referencedTable: "orbit_journal_entries", ascending: false });
+    if (creditError) return reply(503, { error: "posted_receipts_unavailable" });
+
+    const { data: promotions, error: promotionError } = await admin.from("orbit_posted_spendable_promotions")
+      .select("journal_entry_id,account_id,amount_minor")
+      .eq("owner_id", userData.user.id);
+    if (promotionError) return reply(503, { error: "promotion_history_unavailable" });
+
+    const promotedByReceipt = new Map<string, number>();
+    for (const promotion of promotions ?? []) {
+      const key = String(promotion.journal_entry_id) + ":" + String(promotion.account_id);
+      promotedByReceipt.set(key, (promotedByReceipt.get(key) ?? 0) + Number(promotion.amount_minor ?? 0));
+    }
+    const receiptCredits = (creditLines ?? []).flatMap((line: any) => {
+      const journal = line.orbit_journal_entries;
+      if (!journal?.reference || journal.status !== "posted") return [];
+      const creditMinor = Number(line.credit_minor ?? 0);
+      const key = String(line.entry_id) + ":" + String(line.account_id);
+      const alreadyPromotedMinor = promotedByReceipt.get(key) ?? 0;
+      const remainingCreditMinor = creditMinor - alreadyPromotedMinor;
+      if (!Number.isSafeInteger(creditMinor) || !Number.isSafeInteger(remainingCreditMinor) || remainingCreditMinor <= 0) return [];
+      return [{
+        account_id: line.account_id,
+        currency_code: journal.currency_code,
+        receipt_reference: journal.reference,
+        description: journal.description,
+        posted_at: journal.posted_at ?? journal.created_at,
+        credit_minor: creditMinor,
+        already_promoted_minor: alreadyPromotedMinor,
+        remaining_credit_minor: remainingCreditMinor
+      }];
+    });
+
     return reply(200, {
       engine: "ORBIT Posted-to-Spendable ULTRA",
       account_buckets: data ?? [],
+      receipt_credits: receiptCredits,
       pending_posting_policy: "never_promoted",
       promotion_policy: "posted owner-bound journal credit with matching receipt and available unpromoted balance required",
       concurrency: "database row lock plus expected bucket version",
@@ -50,7 +90,7 @@ Deno.serve(async (req: Request) => {
     p_idempotency_key: idempotencyKey, p_external_receipt_ref: receiptRef.trim(), p_expected_version: expectedVersion
   });
   if (error) {
-    const known: Record<string, number> = { insufficient_unpromoted_posted_balance: 409, posted_receipt_journal_not_found: 409, receipt_does_not_credit_target_account: 409, bucket_version_conflict: 409, idempotency_key_conflict: 409, active_owned_wallet_required: 403 };
+    const known: Record<string, number> = { insufficient_unpromoted_posted_balance: 409, posted_receipt_journal_not_found: 409, receipt_does_not_have_sufficient_credit: 409, receipt_credit_already_promoted: 409, receipt_does_not_credit_target_account: 409, bucket_version_conflict: 409, idempotency_key_conflict: 409, active_owned_wallet_required: 403 };
     const key = Object.keys(known).find(k => error.message?.includes(k));
     return reply(key ? known[key] : 409, { promoted: false, error: key || "promotion_rejected", detail: error.message });
   }
