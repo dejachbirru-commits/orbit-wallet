@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { Activity, ArrowRightLeft, BadgeCheck, LockKeyhole, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowRightLeft, BadgeCheck, LockKeyhole, RefreshCw, ShieldCheck } from 'lucide-react';
 
 const db = createClient(
   import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co',
   import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',
   { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
 );
-const newKey = () => 'ORBIT-PROMOTE-' + (globalThis.crypto?.randomUUID?.() || Date.now());
+const newKey = prefix => prefix + (globalThis.crypto?.randomUUID?.() || Date.now());
 const money = (minor, currency = 'ETB') => new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(minor || 0) / 100);
 
 export default function OrbitSpendableConsole({ session }) {
@@ -15,7 +15,6 @@ export default function OrbitSpendableConsole({ session }) {
   const [accountId, setAccountId] = useState('');
   const [amount, setAmount] = useState('');
   const [receipt, setReceipt] = useState('');
-  const [idempotencyKey, setIdempotencyKey] = useState(newKey);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -23,12 +22,15 @@ export default function OrbitSpendableConsole({ session }) {
   const [payChannel, setPayChannel] = useState('PHONE');
   const [payRecipient, setPayRecipient] = useState('');
   const [payAmount, setPayAmount] = useState('');
-  const [payKey, setPayKey] = useState(() => 'ORBIT-PAY-' + (globalThis.crypto?.randomUUID?.() || Date.now()));
   const [payResult, setPayResult] = useState(null);
   const [payBusy, setPayBusy] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const eligibleAccounts = useMemo(() => accounts.filter(a => String(a.account_status).toLowerCase() === 'active'), [accounts]);
-  const currencyTotals = useMemo(() => [...new Set(accounts.map(a => a.currency_code))].map(currency => ({ currency, posted: accounts.filter(a => a.currency_code === currency).reduce((n,a)=>n+Number(a.posted_settled_remaining_minor||0),0), spendable: accounts.filter(a => a.currency_code === currency).reduce((n,a)=>n+Number(a.spendable_verified_minor||0),0), reserved: accounts.filter(a => a.currency_code === currency).reduce((n,a)=>n+Number(a.reserved_spendable_minor||0),0), available: accounts.filter(a => a.currency_code === currency).reduce((n,a)=>n+Number(a.available_spendable_minor ?? a.spendable_verified_minor ?? 0),0) })), [accounts]);
+  const postedAccounts = useMemo(() => eligibleAccounts.filter(a => Number(a.posted_settled_remaining_minor || 0) > 0), [eligibleAccounts]);
+  const spendableAccounts = useMemo(() => eligibleAccounts.filter(a => Number(a.available_spendable_minor ?? a.spendable_verified_minor ?? 0) > 0), [eligibleAccounts]);
   const selected = useMemo(() => eligibleAccounts.find(a => a.account_id === accountId) || null, [eligibleAccounts, accountId]);
+  const payAccount = useMemo(() => spendableAccounts.find(a => a.account_id === accountId) || spendableAccounts[0] || null, [spendableAccounts, accountId]);
+  const totals = useMemo(() => [...new Set(accounts.map(a => a.currency_code))].map(currency => ({currency,posted:accounts.filter(a=>a.currency_code===currency).reduce((n,a)=>n+Number(a.posted_settled_remaining_minor||0),0),spendable:accounts.filter(a=>a.currency_code===currency).reduce((n,a)=>n+Number(a.spendable_verified_minor||0),0),available:accounts.filter(a=>a.currency_code===currency).reduce((n,a)=>n+Number(a.available_spendable_minor??a.spendable_verified_minor??0),0)})),[accounts]);
 
   const load = useCallback(async () => {
     if (!session?.user?.id) return;
@@ -36,113 +38,78 @@ export default function OrbitSpendableConsole({ session }) {
     try {
       const { data, error: invokeError } = await db.functions.invoke('orbit-posted-to-spendable', { body: { action: 'inspect' } });
       if (invokeError) throw invokeError;
-      if (!data || !Array.isArray(data.account_buckets)) throw new Error('Incomplete reconciliation response.');
+      if (!data || !Array.isArray(data.account_buckets)) throw new Error('The wallet returned an incomplete balance response. Please refresh or sign in again.');
       setAccounts(data.account_buckets);
-      setAccountId(current => data.account_buckets.some(a => a.account_id === current && String(a.account_status).toLowerCase() === 'active') ? current : (data.account_buckets.find(a => String(a.account_status).toLowerCase() === 'active')?.account_id || ''));
+      setAccountId(current => data.account_buckets.some(a => a.account_id === current && String(a.account_status).toLowerCase() === 'active') ? current : (data.account_buckets.find(a => a.currency_code === 'ORB' && Number(a.posted_settled_remaining_minor || 0)>0 && String(a.account_status).toLowerCase()==='active')?.account_id || data.account_buckets.find(a=>String(a.account_status).toLowerCase()==='active')?.account_id || ''));
       setLoadedAt(new Date().toISOString());
-    } catch (e) { setError(e?.message || 'Unable to load posted and spendable balances.'); }
+    } catch (e) { setError(e?.message || 'Wallet balances could not be loaded. Please refresh or sign in again.'); }
     finally { setBusy(false); }
   }, [session?.user?.id]);
-
   useEffect(() => { load(); }, [load]);
 
   async function promote(event) {
     event.preventDefault(); setError(''); setResult(null);
-    const numeric = Number(amount);
-    const amountMinor = Math.round(numeric * 100);
-    if (!selected) return setError('Choose an eligible ORBIT account.');
-    if (!Number.isFinite(numeric) || numeric <= 0 || !Number.isSafeInteger(amountMinor) || Math.abs(numeric * 100 - amountMinor) > 0.000001) return setError('Enter a positive amount with no more than two decimal places.');
-    if (!receipt.trim()) return setError('Enter the exact reference of an already-posted credit receipt.');
-    if (idempotencyKey.trim().length < 16) return setError('The idempotency key must contain at least 16 characters.');
+    const numeric=Number(amount), amountMinor=Math.round(numeric*100);
+    if(!selected) return setError('Choose an active wallet account.');
+    if(!Number.isFinite(numeric)||numeric<=0||!Number.isSafeInteger(amountMinor)||Math.abs(numeric*100-amountMinor)>0.000001) return setError('Enter a valid positive amount with up to two decimal places.');
+    if(!receipt.trim()) return setError('Enter the reference of an existing posted credit.');
+    if(amountMinor>Number(selected.posted_settled_remaining_minor||0)) return setError('This amount is greater than the posted balance available in the selected account.');
     setBusy(true);
     try {
-      const { data, error: invokeError } = await db.functions.invoke('orbit-posted-to-spendable', {
-        body: { action: 'promote', accountId: selected.account_id, amountMinor, externalReceiptRef: receipt.trim(), idempotencyKey: idempotencyKey.trim(), expectedVersion: Number(selected.bucket_version || 0) },
-        headers: { 'x-orbit-idempotency-key': idempotencyKey.trim() }
-      });
-      if (invokeError) throw new Error(invokeError.message || 'Promotion request was rejected.');
-      if (data?.promoted === false || data?.error) throw new Error(data.detail || data.error || 'Promotion was not confirmed.');
-      setResult(data); setAmount(''); setReceipt(''); setIdempotencyKey(newKey());
-      await load();
-    } catch (e) { setError(e?.message || 'Promotion was not completed.'); }
-    finally { setBusy(false); }
+      const key=newKey('ORBIT-PROMOTE-');
+      const {data,error:invokeError}=await db.functions.invoke('orbit-posted-to-spendable',{body:{action:'promote',accountId:selected.account_id,amountMinor,externalReceiptRef:receipt.trim(),idempotencyKey:key,expectedVersion:Number(selected.bucket_version||0)},headers:{'x-orbit-idempotency-key':key}});
+      if(invokeError) throw new Error(invokeError.message||'Promotion request was rejected.');
+      if(data?.promoted===false||data?.error) throw new Error(data.detail||data.error||'Promotion was not confirmed.');
+      setResult(data);setAmount('');setReceipt('');await load();
+    } catch(e){setError(e?.message||'Promotion was not completed.');}
+    finally{setBusy(false);}
   }
-
 
   async function createPayment(event) {
-    event.preventDefault(); setError(''); setPayResult(null);
-    const numeric = Number(payAmount);
-    const amountMinor = Math.round(numeric * 100);
-    if (!selected) return setError('Choose the source ORBIT account.');
-    if (!Number.isFinite(numeric) || numeric <= 0 || !Number.isSafeInteger(amountMinor) || Math.abs(numeric * 100 - amountMinor) > 0.000001) return setError('Enter a positive amount with no more than two decimal places.');
-    if (!payRecipient.trim()) return setError('Enter the recipient phone number or numeric Telegram user ID.');
-    if (payKey.trim().length < 16) return setError('The payment idempotency key must contain at least 16 characters.');
+    event.preventDefault();setError('');setPayResult(null);
+    const numeric=Number(payAmount),amountMinor=Math.round(numeric*100);
+    if(!payAccount) return setError('There is no available spendable balance in an active account.');
+    if(!Number.isFinite(numeric)||numeric<=0||!Number.isSafeInteger(amountMinor)||Math.abs(numeric*100-amountMinor)>0.000001) return setError('Enter a valid positive amount with up to two decimal places.');
+    if(amountMinor>Number(payAccount.available_spendable_minor??payAccount.spendable_verified_minor??0)) return setError('The amount exceeds the available spendable balance.');
+    if(!payRecipient.trim()) return setError('Enter the recipient details.');
     setPayBusy(true);
     try {
-      const { data, error: invokeError } = await db.functions.invoke('orbit-live-gateway', {
-        body: { action: 'pay', accountId: selected.account_id, channel: payChannel, recipientRef: payRecipient.trim(), amountMinor, idempotencyKey: payKey.trim() }
-      });
-      if (invokeError) throw new Error(invokeError.message || 'Payment intent was rejected.');
-      if (data?.error) throw new Error(data.detail || data.error);
-      setPayResult(data);
-      await load();
-    } catch (e) { setError(e?.message || 'Payment intent could not be created.'); }
-    finally { setPayBusy(false); }
+      const {data,error:invokeError}=await db.functions.invoke('orbit-live-gateway',{body:{action:'pay',accountId:payAccount.account_id,channel:payChannel,recipientRef:payRecipient.trim(),amountMinor,idempotencyKey:newKey('ORBIT-PAY-')}});
+      if(invokeError) throw new Error(invokeError.message||'Payment request was rejected.');
+      if(data?.error) throw new Error(data.detail||data.error);
+      setPayResult(data);await load();
+    }catch(e){setError(e?.message||'Payment request could not be created.');}
+    finally{setPayBusy(false);}
   }
 
-  async function cancelPayment() {
-    if (!payKey.trim()) return;
-    setPayBusy(true); setError('');
-    try {
-      const { data, error: invokeError } = await db.functions.invoke('orbit-live-gateway', {
-        body: { action: 'cancel_payment', idempotencyKey: payKey.trim(), reason: 'owner_cancelled_from_wallet' }
-      });
-      if (invokeError) throw new Error(invokeError.message || 'Payment reservation could not be released.');
-      if (data?.error) throw new Error(data.detail || data.error);
-      setPayResult(data);
-      await load();
-    } catch (e) { setError(e?.message || 'Payment reservation could not be released.'); }
-    finally { setPayBusy(false); }
-  }
-
-  if (!session?.user?.id) return <section className="card"><p>Sign in to access the settlement engine.</p></section>;
-  return (
-    <section className="orbit-asset-reserve orbit-spendable-console">
-      <div className="orac-hero"><div><span className="orac-eyebrow">ORBIT UNIVERSAL SETTLEMENT</span><h2>Posted → Spendable</h2><p>Verified wallet-bucket promotion with journal matching, replay protection and version-controlled reconciliation.</p></div><div className="orac-mark"><ArrowRightLeft size={34}/><small>ULTRA CORE</small></div></div>
-      <div className="orac-notice"><ShieldCheck size={20}/><div><b>Ledger-first release control</b><p>Only an existing posted journal credit to your active account can be promoted. This reclassifies eligible posted value; it does not create funds, verify a bank rail, or initiate an external payout.</p></div></div>
-      <div className="orac-head"><div><span className="orac-eyebrow">LIVE RECONCILIATION</span><h3>Account bucket matrix</h3></div><button type="button" onClick={load} disabled={busy}><RefreshCw size={15} className={busy ? 'orac-spin' : ''}/> Refresh</button></div>
-      {loadedAt && <p className="orac-footnote">Last synchronized: {new Date(loadedAt).toLocaleString()}</p>}
-      {error && <p className="error" role="alert">{error}</p>}
-      {busy && !accounts.length && <div className="card"><p>Loading authenticated ledger reconciliation…</p></div>}
-      <div className="orac-stat-grid">
-        <article className="card"><span className="orac-stat-label">ACTIVE ACCOUNTS</span><strong>{eligibleAccounts.length}</strong><small>Owned accounts eligible for review</small></article>
-        {currencyTotals.map(t=><article className="card" key={t.currency}><span className="orac-stat-label">{t.currency} · POSTED REMAINING</span><strong>{money(t.posted,t.currency)}</strong><small>Unpromoted posted ledger amount</small></article>)}
-        {currencyTotals.map(t=><article className="card" key={'spendable-'+t.currency}><span className="orac-stat-label">{t.currency} · SPENDABLE</span><strong>{money(t.spendable,t.currency)}</strong><small>Verified promoted allocation</small></article>)}
-      </div>
-      {accounts.length ? <div className="card" style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:620}}><thead><tr><th align="left">Account</th><th align="right">Posted remaining</th><th align="right">Spendable</th><th align="right">Reserved</th><th align="right">Available</th><th align="right">Version</th><th align="left">State</th></tr></thead><tbody>{accounts.map(a=><tr key={a.account_id} style={{borderTop:'1px solid var(--border, #526078)'}}><td style={{padding:'12px 8px'}}><b>{a.account_name || a.account_id.slice(0,8)+'…'}</b><small style={{display:'block'}}>{a.currency_code}</small></td><td align="right">{money(a.posted_settled_remaining_minor,a.currency_code)}</td><td align="right">{money(a.spendable_verified_minor,a.currency_code)}</td><td align="right">{money(a.reserved_spendable_minor,a.currency_code)}</td><td align="right">{money(a.available_spendable_minor ?? a.spendable_verified_minor,a.currency_code)}</td><td align="right">{a.bucket_version}</td><td>{a.account_status}</td></tr>)}</tbody></table></div> : <div className="card"><p>No bucket reconciliation rows are available yet. An account needs an existing posted ledger credit before it can be promoted.</p></div>}
-      <div className="orac-head"><div><span className="orac-eyebrow">OWNER-AUTHENTICATED ACTION</span><h3>Promote posted value</h3></div><LockKeyhole size={21}/></div>
-      <form className="card" onSubmit={promote} style={{display:'grid',gap:14}}>
-        <label>Destination account<select value={accountId} onChange={e=>setAccountId(e.target.value)} required style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="">Select account</option>{eligibleAccounts.map(a=><option key={a.account_id} value={a.account_id}>{a.account_name || a.account_id} · {a.currency_code}</option>)}</select></label>
-        <label>Amount ({selected?.currency_code || 'ETB'})<input inputMode="decimal" type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
-        <label>Exact posted receipt reference<input value={receipt} onChange={e=>setReceipt(e.target.value)} placeholder="Reference from an existing posted journal entry" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
-        <label>Idempotency key<input value={idempotencyKey} onChange={e=>setIdempotencyKey(e.target.value)} minLength={16} required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
-        <button type="submit" disabled={busy || !selected || !amount || !receipt.trim()}>{busy ? 'Verifying ledger…' : 'Verify & promote to spendable'}</button>
-        <small>Requests are bound to the current account version. Reusing a key with different details is rejected.</small>
-      </form>
-      <div className="orac-head"><div><span className="orac-eyebrow">SPENDABLE PAYMENT ENGINE</span><h3>Pay by phone or Telegram</h3></div><LockKeyhole size={21}/></div>
-      <form className="card" onSubmit={createPayment} style={{display:'grid',gap:14}}>
-        <label>Source ORBIT account<select value={accountId} onChange={e=>setAccountId(e.target.value)} required style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="">Select account</option>{eligibleAccounts.map(a=><option key={a.account_id} value={a.account_id}>{a.account_name || a.account_id} · {a.currency_code}</option>)}</select></label>
-        <label>Recipient channel<select value={payChannel} onChange={e=>setPayChannel(e.target.value)} style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="PHONE">Phone (+251…)</option><option value="TELEGRAM">Telegram numeric user ID</option></select></label>
-        <label>{payChannel === 'PHONE' ? 'Recipient phone' : 'Recipient Telegram user ID'}<input value={payRecipient} onChange={e=>setPayRecipient(e.target.value)} placeholder={payChannel === 'PHONE' ? '+2519…' : 'Numeric Telegram user ID'} required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
-        <label>Amount ({selected?.currency_code || 'ETB'})<input inputMode="decimal" type="number" min="0.01" step="0.01" value={payAmount} onChange={e=>setPayAmount(e.target.value)} placeholder="0.00" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
-        <label>Idempotency key<input value={payKey} onChange={e=>setPayKey(e.target.value)} minLength={16} required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
-        <button type="submit" disabled={payBusy || busy || !selected || !payAmount || !payRecipient.trim()}>{payBusy ? 'Creating payment intent…' : 'Reserve spendable for payment'}</button>
-        <small>Requires the account’s verified phone and Telegram owner link. The recipient is validated by channel format. A successful request reserves spendable value but does not debit the ledger or transfer money externally.</small>
-      </form>
-      {payResult && <div className="orac-notice"><BadgeCheck size={20}/><div><b>Payment intent: {payResult.status || payResult.payment?.status || 'RESPONSE RECEIVED'}</b><p>{JSON.stringify(payResult)}</p><button type="button" onClick={cancelPayment} disabled={payBusy || (payResult.status !== 'DRY_RUN_HELD' && payResult.payment?.status !== 'DRY_RUN_HELD')}>Release held amount</button><small>External dispatch is not active; no external payment has occurred.</small></div></div>}
-      {result && <div className="orac-notice"><BadgeCheck size={20}/><div><b>Promotion response received</b><p>{JSON.stringify(result)}</p><small>Review the refreshed reconciliation for the resulting spendable allocation.</small></div></div>}
-      <div className="orac-warning"><Activity size={19}/><p><b>External settlement remains separate.</b> This console cannot turn an internal ORBIT credit into bank cash or Telebirr value. External settlement requires a funded, authorized provider route and independently verified provider confirmation.</p></div>
-      <p className="orac-footnote">Authenticated Edge Function · Server-side journal matching · Atomic database promotion · No client-side balance writes.</p>
-    </section>
-  );
+  if(!session?.user?.id) return <section className="card"><p>Sign in to access your ORBIT wallet.</p></section>;
+  return <section className="orbit-asset-reserve orbit-spendable-console">
+    <div className="orac-hero"><div><span className="orac-eyebrow">ORBIT WALLET</span><h2>Spendable balance</h2><p>See what is posted, what is available to use, and manage your wallet in one place.</p></div><div className="orac-mark"><ArrowRightLeft size={34}/><small>WALLET</small></div></div>
+    <div className="orac-notice"><ShieldCheck size={20}/><div><b>Your wallet, clearly shown</b><p>Moving posted value to spendable only reclassifies an existing posted credit. It does not create funds or send money outside ORBIT.</p></div></div>
+    <div className="orac-head"><div><span className="orac-eyebrow">YOUR BALANCES</span><h3>Wallet overview</h3></div><button type="button" onClick={load} disabled={busy}><RefreshCw size={15} className={busy?'orac-spin':''}/> Refresh</button></div>
+    {loadedAt&&<p className="orac-footnote">Updated {new Date(loadedAt).toLocaleString()}</p>}
+    {error&&<p className="error" role="alert">{error}</p>}
+    {busy&&!accounts.length&&<div className="card"><p>Loading your wallet…</p></div>}
+    <div className="orac-stat-grid">{totals.map(t=><article className="card" key={t.currency}><span className="orac-stat-label">{t.currency} POSTED</span><strong>{money(t.posted,t.currency)}</strong><small>Not yet moved to spendable</small></article>)}{totals.map(t=><article className="card" key={'spendable-'+t.currency}><span className="orac-stat-label">{t.currency} SPENDABLE</span><strong>{money(t.spendable,t.currency)}</strong><small>Available {money(t.available,t.currency)}</small></article>)}</div>
+    <div className="orac-head"><div><span className="orac-eyebrow">WALLET ACTION</span><h3>Move posted to spendable</h3></div><LockKeyhole size={21}/></div>
+    <form className="card" onSubmit={promote} style={{display:'grid',gap:12}}>
+      <label>Wallet account<select value={accountId} onChange={e=>setAccountId(e.target.value)} required style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="">Choose account</option>{postedAccounts.map(a=><option key={a.account_id} value={a.account_id}>{a.currency_code} · {a.account_name||a.account_id.slice(0,8)} · Posted {money(a.posted_settled_remaining_minor,a.currency_code)}</option>)}</select></label>
+      <label>Amount ({selected?.currency_code||'ORB'})<input inputMode="decimal" type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Enter amount" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
+      <details><summary>Advanced receipt reference</summary><p className="orac-footnote">Required to match the amount to an existing posted credit. This is not a new deposit.</p><label>Posted receipt reference<input value={receipt} onChange={e=>setReceipt(e.target.value)} placeholder="Paste existing receipt reference" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label></details>
+      <button type="submit" disabled={busy||!selected||!amount||!receipt.trim()}>{busy?'Checking wallet…':'Move to spendable'}</button>
+    </form>
+    {result&&<div className="orac-notice"><BadgeCheck size={20}/><div><b>Wallet update confirmed</b><p>{result.amount_minor?money(result.amount_minor,selected?.currency_code):'Promotion completed'}</p></div></div>}
+    <div className="orac-head"><div><span className="orac-eyebrow">SEND</span><h3>Pay by phone or Telegram</h3></div><LockKeyhole size={21}/></div>
+    {spendableAccounts.length===0?<div className="card"><b>No spendable balance available yet</b><p>Once an eligible posted amount has been promoted, you can start a payment here. No payment will be attempted from a zero-balance account.</p></div>:<form className="card" onSubmit={createPayment} style={{display:'grid',gap:12}}>
+      <p>Using {payAccount.currency_code} spendable balance · Available {money(payAccount.available_spendable_minor??payAccount.spendable_verified_minor,payAccount.currency_code)}</p>
+      <label>Send to<select value={payChannel} onChange={e=>setPayChannel(e.target.value)} style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="PHONE">Phone number</option><option value="TELEGRAM">Telegram user ID</option></select></label>
+      <label>{payChannel==='PHONE'?'Recipient phone number':'Recipient Telegram numeric user ID'}<input value={payRecipient} onChange={e=>setPayRecipient(e.target.value)} placeholder={payChannel==='PHONE'?'+251…':'Telegram numeric ID'} required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
+      <label>Amount ({payAccount.currency_code})<input inputMode="decimal" type="number" min="0.01" step="0.01" value={payAmount} onChange={e=>setPayAmount(e.target.value)} placeholder="Enter amount" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
+      <button type="submit" disabled={payBusy||busy||!payAmount||!payRecipient.trim()}>{payBusy?'Preparing…':'Continue'}</button>
+      <small>A payment request is a reservation only. External transfer is not available until a verified payment provider is connected.</small>
+    </form>}
+    {payResult&&<div className="orac-notice"><BadgeCheck size={20}/><div><b>Payment request status: {payResult.status||payResult.payment?.status||'Received'}</b><p>This response does not confirm an external transfer.</p></div></div>}
+    <details style={{marginTop:18}}><summary>Advanced ledger details</summary><div className="card" style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:520}}><thead><tr><th align="left">Account</th><th align="right">Posted</th><th align="right">Spendable</th><th align="right">Reserved</th><th align="left">Status</th></tr></thead><tbody>{accounts.map(a=><tr key={a.account_id}><td>{a.account_name||a.account_id.slice(0,8)} · {a.currency_code}</td><td align="right">{money(a.posted_settled_remaining_minor,a.currency_code)}</td><td align="right">{money(a.spendable_verified_minor,a.currency_code)}</td><td align="right">{money(a.reserved_spendable_minor,a.currency_code)}</td><td>{a.account_status}</td></tr>)}</tbody></table></div></details>
+    <p className="orac-footnote">Your wallet is protected by authenticated sessions, receipt matching and duplicate-request protection.</p>
+  </section>;
 }
