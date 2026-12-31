@@ -20,6 +20,7 @@ const PhonePayments = lazy(() => import('./PhonePayments.jsx'));
 const PhoneAddress = lazy(() => import('./PhoneAddress.jsx'));
 const OrbitExchange = lazy(() => import('./OrbitExchange.jsx'));
 const OrbitTelegramWallet = lazy(() => import('./OrbitTelegramWalletRoute.jsx'));
+const OrbitSelfConnectors = lazy(() => import('./OrbitSelfConnectorsRoute.jsx'));
 const OrbitJettonTestnet = lazy(() => import('./OrbitJettonTestnetRoute.jsx'));
 const OrbitMerchantReview = lazy(() => import('./OrbitMerchantReview.jsx'));
 const OrbitAssetReserveCenter = lazy(() => import('./OrbitAssetReserveCenter.jsx'));
@@ -36,6 +37,7 @@ const NAV = [
   { label: 'Prosperity', icon: Handshake },
   { label: 'Transfers', icon: ArrowLeftRight },
   { label: 'External Transfer', icon: Globe2 },
+  { label: 'Self Connectors', icon: Wallet },
   { label: 'ORBIT-X1', icon: ShieldCheck },
   { label: 'ETB Payments', icon: Banknote },
   { label: 'Exchange', icon: RefreshCw },
@@ -128,6 +130,7 @@ export default function App() {
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
         {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening legacy ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
         {tab === 'External Transfer' && <Suspense fallback={<p className="loading-panel">Checking external network routes…</p>}><OrbitExternalTransfers /></Suspense>}
+        {tab === 'Self Connectors' && <Suspense fallback={<p className="loading-panel">Opening self connectors…</p>}><OrbitSelfConnectors /></Suspense>}
         {tab === 'ORBIT-X1' && <Suspense fallback={<p className="loading-panel">Opening ORBIT-X1 protocol…</p>}><OrbitX1 /></Suspense>}
         {tab === 'ETB Payments' && <Suspense fallback={<p className="loading-panel">Opening ETB payment workspace…</p>}><OrbitEtbTransfers /></Suspense>}
         {tab === 'Exchange' && <Suspense fallback={<p className="loading-panel">Opening exchange desk…</p>}><OrbitExchange /></Suspense>}
