@@ -16,7 +16,7 @@ function formatAmount(value, code) {
 export default function OrbitUltraConverter() {
   const [orbAmount, setOrbAmount] = useState('1');
   const [destination, setDestination] = useState('TON');
-  const [rate, setRate] = useState('0.005');
+  const [rate, setRate] = useState('');
   const [wallet, setWallet] = useState('');
   const [review, setReview] = useState(false);
 
@@ -55,7 +55,7 @@ export default function OrbitUltraConverter() {
         <div className="ou-input-row"><input id="ou-orb-amount" type="number" min="0" step="any" inputMode="decimal" value={orbAmount} onChange={event => { setOrbAmount(event.target.value); setReview(false); }} required/><span className="ou-unit">ORB</span></div>
 
         <label htmlFor="ou-destination">Destination currency / asset</label>
-        <select id="ou-destination" value={destination} onChange={event => { setDestination(event.target.value); setReview(false); }}>
+        <select id="ou-destination" value={destination} onChange={event => { setDestination(event.target.value); setRate(''); setReview(false); }}>
           {DESTINATIONS.map(item => <option value={item.code} key={item.code}>{item.code} — {item.name}</option>)}
         </select>
 
