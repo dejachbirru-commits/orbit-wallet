@@ -35,18 +35,15 @@ Deno.serve(async(req:Request)=>{
   const token=parts[1].slice(5),otpSecret=Deno.env.get("ORBIT_OTP_SECRET")||"";
   if(!otpSecret)return out(503,{error:"otp_secret_not_configured"},origin);
   const hash=await mac(otpSecret,token);
-  const {data:ch,error:ce}=await admin.from("orbit_wallet_link_challenges").select("id,link_id,owner_id,expires_at,consumed_at").eq("telegram_code_hash",hash).is("consumed_at",null).maybeSingle();
+  const {data:ch,error:ce}=await admin.from("orbit_wallet_link_challenges").select("id,link_id,owner_id,expires_at,consumed_at").eq("telegram_code_hash",hash).is("consumed_at",null).order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(ce||!ch||new Date(ch.expires_at).getTime()<=Date.now())return out(403,{error:"telegram_link_token_invalid_or_expired"},origin);
   const {data:link,error:le}=await admin.from("orbit_wallet_links").select("id,phone_e164").eq("id",ch.link_id).eq("owner_id",ch.owner_id).maybeSingle();
   if(le||!link)return out(403,{error:"wallet_link_not_found"},origin);
   const contact=((msg.contact||{}) as Record<string,unknown>).phone_number;
   if(typeof contact==="string"){let normalizedContact="";try{normalizedContact=phone(contact)}catch{return out(403,{error:"telegram_contact_invalid"},origin)}if(normalizedContact!==link.phone_e164)return out(403,{error:"telegram_contact_mismatch"},origin)}
-  const now=new Date().toISOString();
-  const {error:ue}=await admin.from("orbit_wallet_links").update({telegram_user_id:Number(tg),telegram_verified_at:now,updated_at:now}).eq("id",link.id).eq("owner_id",ch.owner_id);
-  if(ue)return out(500,{error:"telegram_link_update_failed"},origin);
-  const {data:updated}=await admin.from("orbit_wallet_links").select("phone_verified_at,telegram_verified_at").eq("id",link.id).maybeSingle();
-  if(updated?.phone_verified_at&&updated?.telegram_verified_at)await admin.from("orbit_wallet_links").update({status:"VERIFIED",verified_at:now}).eq("id",link.id);
-  await admin.from("orbit_wallet_link_challenges").update({consumed_at:now}).eq("id",ch.id);
+  const {data:consumed,error:consumeError}=await admin.rpc("orbit_consume_wallet_link_telegram_token",{p_owner_id:ch.owner_id,p_token_hash:hash,p_telegram_user_id:Number(tg)});
+  if(consumeError)return out(500,{error:"telegram_link_atomic_consume_failed"},origin);
+  if(!consumed?.ok)return out(403,{error:consumed?.reason||"telegram_link_token_invalid_or_expired"},origin);
   return out(200,{status:"TELEGRAM_VERIFIED",account_link_id:link.id},origin);
  }
  const auth=req.headers.get("Authorization")||"",jwt=auth.startsWith("Bearer ")?auth.slice(7):"";
@@ -87,14 +84,10 @@ Deno.serve(async(req:Request)=>{
  if(action==="confirm_phone"){
   const linkId=body.linkId,otp=body.otp,otpSecret=Deno.env.get("ORBIT_OTP_SECRET")||"";
   if(typeof linkId!=="string"||typeof otp!=="string"||!/^\d{6}$/.test(otp)||!otpSecret)return out(400,{error:"invalid_confirmation"},origin);
-  const {data:ch,error}=await admin.from("orbit_wallet_link_challenges").select("id,owner_id,link_id,phone_code_hash,attempts,expires_at,consumed_at").eq("link_id",linkId).eq("owner_id",owner).is("consumed_at",null).order("created_at",{ascending:false}).limit(1).maybeSingle();
-  if(error||!ch||new Date(ch.expires_at).getTime()<=Date.now()||ch.attempts>=5)return out(403,{error:"challenge_missing_expired_or_locked"},origin);
   const expected=await mac(otpSecret,owner+":"+linkId+":"+otp);
-  if(!safeEqual(ch.phone_code_hash,expected)){await admin.from("orbit_wallet_link_challenges").update({attempts:ch.attempts+1}).eq("id",ch.id);return out(403,{error:"invalid_otp"},origin);}
-  const {error:ue}=await admin.from("orbit_wallet_links").update({phone_verified_at:now,updated_at:now}).eq("id",linkId).eq("owner_id",owner);
-  if(ue)return out(500,{error:"phone_verification_update_failed"},origin);
-  const {data:link}=await admin.from("orbit_wallet_links").select("phone_verified_at,telegram_verified_at").eq("id",linkId).maybeSingle();
-  if(link?.phone_verified_at&&link?.telegram_verified_at)await admin.from("orbit_wallet_links").update({status:"VERIFIED",verified_at:now}).eq("id",linkId);
+  const {data:result,error}=await admin.rpc("orbit_consume_wallet_link_phone_otp",{p_owner_id:owner,p_link_id:linkId,p_expected_hash:expected});
+  if(error)return out(500,{error:"phone_otp_atomic_consume_failed"},origin);
+  if(!result?.ok)return out(403,{error:result?.reason||"invalid_otp"},origin);
   return out(200,{status:"PHONE_VERIFIED",link_id:linkId},origin);
  }
  if(action==="allocate_spendable"){
