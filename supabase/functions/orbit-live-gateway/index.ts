@@ -19,7 +19,6 @@ Deno.serve(async(req:Request)=>{
  let body:Record<string,unknown>;
  try{const raw=await req.text();if(raw.length>12000) return out(413,{error:"payload_too_large"},origin);body=JSON.parse(raw);if(!body||Array.isArray(body)||typeof body!=="object")throw 0;}catch{return out(400,{error:"invalid_json"},origin);}
  const action=body.action ?? (body.message || body.edited_message ? "telegram_webhook" : undefined);
- // Telegram's webhook is authenticated by its dedicated secret header, never by caller-supplied identity fields.
  if(action==="telegram_webhook"){
   const secret=Deno.env.get("ORBIT_TELEGRAM_WEBHOOK_SECRET")||"";
   const supplied=req.headers.get("X-Telegram-Bot-Api-Secret-Token")||"";
@@ -96,7 +95,7 @@ Deno.serve(async(req:Request)=>{
  }
  if(action==="confirm_phone"){
   const linkId=body.linkId,otp=body.otp,otpSecret=Deno.env.get("ORBIT_OTP_SECRET")||"";
-  if(typeof linkId!=="string"||typeof otp!=="string"||!/^\d{6}$/.test(otp)||!otpSecret)return out(400,{error:"invalid_confirmation"},origin);
+  if(typeof linkId!=="string"||typeof otp!=="string"||!/^d{6}$/.test(otp)||!otpSecret)return out(400,{error:"invalid_confirmation"},origin);
   const expected=await mac(otpSecret,owner+":"+linkId+":"+otp);
   const {data:result,error}=await admin.rpc("orbit_consume_wallet_link_phone_otp",{p_owner_id:owner,p_link_id:linkId,p_expected_hash:expected});
   if(error)return out(500,{error:"phone_otp_atomic_consume_failed"},origin);
@@ -112,8 +111,46 @@ Deno.serve(async(req:Request)=>{
   if(error)return out(409,{error:"posted_to_spendable_allocation_denied",detail:error.message},origin);
   return out(200,{allocation:data,external_settlement:false,ledger_entry_unchanged:true},origin);
  }
- if(action==="debit"){
+ if(action==="pay"){
+  const account=body.accountId,channel=typeof body.channel==="string"?body.channel.toUpperCase():"",rawRecipient=body.recipientRef;
+  const amount=body.amountMinor,key=req.headers.get("Idempotency-Key")||body.idempotencyKey;
+  if(typeof account!=="string"||!["PHONE","TELEGRAM"].includes(channel)||typeof rawRecipient!=="string"||
+     typeof amount!=="number"||!Number.isSafeInteger(amount)||amount<=0||
+     typeof key!=="string"||key.length<16||key.length>128)
+    return out(400,{error:"invalid_payment_intent",expected:"accountId, channel, recipientRef, positive integer amountMinor, idempotencyKey"},origin);
+  let recipient="";
+  if(channel==="PHONE"){
+   try{recipient=phone(rawRecipient)}catch{return out(400,{error:"invalid_ethiopian_phone_recipient"},origin)}
+  }else{
+   const raw=rawRecipient.trim();
+   if(raw.startsWith("@")||!/^[1-9][0-9]{0,19}$/.test(raw))return out(400,{error:"telegram_numeric_user_id_required"},origin);
+   recipient=raw;
+  }
+  const {data,error}=await admin.rpc("orbit_create_spendable_payment_intent",{
+   p_owner_id:owner,p_account_id:account,p_idempotency_key:key,p_channel:channel,
+   p_recipient_norm:recipient,p_amount_minor:amount
+  });
+  if(error){
+   const msg=error.message||"payment_intent_rejected";
+   const status=msg.includes("insufficient_available_spendable")?409:
+    msg.includes("verified_owner_phone_and_telegram_link_required")?403:
+    msg.includes("idempotency_conflict")?409:400;
+   return out(status,{error:"payment_intent_rejected",detail:msg,balance_debited:false,external_settlement:false},origin);
+  }
+  return out(202,{...data,balance_debited:false,external_settlement:false,
+    dispatch_status:"NOT_DISPATCHED",message:"Spendable funds are reserved for this payment intent. No ledger debit or external transfer has occurred."},origin);
+ }
+ if(action==="cancel_payment"){
+  const key=req.headers.get("Idempotency-Key")||body.idempotencyKey;
+  if(typeof key!=="string"||key.length<16||key.length>128)return out(400,{error:"valid_idempotency_key_required"},origin);
+  const {data,error}=await admin.rpc("orbit_release_spendable_payment_intent",{
+   p_owner_id:owner,p_idempotency_key:key,p_reason:typeof body.reason==="string"?body.reason.slice(0,300):"owner_cancelled"
+  });
+  if(error)return out(409,{error:"payment_release_rejected",detail:error.message},origin);
+  return out(200,{...data,balance_debited:false,external_settlement:false},origin);
+ }
+ if(action==="debit"||action==="dispatch_payment"){
   return out(503,{error:"external_settlement_route_not_configured",debit_executed:false,ledger_posted:false,external_settlement:false},origin);
  }
- return out(400,{error:"unsupported_action",supported:["inspect","start_link","confirm_phone","telegram_webhook","allocate_spendable","debit"]},origin);
+ return out(400,{error:"unsupported_action",supported:["inspect","start_link","confirm_phone","telegram_webhook","allocate_spendable","pay","cancel_payment","debit"]},origin);
 });
