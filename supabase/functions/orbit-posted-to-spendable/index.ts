@@ -21,7 +21,7 @@ Deno.serve(async (req: Request) => {
 
   if (body.action === "inspect") {
     const { data, error } = await admin.from("orbit_wallet_bucket_reconciliation_v")
-      .select("account_id,owner_id,currency_code,account_status,posted_ledger_balance_minor,spendable_verified_minor,posted_settled_remaining_minor,bucket_version")
+      .select("account_id,owner_id,currency_code,account_status,posted_ledger_balance_minor,spendable_verified_minor,posted_settled_remaining_minor,bucket_version,reserved_spendable_minor,available_spendable_minor")
       .eq("owner_id", userData.user.id).order("account_id", { ascending: true });
     if (error) return reply(503, { error: "reconciliation_unavailable" });
     return reply(200, {
