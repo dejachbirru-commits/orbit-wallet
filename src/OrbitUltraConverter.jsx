@@ -13,7 +13,7 @@ export default function OrbitUltraConverter() {
   const [amount, setAmount] = useState('1');
   const [asset, setAsset] = useState('TON');
   const [rate, setRate] = useState('');
-  const [showRate, setShowRate] = useState(false);
+  const [showRate, setShowRate] = useState(true);
   const [calculated, setCalculated] = useState(false);
   const [copied, setCopied] = useState(false);
   const n = Number(amount);
@@ -65,7 +65,7 @@ export default function OrbitUltraConverter() {
           </div>
 
           <button type="button" className="ous-advanced" onClick={() => setShowRate(v => !v)} aria-expanded={showRate}>
-            <span><ChevronDown size={17}/> Enter an agreed exchange rate <small>(optional)</small></span>
+            <span><ChevronDown size={17}/> Exchange rate <small>(required to calculate)</small></span>
             <CircleHelp size={17}/>
           </button>
           {showRate && <div className="ous-rate-panel">
