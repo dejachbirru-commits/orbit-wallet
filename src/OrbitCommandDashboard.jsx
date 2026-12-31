@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { Activity, ArrowDownToLine, ArrowLeftToRight, ArrowLeftRight, ArrowUpRight, Bell, Bitcoin, Blocks, ChartNoAxesCombined, CircleDollarSign, Command, Compass, Cpu, CreditCard, Globe2, Landmark, Layers3, Orbit, RefreshCw, Search, ShieldCheck, Sparkles, Store, Wallet, X } from 'lucide-react';
+import { Activity, ArrowDownToLine, ArrowLeftRight, ArrowUpRight, Bell, Bitcoin, Blocks, ChartNoAxesCombined, CircleDollarSign, Command, Compass, Cpu, CreditCard, Globe2, Landmark, Layers3, Orbit, RefreshCw, Search, ShieldCheck, Sparkles, Store, Wallet, X } from 'lucide-react';
 import './OrbitCommandDashboard.css';
 
 const db=createClient(import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgymszoif.supabase.co',import.meta.env.VITE_SUPABASE_ANON_KEY||'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
