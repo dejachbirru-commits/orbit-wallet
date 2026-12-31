@@ -74,11 +74,15 @@ Deno.serve(async(req:Request)=>{
   if(existing){linkId=existing.id;const {error}=await admin.from("orbit_wallet_links").update({phone_e164:normalized,status:"PENDING",phone_verified_at:null,telegram_verified_at:null,verified_at:null,telegram_user_id:null,updated_at:now}).eq("id",linkId).eq("owner_id",owner);if(error)return out(409,{error:"link_update_failed"},origin);}
   else{const {data,error}=await admin.from("orbit_wallet_links").insert({owner_id:owner,account_id:account,phone_e164:normalized,status:"PENDING",direction_policy:"ORBIT_DEBIT_ONLY"}).select("id").single();if(error)return out(409,{error:"link_create_failed",detail:error.message},origin);linkId=data.id;}
   const expires=new Date(Date.now()+10*60*1000).toISOString();
+  const {error:staleError}=await admin.from("orbit_wallet_link_challenges").update({consumed_at:now}).eq("link_id",linkId).eq("owner_id",owner).is("consumed_at",null);
+  if(staleError)return out(500,{error:"previous_challenge_retirement_failed"},origin);
   const {error:ce}=await admin.from("orbit_wallet_link_challenges").insert({link_id:linkId,owner_id:owner,phone_code_hash:await mac(otpSecret,owner+":"+linkId+":"+otp),telegram_code_hash:await mac(otpSecret,token),attempts:0,expires_at:expires});
   if(ce)return out(500,{error:"challenge_create_failed"},origin);
   const smsBody={to:normalized,sender:Deno.env.get("ORBIT_SMS_SENDER_ID")||"ORBIT",message:"Your ORBIT verification code is "+otp+". Expires in 10 minutes."};
-  const sms=await fetch(smsUrl,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+smsKey},body:JSON.stringify(smsBody)});
-  if(!sms.ok)return out(502,{error:"sms_provider_rejected_request",provider_http_status:sms.status,link_status:"PENDING"},origin);
+  let sms:Response;
+  try{sms=await fetch(smsUrl,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+smsKey},body:JSON.stringify(smsBody),signal:AbortSignal.timeout(12000)});}
+  catch{await admin.from("orbit_wallet_link_challenges").update({consumed_at:new Date().toISOString()}).eq("link_id",linkId).eq("owner_id",owner).is("consumed_at",null);await admin.from("orbit_wallet_links").update({status:"REVOKED",updated_at:new Date().toISOString()}).eq("id",linkId).eq("owner_id",owner);return out(502,{error:"sms_provider_delivery_unknown",link_status:"REVOKED"},origin);}
+  if(!sms.ok){await admin.from("orbit_wallet_link_challenges").update({consumed_at:new Date().toISOString()}).eq("link_id",linkId).eq("owner_id",owner).is("consumed_at",null);await admin.from("orbit_wallet_links").update({status:"REVOKED",updated_at:new Date().toISOString()}).eq("id",linkId).eq("owner_id",owner);return out(502,{error:"sms_provider_rejected_request",provider_http_status:sms.status,link_status:"REVOKED"},origin);}
   return out(200,{status:"PENDING",link_id:linkId,phone:normalized,telegram_deep_link:"https://t.me/"+bot+"?start=link_"+token,expires_at:expires},origin);
  }
  if(action==="confirm_phone"){
