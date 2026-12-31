@@ -116,8 +116,17 @@ export default function App() {
     <OrbitAuthGate title="Welcome to ORBIT" description="Sign in or create your ORBIT member account to access the wallet, accounts, marketplace and transfers." onAuthenticated={setSession} />
   </div>;
 
+  const matchesMenu = (label) => label.toLowerCase().includes(menuQuery.trim().toLowerCase());
   return (
-    <div className="layout">
+    <div className="layout orbit-cosmos-layout">
+      <aside className="orbit-side-rail" aria-label="ORBIT navigation">
+        <div className="orbit-rail-brand"><span>∞</span><div><b>ORBIT</b><small>UNIVERSAL NETWORK</small></div></div>
+        <div className="orbit-rail-search"><Search size={16}/><input aria-label="Search ORBIT services" placeholder="Find a service…" value={menuQuery} onChange={e => setMenuQuery(e.target.value)}/></div>
+        <nav className="orbit-rail-nav">
+          {NAV_GROUPS.map(group => <section key={group.title}><small>{group.title}</small>{NAV.filter(item => group.items.includes(item.label) && matchesMenu(item.label)).map(({label,icon:Icon}) => <button key={label} className={tab===label?'active':''} onClick={()=>openTab(label)}><Icon size={17}/><span>{label}</span></button>)}</section>)}
+        </nav>
+        <div className="orbit-rail-foot"><Sparkles size={15}/> One network. Many possibilities.</div>
+      </aside>
       <main>
         <header className="orbit-app-header"><div><small>ORBIT WALLET</small><h1>{tab === 'Transfers' ? 'Send & transfer' : tab === 'ORBIT Ledger' ? 'Activity' : tab}</h1></div><button type="button" className="orbit-global-signout" onClick={signOut}>Sign out</button></header>
         {notice && <p className="notice" role="status">{notice}</p>}
