@@ -5,6 +5,7 @@ import './OrbitCommandDashboard.css';
 
 const db=createClient(import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgymszoif.supabase.co',import.meta.env.VITE_SUPABASE_ANON_KEY||'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const fmt=n=>{const v=typeof n==='bigint'?n:BigInt(n||0);const neg=v<0n?-v:v;return (v<0n?'-':'')+(neg/100n).toLocaleString()+'.'+String(neg%100n).padStart(2,'0')};
+const fmtCompact=n=>{const v=Number(n||0)/100;const abs=Math.abs(v);const unit=abs>=1e12?['T',1e12]:abs>=1e9?['B',1e9]:abs>=1e6?['M',1e6]:null;return unit?(v/unit[1]).toLocaleString(undefined,{maximumFractionDigits:2})+unit[0]:v.toLocaleString(undefined,{maximumFractionDigits:2})};
 const quick=[['Send','Transfers',ArrowUpRight],['Receive','Receive',ArrowDownToLine],['Exchange','Exchange',ArrowLeftRight],['Activity','ORBIT Ledger',Activity]];
 const groups=[
  {name:'WALLET & VALUE',items:[['Accounts','Accounts',Wallet],['Send & transfer','Transfers',ArrowUpRight],['Receive','Receive',ArrowDownToLine],['Exchange','Exchange',ArrowLeftRight],['ULTRA Converter','ULTRA Converter',Sparkles],['External transfer','External Transfer',Globe2],['Self Connectors','Self Connectors',Blocks]]},
@@ -32,11 +33,13 @@ export default function OrbitCommandDashboard({session,onNavigate}){
  return <main className="ocd-shell">
   <header className="ocd-top"><div className="ocd-brand"><div className="ocd-brand-mark">∞</div><div><b>ORBIT</b><small>UNIVERSAL FREEDOM NETWORK</small></div></div><nav className="ocd-top-links"><button onClick={()=>go('Home')}>Command</button><button onClick={()=>go('Accounts')}>Wallet</button><button onClick={()=>go('Exchange')}>Markets</button><button onClick={()=>go('ORBIT Ledger')}>Activity</button></nav><div className="ocd-top-actions"><button aria-label="Refresh balances" onClick={load}><RefreshCw size={17}/></button><button aria-label="Open all services" className="ocd-menu-trigger" onClick={()=>setMenu(true)}><Command size={17}/> <span>All services</span></button></div></header>
   <section className="ocd-welcome"><div><span className="ocd-eyebrow"><span/> SECURE NETWORK ONLINE</span><h1>Financial <em>Command</em> Centre</h1><p>One intelligent space to see your ORBIT accounts, navigate services and manage value.</p></div><div className="ocd-welcome-right"><span>MEMBER SESSION</span><b>{session?.user?.email||'Authenticated member'}</b><small><ShieldCheck size={13}/> Session authenticated</small></div></section>
-  <section className="ocd-metrics">
-   <article className="ocd-metric metric-orb"><div><span>POSTED ORB BALANCE</span><Orbit size={20}/></div><strong>{busy?'—':error?'Unavailable':bucketError?fmt(orb):fmt(orbPostedRemaining)} <small>ORB</small></strong><p>Personal active accounts · unpromoted posted ledger</p></article>
-   <article className="ocd-metric metric-orb"><div><span>SPENDABLE ORB BALANCE</span><Wallet size={20}/></div><strong>{busy?'—':bucketError?'Unavailable':fmt(orbSpendable)} <small>ORB</small></strong><p>Verified spendable · reserved {fmt(orbReserved)} ORB</p></article>
-   <article className="ocd-metric metric-etb"><div><span>POSTED ETB BALANCE</span><Landmark size={20}/></div><strong>{busy?'—':error?'Unavailable':fmt(etb)} <small>ETB</small></strong><p>Spendable ETB recorded in your ledger</p></article>
-   <article className="ocd-metric metric-accounts"><div><span>ACTIVE ACCOUNTS</span><Wallet size={20}/></div><strong>{busy?'—':error?'—':personal.length.toLocaleString()}</strong><p>Personal active ledger accounts</p></article>
+  <section className="ocd-wallet-home">
+   <div className="ocd-wallet-home-title"><span className="ocd-eyebrow">YOUR FINANCIAL SPACE</span><h2>ORBIT Wallet</h2></div>
+   <div className="ocd-wallet-balance-grid">
+    <article className="ocd-wallet-balance-card ocd-wallet-posted"><span>POSTED ORB</span><strong>{busy?'—':bucketError?'Unavailable':fmtCompact(orbPostedRemaining)}</strong><small>ORB · posted balance</small></article>
+    <article className="ocd-wallet-balance-card ocd-wallet-spendable"><span>SPENDABLE ORB</span><strong>{busy?'—':bucketError?'Unavailable':fmtCompact(orbSpendable)}</strong><small>ORB · verified spendable</small></article>
+   </div>
+   {bucketError&&<p className="ocd-wallet-balance-error" role="status">Live wallet balances could not be loaded. Refresh to retry.</p>}
   </section>
   {error&&<div className="ocd-error" role="alert">{error}<button onClick={load}>Retry</button></div>}
   {bucketError&&<div className="ocd-error" role="status">{bucketError}. Open Posted → Spendable to inspect live reconciliation. <button onClick={()=>go('Posted → Spendable')}>Open wallet buckets</button></div>}
