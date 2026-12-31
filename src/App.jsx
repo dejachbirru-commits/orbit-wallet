@@ -7,10 +7,7 @@ import { Globe2, Wallet, Handshake, ArrowLeftRight, ArrowDownToLine, CreditCard,
 
 const OrbitLedger = lazy(() => import('./OrbitLedger.jsx'));
 const OrbitLiveMarket = lazy(() => import('./OrbitLiveMarket.jsx'));
-const OrbitRevenueEngine = lazy(() => import('./OrbitRevenueEngine.jsx'));
-const OrbitAdvertisingConnectHub = lazy(() => import('./OrbitAdvertisingConnectHub.jsx'));
 const OrbitSecurityCenter = lazy(() => import('./OrbitSecurityCenter.jsx'));
-const OrbitTrustEngine = lazy(() => import('./OrbitTrustEngine.jsx'));
 const OrbitConnect = lazy(() => import('./OrbitConnect.jsx'));
 const OrbitInternal = lazy(() => import('./OrbitInternal.jsx'));
 const OrbitTransfers = lazy(() => import('./OrbitTransfers.jsx'));
@@ -23,55 +20,46 @@ const PhoneAddress = lazy(() => import('./PhoneAddress.jsx'));
 const OrbitExchange = lazy(() => import('./OrbitExchange.jsx'));
 const OrbitTelegramWallet = lazy(() => import('./OrbitTelegramWalletRoute.jsx'));
 const OrbitSelfConnectors = lazy(() => import('./OrbitSelfConnectorsRoute.jsx'));
-const OrbitJettonTestnet = lazy(() => import('./OrbitJettonTestnetRoute.jsx'));
 const OrbitMerchantReview = lazy(() => import('./OrbitMerchantReview.jsx'));
 const OrbitAssetReserveCenter = lazy(() => import('./OrbitAssetReserveCenter.jsx'));
 const OrbitRedemption = lazy(() => import('./OrbitRedemption.jsx'));
 const OrbitEtbTransfers = lazy(() => import('./OrbitEtbTransfers.jsx'));
-const OrbitMonetaryEngine = lazy(() => import('./OrbitMonetaryEngine.jsx'));
-const OrbitUltraConverter = lazy(() => import('./OrbitUltraConverter.jsx'));
 const OrbitSpendableConsole = lazy(() => import('./OrbitSpendableConsole.jsx'));
 
 const NAV = [
   { label: 'Home', icon: Globe2 },
   { label: 'Accounts', icon: Wallet },
+  { label: 'ORBIT Ledger', icon: Landmark },
+  { label: 'Transfers', icon: ArrowLeftRight },
+  { label: 'Receive', icon: ArrowDownToLine },
+  { label: 'Exchange', icon: RefreshCw },
+  { label: 'Move to Spendable', icon: ArrowLeftRight },
+  { label: 'ETB Payments', icon: Banknote },
+  { label: 'Redemption', icon: Banknote },
+  { label: 'Phone payments', icon: CreditCard },
+  { label: 'Phone address', icon: CreditCard },
+  { label: 'Telegram Wallet', icon: Wallet },
+  { label: 'Payments', icon: CreditCard },
+  { label: 'External Transfer', icon: Globe2 },
+  { label: 'Self Connectors', icon: Wallet },
   { label: 'Market', icon: Store },
   { label: 'Global commerce', icon: Globe2 },
   { label: 'Prosperity', icon: Handshake },
-  { label: 'Transfers', icon: ArrowLeftRight },
-  { label: 'External Transfer', icon: Globe2 },
-  { label: 'Self Connectors', icon: Wallet },
-  { label: 'ORBIT-X1', icon: ShieldCheck },
-  { label: 'ETB Payments', icon: Banknote },
-  { label: 'Exchange', icon: RefreshCw },
-  { label: 'Redemption', icon: Banknote },
-  { label: 'Move to Spendable', icon: ArrowLeftRight },
-  { label: 'Receive', icon: ArrowDownToLine },
-  { label: 'Payments', icon: CreditCard },
-  { label: 'Phone payments', icon: RefreshCw },
-  { label: 'Phone address', icon: CreditCard },
   { label: 'Messages', icon: Globe2 },
   { label: 'Lending', icon: Handshake },
   { label: 'Approvals', icon: ShieldCheck },
   { label: 'Merchant Review', icon: ShieldCheck },
-  { label: 'ORBIT Ledger', icon: Landmark },
+  { label: 'ORBIT-X1', icon: ShieldCheck },
   { label: 'Asset & Reserves', icon: Building2 },
-  { label: 'Monetary Engine', icon: Landmark },
-  { label: 'ULTRA Converter', icon: ArrowLeftRight },
-  { label: 'Revenue Engine', icon: Landmark },
-  { label: 'Ad Connect Hub', icon: Megaphone },
-  { label: 'Security', icon: ShieldCheck },
-  { label: 'Trust Engine', icon: ShieldCheck },
-  { label: 'Telegram Wallet', icon: Wallet },
-  { label: 'ORB Testnet', icon: ShieldCheck }
+  { label: 'Security', icon: ShieldCheck }
 ];
 const MOBILE_PRIMARY = ['Home', 'Accounts', 'Transfers', 'ORBIT Ledger'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
 const NAV_GROUPS = [
-  { title: 'YOUR ORBIT', items: ['Home', 'Accounts', 'ORBIT Ledger'] },
-  { title: 'MOVE VALUE', items: ['Transfers', 'External Transfer', 'Self Connectors', 'ETB Payments', 'Exchange', 'Redemption', 'Move to Spendable', 'Receive', 'Payments', 'Phone payments', 'Phone address', 'Telegram Wallet'] },
-  { title: 'WORLD & COMMUNITY', items: ['Market', 'Global commerce', 'Prosperity', 'Messages', 'Lending', 'Approvals', 'Merchant Review'] },
-  { title: 'INTELLIGENCE & CONTROL', items: ['ULTRA Converter', 'ORBIT-X1', 'Monetary Engine', 'Asset & Reserves', 'Revenue Engine', 'Ad Connect Hub', 'Security', 'Trust Engine', 'ORB Testnet'] }
+  { title: 'YOUR WALLET', items: ['Home', 'Accounts', 'ORBIT Ledger'] },
+  { title: 'SEND, RECEIVE & CONVERT', items: ['Transfers', 'Receive', 'Exchange', 'Move to Spendable', 'ETB Payments', 'Redemption', 'Phone payments', 'Phone address', 'Telegram Wallet', 'Payments', 'External Transfer', 'Self Connectors'] },
+  { title: 'MARKET & COMMUNITY', items: ['Market', 'Global commerce', 'Prosperity', 'Messages', 'Lending', 'Approvals', 'Merchant Review'] },
+  { title: 'SECURITY & ASSETS', items: ['ORBIT-X1', 'Asset & Reserves', 'Security'] }
 ];
 const authClient = createClient(
   import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co',
@@ -139,13 +127,8 @@ export default function App() {
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'Asset & Reserves' && <Suspense fallback={<p className="loading-panel">Opening asset and reserve centre…</p>}><OrbitAssetReserveCenter session={session} /></Suspense>}
-        {tab === 'Monetary Engine' && <Suspense fallback={<p className="loading-panel">Opening monetary engine…</p>}><OrbitMonetaryEngine session={session} /></Suspense>}
-        {tab === 'ULTRA Converter' && <Suspense fallback={<p className="loading-panel">Opening ULTRA converter…</p>}><OrbitUltraConverter onNavigate={openTab} /></Suspense>}
         {tab === 'Move to Spendable' && <Suspense fallback={<p className="loading-panel">Opening settlement engine…</p>}><OrbitSpendableConsole session={session} /></Suspense>}
-        {tab === 'Revenue Engine' && <Suspense fallback={<p className="loading-panel">Opening private revenue console…</p>}><OrbitRevenueEngine session={session} /></Suspense>}
-        {tab === 'Ad Connect Hub' && <Suspense fallback={<p className="loading-panel">Opening advertising connection hub…</p>}><OrbitAdvertisingConnectHub /></Suspense>}
         {tab === 'Security' && <Suspense fallback={<p className="loading-panel">Opening security centre…</p>}><OrbitSecurityCenter session={session} /></Suspense>}
-        {tab === 'Trust Engine' && <Suspense fallback={<p className="loading-panel">Starting adaptive trust checks…</p>}><OrbitTrustEngine session={session} /></Suspense>}
         {tab === 'Prosperity' && <Suspense fallback={<p className="loading-panel">Opening community prosperity hub…</p>}><OrbitInternal tab="Aid" /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Connecting to live market feeds…</p>}><OrbitLiveMarket onNavigate={openTab} /></Suspense>}
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
@@ -157,7 +140,6 @@ export default function App() {
         {tab === 'Exchange' && <Suspense fallback={<p className="loading-panel">Opening exchange desk…</p>}><OrbitExchange /></Suspense>}
         {tab === 'Redemption' && <Suspense fallback={<p className="loading-panel">Opening redemption desk…</p>}><OrbitRedemption /></Suspense>}
         {tab === 'Telegram Wallet' && <Suspense fallback={<p className="loading-panel">Opening TON wallet connection…</p>}><OrbitTelegramWallet /></Suspense>}
-        {tab === 'ORB Testnet' && <Suspense fallback={<p className="loading-panel">Opening ORB Testnet launch console…</p>}><OrbitJettonTestnet /></Suspense>}
         {tab === 'Receive' && <Suspense fallback={<p className="loading-panel">Opening receiving workspace…</p>}><OrbitInternal tab="Receive" /></Suspense>}
         {tab === 'Payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><ChapaPayments /></Suspense>}
         {tab === 'Phone payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><PhonePayments /></Suspense>}
