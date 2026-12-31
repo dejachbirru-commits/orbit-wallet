@@ -1,0 +1,113 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+
+const ORIGIN = new Set(["https://dejachbirru-commits.github.io","capacitor://localhost","http://localhost","http://localhost:5173"]);
+const headers = (o:string) => ({ "Access-Control-Allow-Origin": ORIGIN.has(o) ? o : "https://dejachbirru-commits.github.io", "Vary":"Origin", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, idempotency-key, x-telegram-bot-api-secret-token", "Access-Control-Allow-Methods":"POST, OPTIONS", "Content-Type":"application/json", "Cache-Control":"no-store" });
+const out=(s:number,b:Record<string,unknown>,o:string)=>new Response(JSON.stringify(b),{status:s,headers:headers(o)});
+const enc=new TextEncoder();
+async function mac(secret:string,value:string){const k=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);const h=await crypto.subtle.sign("HMAC",k,enc.encode(value));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("");}
+function phone(raw:string){const d=raw.trim().replace(/[^\d+]/g,"");let p=d;if(d.startsWith("09")||d.startsWith("07"))p="+251"+d.slice(1);else if(d.startsWith("251"))p="+"+d;if(!/^\+251[79]\d{8}$/.test(p))throw new Error("Unsupported Ethiopian mobile number");return p;}
+const safeEqual=(a:string,b:string)=>a.length===b.length&&[...a].reduce((v,c,i)=>v|(c.charCodeAt(0)^b.charCodeAt(i)),0)===0;
+
+Deno.serve(async(req:Request)=>{
+ const origin=req.headers.get("Origin")||"";
+ if(origin&&!ORIGIN.has(origin))return out(403,{error:"origin_not_allowed"},origin);
+ if(req.method==="OPTIONS")return new Response("ok",{headers:headers(origin)});
+ if(req.method!=="POST")return out(405,{error:"method_not_allowed"},origin);
+ const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+ const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+ let body:Record<string,unknown>;
+ try{const raw=await req.text();if(raw.length>12000) return out(413,{error:"payload_too_large"},origin);body=JSON.parse(raw);if(!body||Array.isArray(body)||typeof body!=="object")throw 0;}catch{return out(400,{error:"invalid_json"},origin);}
+ const action=body.action ?? (body.message || body.edited_message ? "telegram_webhook" : undefined);
+ // Telegram's webhook is authenticated by its dedicated secret header, never by caller-supplied identity fields.
+ if(action==="telegram_webhook"){
+  const secret=Deno.env.get("ORBIT_TELEGRAM_WEBHOOK_SECRET")||"";
+  const supplied=req.headers.get("X-Telegram-Bot-Api-Secret-Token")||"";
+  if(!secret||!supplied||!safeEqual(secret,supplied))return out(401,{error:"telegram_webhook_not_configured_or_invalid"},origin);
+  const update=(body.update && typeof body.update==="object" ? body.update : body) as Record<string,unknown>;
+  const msg=(update?.message||update?.edited_message||{}) as Record<string,unknown>;
+  const from=(msg.from||{}) as Record<string,unknown>;
+  const tg=from.id;
+  if(!Number.isSafeInteger(tg)||Number(tg)<=0)return out(400,{error:"telegram_user_missing"},origin);
+  const txt=typeof msg.text==="string"?msg.text:"";
+  const parts=txt.trim().split(/\s+/);
+  if(parts.length!==2||parts[0]!=="/start"||!parts[1].startsWith("link_"))return out(200,{ignored:true,reason:"link_start_required"},origin);
+  const token=parts[1].slice(5),otpSecret=Deno.env.get("ORBIT_OTP_SECRET")||"";
+  if(!otpSecret)return out(503,{error:"otp_secret_not_configured"},origin);
+  const hash=await mac(otpSecret,token);
+  const {data:ch,error:ce}=await admin.from("orbit_wallet_link_challenges").select("id,link_id,owner_id,expires_at,consumed_at").eq("telegram_code_hash",hash).is("consumed_at",null).maybeSingle();
+  if(ce||!ch||new Date(ch.expires_at).getTime()<=Date.now())return out(403,{error:"telegram_link_token_invalid_or_expired"},origin);
+  const {data:link,error:le}=await admin.from("orbit_wallet_links").select("id,phone_e164").eq("id",ch.link_id).eq("owner_id",ch.owner_id).maybeSingle();
+  if(le||!link)return out(403,{error:"wallet_link_not_found"},origin);
+  const contact=((msg.contact||{}) as Record<string,unknown>).phone_number;
+  if(typeof contact==="string"){let normalizedContact="";try{normalizedContact=phone(contact)}catch{return out(403,{error:"telegram_contact_invalid"},origin)}if(normalizedContact!==link.phone_e164)return out(403,{error:"telegram_contact_mismatch"},origin)}
+  const now=new Date().toISOString();
+  const {error:ue}=await admin.from("orbit_wallet_links").update({telegram_user_id:Number(tg),telegram_verified_at:now,updated_at:now}).eq("id",link.id).eq("owner_id",ch.owner_id);
+  if(ue)return out(500,{error:"telegram_link_update_failed"},origin);
+  const {data:updated}=await admin.from("orbit_wallet_links").select("phone_verified_at,telegram_verified_at").eq("id",link.id).maybeSingle();
+  if(updated?.phone_verified_at&&updated?.telegram_verified_at)await admin.from("orbit_wallet_links").update({status:"VERIFIED",verified_at:now}).eq("id",link.id);
+  await admin.from("orbit_wallet_link_challenges").update({consumed_at:now}).eq("id",ch.id);
+  return out(200,{status:"TELEGRAM_VERIFIED",account_link_id:link.id},origin);
+ }
+ const auth=req.headers.get("Authorization")||"",jwt=auth.startsWith("Bearer ")?auth.slice(7):"";
+ if(!jwt)return out(401,{error:"authenticated_session_required"},origin);
+ const userClient=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:"Bearer "+jwt}}});
+ const {data:ud,error:ae}=await userClient.auth.getUser();
+ if(ae||!ud.user)return out(401,{error:"invalid_session"},origin);
+ const owner=ud.user.id,now=new Date().toISOString();
+
+ if(action==="inspect"){
+  const {data,error}=await admin.from("orbit_wallet_links").select("id,account_id,phone_e164,telegram_user_id,status,direction_policy,phone_verified_at,telegram_verified_at,verified_at").eq("owner_id",owner);
+  if(error)return out(500,{error:"inspect_failed"},origin);
+  return out(200,{links:data||[],settlement_live:false},origin);
+ }
+ if(action==="start_link"){
+  const account=body.accountId,raw=body.phone;
+  if(typeof account!=="string"||typeof raw!=="string")return out(400,{error:"account_and_phone_required"},origin);
+  let normalized:string;try{normalized=phone(raw)}catch{return out(400,{error:"invalid_ethiopian_phone"},origin);}
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(account))return out(400,{error:"invalid_account_id"},origin);
+  const {data:ownedAccount,error:accountError}=await admin.from("orbit_accounts").select("id,status").eq("id",account).eq("owner_id",owner).maybeSingle();
+  if(accountError||!ownedAccount||ownedAccount.status!=="active")return out(403,{error:"active_owned_orbit_account_required"},origin);
+  const otpSecret=Deno.env.get("ORBIT_OTP_SECRET")||"",smsUrl=Deno.env.get("ORBIT_SMS_API_URL")||"",smsKey=Deno.env.get("ORBIT_SMS_API_KEY")||"",bot=Deno.env.get("ORBIT_TELEGRAM_BOT_USERNAME")||"";
+  if(!otpSecret||!smsUrl||!smsKey||!bot)return out(503,{error:"verification_provider_secrets_not_configured",required:["ORBIT_OTP_SECRET","ORBIT_SMS_API_URL","ORBIT_SMS_API_KEY","ORBIT_TELEGRAM_BOT_USERNAME"]},origin);
+  const otp=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0"),token=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,"0")).join("");
+  const {data:existing,error:qe}=await admin.from("orbit_wallet_links").select("id").eq("owner_id",owner).eq("account_id",account).maybeSingle();
+  if(qe)return out(500,{error:"link_lookup_failed"},origin);
+  let linkId:string;
+  if(existing){linkId=existing.id;const {error}=await admin.from("orbit_wallet_links").update({phone_e164:normalized,status:"PENDING",phone_verified_at:null,telegram_verified_at:null,verified_at:null,telegram_user_id:null,updated_at:now}).eq("id",linkId).eq("owner_id",owner);if(error)return out(409,{error:"link_update_failed"},origin);}
+  else{const {data,error}=await admin.from("orbit_wallet_links").insert({owner_id:owner,account_id:account,phone_e164:normalized,status:"PENDING",direction_policy:"ORBIT_DEBIT_ONLY"}).select("id").single();if(error)return out(409,{error:"link_create_failed",detail:error.message},origin);linkId=data.id;}
+  const expires=new Date(Date.now()+10*60*1000).toISOString();
+  const {error:ce}=await admin.from("orbit_wallet_link_challenges").insert({link_id:linkId,owner_id:owner,phone_code_hash:await mac(otpSecret,owner+":"+linkId+":"+otp),telegram_code_hash:await mac(otpSecret,token),attempts:0,expires_at:expires});
+  if(ce)return out(500,{error:"challenge_create_failed"},origin);
+  const smsBody={to:normalized,sender:Deno.env.get("ORBIT_SMS_SENDER_ID")||"ORBIT",message:"Your ORBIT verification code is "+otp+". Expires in 10 minutes."};
+  const sms=await fetch(smsUrl,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+smsKey},body:JSON.stringify(smsBody)});
+  if(!sms.ok)return out(502,{error:"sms_provider_rejected_request",provider_http_status:sms.status,link_status:"PENDING"},origin);
+  return out(200,{status:"PENDING",link_id:linkId,phone:normalized,telegram_deep_link:"https://t.me/"+bot+"?start=link_"+token,expires_at:expires},origin);
+ }
+ if(action==="confirm_phone"){
+  const linkId=body.linkId,otp=body.otp,otpSecret=Deno.env.get("ORBIT_OTP_SECRET")||"";
+  if(typeof linkId!=="string"||typeof otp!=="string"||!/^\d{6}$/.test(otp)||!otpSecret)return out(400,{error:"invalid_confirmation"},origin);
+  const {data:ch,error}=await admin.from("orbit_wallet_link_challenges").select("id,owner_id,link_id,phone_code_hash,attempts,expires_at,consumed_at").eq("link_id",linkId).eq("owner_id",owner).is("consumed_at",null).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(error||!ch||new Date(ch.expires_at).getTime()<=Date.now()||ch.attempts>=5)return out(403,{error:"challenge_missing_expired_or_locked"},origin);
+  const expected=await mac(otpSecret,owner+":"+linkId+":"+otp);
+  if(!safeEqual(ch.phone_code_hash,expected)){await admin.from("orbit_wallet_link_challenges").update({attempts:ch.attempts+1}).eq("id",ch.id);return out(403,{error:"invalid_otp"},origin);}
+  const {error:ue}=await admin.from("orbit_wallet_links").update({phone_verified_at:now,updated_at:now}).eq("id",linkId).eq("owner_id",owner);
+  if(ue)return out(500,{error:"phone_verification_update_failed"},origin);
+  const {data:link}=await admin.from("orbit_wallet_links").select("phone_verified_at,telegram_verified_at").eq("id",linkId).maybeSingle();
+  if(link?.phone_verified_at&&link?.telegram_verified_at)await admin.from("orbit_wallet_links").update({status:"VERIFIED",verified_at:now}).eq("id",linkId);
+  return out(200,{status:"PHONE_VERIFIED",link_id:linkId},origin);
+ }
+ if(action==="allocate_spendable"){
+  const account=body.accountId,amount=body.amountMinor,receipt=body.receiptRef,key=req.headers.get("Idempotency-Key")||body.idempotencyKey,version=body.expectedVersion??null;
+  if(typeof account!=="string"||typeof amount!=="number"||!Number.isSafeInteger(amount)||amount<=0||typeof receipt!=="string"||receipt.length<4||typeof key!=="string"||key.length<16||key.length>128)return out(400,{error:"invalid_allocation_request"},origin);
+  const {data:link}=await admin.from("orbit_wallet_links").select("status").eq("owner_id",owner).eq("account_id",account).maybeSingle();
+  if(link?.status!=="VERIFIED")return out(403,{error:"verified_phone_and_telegram_link_required"},origin);
+  const {data,error}=await admin.rpc("orbit_promote_posted_to_spendable",{p_owner_id:owner,p_account_id:account,p_amount_minor:amount,p_idempotency_key:key,p_external_receipt_ref:receipt,p_expected_version:version});
+  if(error)return out(409,{error:"posted_to_spendable_allocation_denied",detail:error.message},origin);
+  return out(200,{allocation:data,external_settlement:false,ledger_entry_unchanged:true},origin);
+ }
+ if(action==="debit"){
+  return out(503,{error:"external_settlement_route_not_configured",debit_executed:false,ledger_posted:false,external_settlement:false},origin);
+ }
+ return out(400,{error:"unsupported_action",supported:["inspect","start_link","confirm_phone","telegram_webhook","allocate_spendable","debit"]},origin);
+});
