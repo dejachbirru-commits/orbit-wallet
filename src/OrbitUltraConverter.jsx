@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, CircleHelp, Copy, Info, Sparkles } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Check, ChevronDown, CircleHelp, Copy, Globe2, Info, LayoutGrid, RefreshCw, Send, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
 import './OrbitUltraConverter.css';
 
 const ASSETS = [
@@ -9,7 +9,26 @@ const ASSETS = [
   { code: 'USD', name: 'USD', detail: 'US dollar', symbol: '$', tone: 'usd' },
 ];
 
-export default function OrbitUltraConverter() {
+const STEPS = [
+  { title: 'Enter Amount', detail: 'Type the number of ORB you want to convert.', icon: 'coins' },
+  { title: 'Select Destination', detail: 'Choose TON, USDT, ETB or USD.', icon: 'wallet' },
+  { title: 'Review Conversion', detail: 'Check the rate and the calculated value.', icon: 'search' },
+  { title: 'Authorize Execution', detail: 'Approve a supported payment or wallet route.', icon: 'settings' },
+  { title: 'External Delivery', detail: 'Send through a connected, funded destination.', icon: 'send' },
+  { title: 'Verify Receipt', detail: 'Confirm delivery using the provider or network record.', icon: 'shield' },
+];
+
+function StepIcon({ type }) {
+  const props = { size: 30, strokeWidth: 1.8 };
+  if (type === 'wallet') return <Wallet {...props}/>;
+  if (type === 'search') return <CircleHelp {...props}/>;
+  if (type === 'settings') return <RefreshCw {...props}/>;
+  if (type === 'send') return <Send {...props}/>;
+  if (type === 'shield') return <ShieldCheck {...props}/>;
+  return <span className="ou3-coins" aria-hidden="true">◉</span>;
+}
+
+export default function OrbitUltraConverter({ onNavigate = () => {} }) {
   const [amount, setAmount] = useState('1');
   const [asset, setAsset] = useState('TON');
   const [rate, setRate] = useState('');
@@ -30,68 +49,79 @@ export default function OrbitUltraConverter() {
 
   async function copyResult() {
     if (result === null) return;
-    try { await navigator.clipboard.writeText(new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(result) + ' ' + asset); setCopied(true); window.setTimeout(() => setCopied(false), 1400); } catch { setCopied(false); }
+    try {
+      await navigator.clipboard.writeText(new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(result) + ' ' + asset);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
+    } catch { setCopied(false); }
   }
 
   return (
-    <main className="ou2-simple">
-      <header className="ous-brand">
-        <div className="ous-mark">∞</div>
-        <div><div className="ous-name">ORBIT <span>∞</span></div><div className="ous-sub">Universal Freedom Network</div></div>
+    <main className="ou3-reference">
+      <header className="ou3-brandbar">
+        <div className="ou3-brand">
+          <span className="ou3-infinity">∞</span>
+          <div><strong>ORBIT <span>∞</span></strong><small>Universal Freedom Network</small></div>
+        </div>
+        <p className="ou3-tagline">More than money...<br/>A universe of value</p>
       </header>
 
-      <section className="ous-card">
-        <div className="ous-eyebrow"><Sparkles size={17}/> ORBIT CONVERTER</div>
-        <h2>Convert your ORB</h2>
-        <p className="ous-intro">Choose an amount and where you want its value displayed.</p>
+      <nav className="ou3-nav" aria-label="ORBIT primary navigation">
+        <button className="active" onClick={() => onNavigate('ULTRA Converter')}><ArrowLeftRight/>Converter</button>
+        <button onClick={() => onNavigate('Accounts')}><Wallet/>Wallet</button>
+        <button onClick={() => onNavigate('Exchange')}><RefreshCw/>Exchange</button>
+        <button onClick={() => onNavigate('Transfers')}><Send/>Transfer</button>
+        <button onClick={() => onNavigate('More')}><LayoutGrid/>More</button>
+      </nav>
 
-        <form onSubmit={calculate}>
-          <label className="ous-label" htmlFor="ous-amount">1. How much ORB?</label>
-          <div className="ous-amount">
-            <input id="ous-amount" type="number" min="0" step="any" inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); setCalculated(false); }} placeholder="Enter amount" required/>
-            <span>ORB</span>
-          </div>
-          <div className="ous-presets">
-            {[1, 10, 100, 1000].map(v => <button type="button" key={v} className={amount === String(v) ? 'chosen' : ''} onClick={() => { setAmount(String(v)); setCalculated(false); }}>{v.toLocaleString()}</button>)}
-          </div>
+      <div className="ou3-columns">
+        <section className="ou3-converter-panel">
+          <div className="ou3-heading"><Sparkles/><div><h2>ULTRA Number-to-Money Converter</h2><p>Convert any number to a destination value</p></div></div>
+          <form onSubmit={calculate}>
+            <label className="ou3-label" htmlFor="ou3-amount">1. Enter Amount</label>
+            <div className="ou3-amount-row">
+              <input id="ou3-amount" type="number" min="0" step="any" inputMode="decimal" value={amount} onChange={e => {setAmount(e.target.value);setCalculated(false);}} required/>
+              <span className="ou3-orb-chip"><b>∞</b> ORB <ChevronDown/></span>
+            </div>
+            <label className="ou3-label">2. Choose Destination</label>
+            <div className="ou3-assets">
+              {ASSETS.map(a => <button type="button" key={a.code} className={asset === a.code ? 'ou3-asset selected' : 'ou3-asset'} onClick={() => {setAsset(a.code);setCalculated(false);}}>
+                <span className={'ou3-asset-icon ' + a.tone}>{a.symbol}</span><b>{a.name}</b>
+              </button>)}
+            </div>
+            <button type="button" className="ou3-rate-toggle" onClick={() => setShowRate(v => !v)} aria-expanded={showRate}><span>3. Confirm & Convert</span><small><ChevronDown size={16}/> Exchange rate</small></button>
+            {showRate && <div className="ou3-rate-box"><label htmlFor="ou3-rate">How many {asset} for 1 ORB?</label><input id="ou3-rate" type="number" min="0" step="any" inputMode="decimal" value={rate} onChange={e => {setRate(e.target.value);setCalculated(false);}} placeholder="Enter agreed provider rate"/><p><Info size={14}/> A verified live quote is not connected. Enter an agreed rate to calculate.</p></div>}
+            <button className="ou3-convert" type="submit" disabled={!amountOK}><span>🚀</span> Convert Now</button>
+          </form>
 
-          <div className="ous-label">2. Choose where to convert</div>
-          <div className="ous-assets">
-            {ASSETS.map(a => <button type="button" key={a.code} className={asset === a.code ? 'ous-asset selected' : 'ous-asset'} onClick={() => { setAsset(a.code); setCalculated(false); }}>
-              <span className={'ous-asset-icon ' + a.tone}>{a.symbol}</span>
-              <span className="ous-asset-copy"><b>{a.name}</b><small>{a.detail}</small></span>
-              <span className="ous-radio">{asset === a.code ? <Check size={15}/> : null}</span>
-            </button>)}
-          </div>
-
-          <button type="button" className="ous-advanced" onClick={() => setShowRate(v => !v)} aria-expanded={showRate}>
-            <span><ChevronDown size={17}/> Exchange rate <small>(required to calculate)</small></span>
-            <CircleHelp size={17}/>
-          </button>
-          {showRate && <div className="ous-rate-panel">
-            <label htmlFor="ous-rate">How many {asset} for 1 ORB?</label>
-            <input id="ous-rate" type="number" min="0" step="any" inputMode="decimal" value={rate} onChange={e => { setRate(e.target.value); setCalculated(false); }} placeholder="Enter rate from your exchange provider"/>
-            <p><Info size={14}/> No live market quote is connected yet. Enter a rate supplied by your exchange or payment provider.</p>
-          </div>}
-
-          <button className="ous-submit" type="submit" disabled={!amountOK}>Calculate value <ArrowRight size={19}/></button>
-        </form>
-
-        <section className={calculated && result !== null ? 'ous-result ready' : 'ous-result'} aria-live="polite">
-          {calculated && result !== null ? <>
-            <div className="ous-result-label"><Check size={17}/> Estimated conversion</div>
-            <div className="ous-result-number">{new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(result)} <span>{asset}</span></div>
-            <p>Based on your entered rate of {r} {asset} per ORB.</p>
-            <button type="button" className="ous-copy" onClick={copyResult}><Copy size={15}/>{copied ? 'Copied' : 'Copy result'}</button>
-          </> : <>
-            <div className="ous-result-label"><Info size={17}/> Your result will appear here</div>
-            <p>Enter an agreed rate above, then tap <b>Calculate value</b>.</p>
-          </>}
+          <section className={calculated && result !== null ? 'ou3-result calculated' : 'ou3-result'} aria-live="polite">
+            {calculated && result !== null ? <>
+              <div className="ou3-result-title"><Check/> Calculation Ready</div>
+              <p>{n.toLocaleString()} ORB × {r} {asset}</p>
+              <strong>{new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(result)} <span>{asset}</span></strong>
+              <button onClick={copyResult} type="button"><Copy size={15}/>{copied ? 'Copied' : 'Copy result'}</button>
+            </> : <>
+              <div className="ou3-result-title"><Info/> Conversion Preview</div>
+              <p>Enter an agreed rate to calculate your destination value.</p>
+              <strong className="ou3-placeholder">Your result appears here</strong>
+            </>}
+          </section>
+          <div className="ou3-trust-row"><span><ShieldCheck/> Secure by design</span><span>⚡ Fast review</span><span>◉ Verified routes</span><span><Globe2/> Global ready</span></div>
         </section>
 
-        <div className="ous-note"><Info size={16}/> This is a value calculation only. It does not send funds or confirm an external payment.</div>
-      </section>
-      <footer className="ous-footer">ORBIT ∞ <span>Simple steps. Clear value.</span></footer>
+        <aside className="ou3-guide">
+          <h2>Simple Steps – Big Power</h2>
+          <div className="ou3-steps">
+            {STEPS.map((step, i) => <article className="ou3-step" key={step.title}><span className="ou3-step-number">{i + 1}</span><span className="ou3-step-icon"><StepIcon type={step.icon}/></span><div><h3>{step.title}</h3><p>{step.detail}</p></div></article>)}
+          </div>
+          <section className="ou3-receipt">
+            <div className="ou3-receipt-title"><ShieldCheck/> Receipt Verification</div>
+            <p className="ou3-receipt-status">No external transaction has been submitted.</p>
+            <dl><div><dt>Amount:</dt><dd>{amountOK ? n.toLocaleString() + ' ORB' : '—'}</dd></div><div><dt>Destination:</dt><dd>{asset}</dd></div><div><dt>Rate:</dt><dd>{rateOK ? r + ' ' + asset + ' / ORB' : 'Not supplied'}</dd></div><div><dt>Status:</dt><dd><span className="ou3-pending">Awaiting execution</span></dd></div></dl>
+            <small>ORBIT ∞ — Real value. Verified delivery.</small>
+          </section>
+        </aside>
+      </div>
     </main>
   );
 }

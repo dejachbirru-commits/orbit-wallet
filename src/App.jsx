@@ -119,7 +119,7 @@ export default function App() {
 
   const matchesMenu = (label) => label.toLowerCase().includes(menuQuery.trim().toLowerCase());
   return (
-    <div className="layout orbit-cosmos-layout">
+    <div className={`layout orbit-cosmos-layout ${tab === 'ULTRA Converter' ? 'orbit-ultra-reference-mode' : ''}`}>
       <aside className="orbit-side-rail" aria-label="ORBIT navigation">
         <div className="orbit-rail-brand"><span>∞</span><div><b>ORBIT</b><small>UNIVERSAL NETWORK</small></div></div>
         <div className="orbit-rail-search"><Search size={16}/><input aria-label="Search ORBIT services" placeholder="Find a service…" value={menuQuery} onChange={e => setMenuQuery(e.target.value)}/></div>
@@ -136,7 +136,7 @@ export default function App() {
         {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'Asset & Reserves' && <Suspense fallback={<p className="loading-panel">Opening asset and reserve centre…</p>}><OrbitAssetReserveCenter session={session} /></Suspense>}
         {tab === 'Monetary Engine' && <Suspense fallback={<p className="loading-panel">Opening monetary engine…</p>}><OrbitMonetaryEngine session={session} /></Suspense>}
-        {tab === 'ULTRA Converter' && <Suspense fallback={<p className="loading-panel">Opening ULTRA converter…</p>}><OrbitUltraConverter /></Suspense>}
+        {tab === 'ULTRA Converter' && <Suspense fallback={<p className="loading-panel">Opening ULTRA converter…</p>}><OrbitUltraConverter onNavigate={openTab} /></Suspense>}
         {tab === 'Revenue Engine' && <Suspense fallback={<p className="loading-panel">Opening private revenue console…</p>}><OrbitRevenueEngine session={session} /></Suspense>}
         {tab === 'Ad Connect Hub' && <Suspense fallback={<p className="loading-panel">Opening advertising connection hub…</p>}><OrbitAdvertisingConnectHub /></Suspense>}
         {tab === 'Security' && <Suspense fallback={<p className="loading-panel">Opening security centre…</p>}><OrbitSecurityCenter session={session} /></Suspense>}
