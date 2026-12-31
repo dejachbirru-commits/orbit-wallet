@@ -15,6 +15,7 @@ export default function OrbitSpendableConsole({ session }) {
   const [accountId, setAccountId] = useState('');
   const [amount, setAmount] = useState('');
   const [receipt, setReceipt] = useState('');
+  const [receipts, setReceipts] = useState([]);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,6 +30,8 @@ export default function OrbitSpendableConsole({ session }) {
   const postedAccounts = useMemo(() => eligibleAccounts.filter(a => Number(a.posted_settled_remaining_minor || 0) > 0), [eligibleAccounts]);
   const spendableAccounts = useMemo(() => eligibleAccounts.filter(a => Number(a.available_spendable_minor ?? a.spendable_verified_minor ?? 0) > 0), [eligibleAccounts]);
   const selected = useMemo(() => eligibleAccounts.find(a => a.account_id === accountId) || null, [eligibleAccounts, accountId]);
+  const accountReceipts = useMemo(() => receipts.filter(r => r.account_id === accountId), [receipts, accountId]);
+  const selectedReceipt = useMemo(() => accountReceipts.find(r => r.receipt_reference === receipt) || null, [accountReceipts, receipt]);
   const payAccount = useMemo(() => spendableAccounts.find(a => a.account_id === accountId) || spendableAccounts[0] || null, [spendableAccounts, accountId]);
   const totals = useMemo(() => [...new Set(accounts.map(a => a.currency_code))].map(currency => ({currency,posted:accounts.filter(a=>a.currency_code===currency).reduce((n,a)=>n+Number(a.posted_settled_remaining_minor||0),0),spendable:accounts.filter(a=>a.currency_code===currency).reduce((n,a)=>n+Number(a.spendable_verified_minor||0),0),available:accounts.filter(a=>a.currency_code===currency).reduce((n,a)=>n+Number(a.available_spendable_minor??a.spendable_verified_minor??0),0)})),[accounts]);
 
@@ -39,8 +42,15 @@ export default function OrbitSpendableConsole({ session }) {
       const { data, error: invokeError } = await db.functions.invoke('orbit-posted-to-spendable', { body: { action: 'inspect' } });
       if (invokeError) throw invokeError;
       if (!data || !Array.isArray(data.account_buckets)) throw new Error('The wallet returned an incomplete balance response. Please refresh or sign in again.');
+      const receiptRows = Array.isArray(data.receipt_credits) ? data.receipt_credits : [];
       setAccounts(data.account_buckets);
-      setAccountId(current => data.account_buckets.some(a => a.account_id === current && String(a.account_status).toLowerCase() === 'active') ? current : (data.account_buckets.find(a => a.currency_code === 'ORB' && Number(a.posted_settled_remaining_minor || 0)>0 && String(a.account_status).toLowerCase()==='active')?.account_id || data.account_buckets.find(a=>String(a.account_status).toLowerCase()==='active')?.account_id || ''));
+      setReceipts(receiptRows);
+      const nextAccountId = data.account_buckets.some(a => a.account_id === accountId && String(a.account_status).toLowerCase() === 'active')
+        ? accountId
+        : (data.account_buckets.find(a => a.currency_code === 'ORB' && Number(a.posted_settled_remaining_minor || 0)>0 && String(a.account_status).toLowerCase()==='active')?.account_id || data.account_buckets.find(a=>String(a.account_status).toLowerCase()==='active')?.account_id || '');
+      setAccountId(nextAccountId);
+      const nextReceiptRows = receiptRows.filter(r => r.account_id === nextAccountId && Number(r.remaining_credit_minor) > 0);
+      setReceipt(current => nextReceiptRows.some(r => r.receipt_reference === current) ? current : (nextReceiptRows[0]?.receipt_reference || ''));
       setLoadedAt(new Date().toISOString());
     } catch (e) { setError(e?.message || 'Wallet balances could not be loaded. Please refresh or sign in again.'); }
     finally { setBusy(false); }
@@ -52,12 +62,12 @@ export default function OrbitSpendableConsole({ session }) {
     const numeric=Number(amount), amountMinor=Math.round(numeric*100);
     if(!selected) return setError('Choose an active wallet account.');
     if(!Number.isFinite(numeric)||numeric<=0||!Number.isSafeInteger(amountMinor)||Math.abs(numeric*100-amountMinor)>0.000001) return setError('Enter a valid positive amount with up to two decimal places.');
-    if(!receipt.trim()) return setError('Enter the reference of an existing posted credit.');
-    if(amountMinor>Number(selected.posted_settled_remaining_minor||0)) return setError('This amount is greater than the posted balance available in the selected account.');
+    if(!selectedReceipt) return setError('Select an eligible posted credit receipt for this wallet.');
+    if(amountMinor>Number(selectedReceipt.remaining_credit_minor||0)) return setError('This amount is greater than the unpromoted credit on the selected receipt.');
     setBusy(true);
     try {
       const key=newKey('ORBIT-PROMOTE-');
-      const {data,error:invokeError}=await db.functions.invoke('orbit-posted-to-spendable',{body:{action:'promote',accountId:selected.account_id,amountMinor,externalReceiptRef:receipt.trim(),idempotencyKey:key,expectedVersion:Number(selected.bucket_version||0)},headers:{'x-orbit-idempotency-key':key}});
+      const {data,error:invokeError}=await db.functions.invoke('orbit-posted-to-spendable',{body:{action:'promote',accountId:selected.account_id,amountMinor,externalReceiptRef:selectedReceipt.receipt_reference,idempotencyKey:key,expectedVersion:Number(selected.bucket_version||0)},headers:{'x-orbit-idempotency-key':key}});
       if(invokeError) throw new Error(invokeError.message||'Promotion request was rejected.');
       if(data?.promoted===false||data?.error) throw new Error(data.detail||data.error||'Promotion was not confirmed.');
       setResult(data);setAmount('');setReceipt('');await load();
@@ -93,10 +103,11 @@ export default function OrbitSpendableConsole({ session }) {
     <div className="orac-stat-grid">{totals.map(t=><article className="card" key={t.currency}><span className="orac-stat-label">{t.currency} POSTED</span><strong>{money(t.posted,t.currency)}</strong><small>Not yet moved to spendable</small></article>)}{totals.map(t=><article className="card" key={'spendable-'+t.currency}><span className="orac-stat-label">{t.currency} SPENDABLE</span><strong>{money(t.spendable,t.currency)}</strong><small>Available {money(t.available,t.currency)}</small></article>)}</div>
     <div className="orac-head"><div><span className="orac-eyebrow">WALLET ACTION</span><h3>Move posted ORB</h3></div><LockKeyhole size={21}/></div>
     <form className="card" onSubmit={promote} style={{display:'grid',gap:12}}>
-      <label>Choose ORB wallet<select value={accountId} onChange={e=>setAccountId(e.target.value)} required style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="">Choose account</option>{postedAccounts.map(a=><option key={a.account_id} value={a.account_id}>{a.currency_code} · {a.account_name||a.account_id.slice(0,8)} · Posted {money(a.posted_settled_remaining_minor,a.currency_code)}</option>)}</select></label>
-      <label>Amount to move (ORB)<input inputMode="decimal" type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Enter amount" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
-      <details><summary>Receipt details</summary><p className="orac-footnote">Required to match the amount to an existing posted credit. This is not a new deposit.</p><label>Posted receipt reference<input value={receipt} onChange={e=>setReceipt(e.target.value)} placeholder="Paste existing receipt reference" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label></details>
-      <button type="submit" disabled={busy||!selected||!amount||!receipt.trim()}>{busy?'Checking wallet…':'Confirm move'}</button>
+      <label>Choose ORB wallet<select value={accountId} onChange={e=>{const next=e.target.value;setAccountId(next);setAmount('');setReceipt(receipts.find(r=>r.account_id===next&&Number(r.remaining_credit_minor)>0)?.receipt_reference||'');}} required style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="">Choose account</option>{postedAccounts.map(a=><option key={a.account_id} value={a.account_id}>{a.currency_code} · {a.account_name||a.account_id.slice(0,8)} · Posted {money(a.posted_settled_remaining_minor,a.currency_code)}</option>)}</select></label>
+      <label>Posted credit receipt<select value={receipt} onChange={e=>{setReceipt(e.target.value);setAmount('');}} required disabled={!accountReceipts.length} style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="">Choose an eligible posted receipt</option>{accountReceipts.map(r=><option key={r.receipt_reference} value={r.receipt_reference}>{r.receipt_reference} · Remaining {money(r.remaining_credit_minor,selected?.currency_code||'ORB')}</option>)}</select></label>
+      {selectedReceipt&&<p className="orac-footnote">Eligible credit on this receipt: {money(selectedReceipt.remaining_credit_minor,selected?.currency_code||'ORB')}</p>}
+      <label>Amount to move ({selected?.currency_code||'ORB'})<input inputMode="decimal" type="number" min="0.01" step="0.01" max={selectedReceipt?Number(selectedReceipt.remaining_credit_minor)/100:undefined} value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Enter amount" required disabled={!selectedReceipt} style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
+      <button type="submit" disabled={busy||!selected||!selectedReceipt||!amount}>{busy?'Checking wallet…':'Confirm move'}</button>
     </form>
     {result&&<div className="orac-notice"><BadgeCheck size={20}/><div><b>Wallet update confirmed</b><p>{result.amount_minor?money(result.amount_minor,selected?.currency_code):'Promotion completed'}</p></div></div>}
     <div className="orac-head"><div><span className="orac-eyebrow">SEND</span><h3>Pay by phone or Telegram</h3></div><LockKeyhole size={21}/></div>
