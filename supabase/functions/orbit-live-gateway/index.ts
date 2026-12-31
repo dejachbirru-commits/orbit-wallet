@@ -39,8 +39,17 @@ Deno.serve(async(req:Request)=>{
   if(ce||!ch||new Date(ch.expires_at).getTime()<=Date.now())return out(403,{error:"telegram_link_token_invalid_or_expired"},origin);
   const {data:link,error:le}=await admin.from("orbit_wallet_links").select("id,phone_e164").eq("id",ch.link_id).eq("owner_id",ch.owner_id).maybeSingle();
   if(le||!link)return out(403,{error:"wallet_link_not_found"},origin);
-  const contact=((msg.contact||{}) as Record<string,unknown>).phone_number;
-  if(typeof contact==="string"){let normalizedContact="";try{normalizedContact=phone(contact)}catch{return out(403,{error:"telegram_contact_invalid"},origin)}if(normalizedContact!==link.phone_e164)return out(403,{error:"telegram_contact_mismatch"},origin)}
+  // Require Telegram's native "share my contact" payload. A /start token proves
+  // possession of the link, but by itself does not prove control of the linked phone.
+  const contact=(msg.contact||{}) as Record<string,unknown>;
+  const contactPhone=contact.phone_number;
+  const contactUserId=contact.user_id;
+  if(typeof contactPhone!=="string"||!Number.isSafeInteger(contactUserId)||Number(contactUserId)!==Number(tg)){
+   return out(403,{error:"telegram_self_contact_required"},origin);
+  }
+  let normalizedContact="";
+  try{normalizedContact=phone(contactPhone)}catch{return out(403,{error:"telegram_contact_invalid"},origin)}
+  if(normalizedContact!==link.phone_e164)return out(403,{error:"telegram_contact_mismatch"},origin);
   const {data:consumed,error:consumeError}=await admin.rpc("orbit_consume_wallet_link_telegram_token",{p_owner_id:ch.owner_id,p_token_hash:hash,p_telegram_user_id:Number(tg)});
   if(consumeError)return out(500,{error:"telegram_link_atomic_consume_failed"},origin);
   if(!consumed?.ok)return out(403,{error:consumed?.reason||"telegram_link_token_invalid_or_expired"},origin);
