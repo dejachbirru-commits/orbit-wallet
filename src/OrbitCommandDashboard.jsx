@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { Activity, ArrowDownToLine, ArrowLeftRight, ArrowUpRight, Bell, Bitcoin, Blocks, ChartNoAxesCombined, CircleDollarSign, Command, Compass, Cpu, Globe2, Landmark, Layers3, Orbit, RefreshCw, Search, ShieldCheck, Sparkles, Store, Wallet, X } from 'lucide-react';
+import { Activity, ArrowDownToLine, ArrowLeftToRight, ArrowLeftRight, ArrowUpRight, Bell, Bitcoin, Blocks, ChartNoAxesCombined, CircleDollarSign, Command, Compass, Cpu, CreditCard, Globe2, Landmark, Layers3, Orbit, RefreshCw, Search, ShieldCheck, Sparkles, Store, Wallet, X } from 'lucide-react';
 import './OrbitCommandDashboard.css';
 
 const db=createClient(import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgymszoif.supabase.co',import.meta.env.VITE_SUPABASE_ANON_KEY||'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -32,7 +32,7 @@ export default function OrbitCommandDashboard({session,onNavigate}){
  const go=tab=>{setMenu(false);onNavigate(tab)};
  const services=groups.flatMap(g=>g.items).filter(x=>x[0].toLowerCase().includes(query.toLowerCase()));
  return <main className="ocd-shell">
-  <header className="ocd-top"><div className="ocd-brand"><div className="ocd-brand-mark">∞</div><div><b>ORBIT</b><small>UNIVERSAL FREEDOM NETWORK</small></div></div><nav className="ocd-top-links"><button onClick={()=>go('Home')}>Command</button><button onClick={()=>go('Accounts')}>Wallet</button><button onClick={()=>go('Exchange')}>Markets</button><button onClick={()=>go('ORBIT Ledger')}>Activity</button></nav><div className="ocd-top-actions"><button aria-label="Refresh balances" onClick={load}><RefreshCw size={17}/></button><button aria-label="Open all services" className="ocd-menu-trigger" onClick={()=>setMenu(true)}><Command size={17}/> <span>All services</span></button></div></header>
+  <header className="ocd-top"><div className="ocd-brand"><div className="ocd-brand-mark">∞</div><div><b>ORBIT</b><small>UNIVERSAL FREEDOM NETWORK</small></div></div><nav className="ocd-top-links"><button onClick={()=>go('Home')}>Command</button><button onClick={()=>go('Accounts')}>Wallet</button><button onClick={()=>go('Market')}>Markets</button><button onClick={()=>go('ORBIT Ledger')}>Activity</button></nav><div className="ocd-top-actions"><button aria-label="Refresh balances" onClick={load}><RefreshCw size={17}/></button><button aria-label="Open all services" className="ocd-menu-trigger" onClick={()=>setMenu(true)}><Command size={17}/> <span>All services</span></button></div></header>
   <section className="ocd-welcome"><div><span className="ocd-eyebrow"><span/> SECURE NETWORK ONLINE</span><h1>Financial <em>Command</em> Centre</h1><p>One intelligent space to see your ORBIT accounts, navigate services and manage value.</p></div><div className="ocd-welcome-right"><span>MEMBER SESSION</span><b>{session?.user?.email||'Authenticated member'}</b><small><ShieldCheck size={13}/> Session authenticated</small></div></section>
   <section className="ocd-wallet-home">
    <div className="ocd-wallet-home-title"><span className="ocd-eyebrow">YOUR FINANCIAL SPACE</span><h2>ORBIT Wallet</h2></div>
