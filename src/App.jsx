@@ -81,7 +81,8 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [tab, setTab] = useState('Home');
   const [notice, setNotice] = useState('');
-  const [moreOpen, setMoreOpen] = useState(false);\n  const [menuQuery, setMenuQuery] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [menuQuery, setMenuQuery] = useState('');
   const openTab = (next) => { if (next === 'More') { setMoreOpen(true); return; } setTab(next); setNotice(''); setMoreOpen(false); setMenuQuery(''); };
 
   useEffect(() => {
