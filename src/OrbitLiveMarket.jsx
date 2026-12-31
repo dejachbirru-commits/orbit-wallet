@@ -1,0 +1,22 @@
+import React,{useCallback,useEffect,useState} from 'react';
+import {createClient} from '@supabase/supabase-js';
+import {Activity,ArrowUpRight,RefreshCw,TrendingUp,TrendingDown,Wallet,ShieldCheck,Clock3} from 'lucide-react';
+import './OrbitLiveMarket.css';
+const db=createClient(import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgymszoif.supabase.co',import.meta.env.VITE_SUPABASE_ANON_KEY||'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',{auth:{persistSession:true,autoRefreshToken:true}});
+const money=(n,dec=2)=>Number(n).toLocaleString(undefined,{minimumFractionDigits:dec,maximumFractionDigits:dec});
+export default function OrbitLiveMarket({onNavigate=()=>{}}){
+ const [data,setData]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const load=useCallback(async()=>{setLoading(true);setError('');try{const {data:d,error:e}=await db.functions.invoke('orbit-market-data',{method:'GET'});if(e)throw e;if(d?.status!=='live'||!Array.isArray(d.quotes))throw new Error(d?.error||'Market feed is unavailable.');setData(d);}catch(e){setError(e.message||'Could not load live market data.');}finally{setLoading(false)}},[]);
+ useEffect(()=>{load();const id=window.setInterval(load,60000);return()=>window.clearInterval(id)},[load]);
+ return <main className="olm-shell">
+  <header className="olm-hero"><div><span className="olm-kicker"><i/> ORBIT LIVE MARKET INTELLIGENCE</span><h2>Markets, without the guesswork.</h2><p>Live public spot quotes, 24-hour movement and an indicative ETB conversion reference.</p></div><button onClick={load} disabled={loading}><RefreshCw size={16}/>{loading?'Refreshing':'Refresh prices'}</button></header>
+  {error&&<div className="olm-error" role="alert">{error}<button onClick={load}>Retry</button></div>}
+  <div className="olm-feed-status"><span className={data?'olm-dot live':'olm-dot'}/><b>{loading&&!data?'Connecting to market feed':data?'Live public market feed':'Market feed unavailable'}</b><small><Clock3 size={13}/> {data?new Date(data.generated_at).toLocaleString():'No verified quote timestamp'}</small></div>
+  <section className="olm-price-grid">{(data?.quotes||[]).map(q=><article className="olm-price-card" key={q.symbol}><div className="olm-price-top"><span>{q.symbol}</span><span className={q.change_24h_pct>=0?'positive':'negative'}>{q.change_24h_pct>=0?<TrendingUp size={14}/>:<TrendingDown size={14}/>} {q.change_24h_pct>=0?'+':''}{money(q.change_24h_pct,2)}%</span></div><strong>${money(q.price_usd, q.price_usd<1?6:2)}</strong><small>ETB {money(q.price_etb,2)}</small><div className="olm-volume"><span>24h quote volume</span><b>${money(q.quote_volume_usdt_24h/1e6,2)}M</b></div><div className="olm-mini-bars"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div><small className="olm-source">{q.source}</small></article>)}
+   {!data&&loading&&[1,2,3].map(x=><article className="olm-price-card olm-skeleton" key={x}><span/><b/><i/></article>)}
+  </section>
+  <section className="olm-fx-card"><div><span className="olm-kicker">REFERENCE FX</span><h3>US dollar / Ethiopian birr</h3><p>Public mid-market reference, not a bank or payout quote.</p></div><strong>{data?.fx?'1 USD ≈ '+money(data.fx.rate,4)+' ETB':'Waiting for FX feed'}</strong><small>{data?.fx?.source||'FX source not connected'}</small></section>
+  <section className="olm-action-grid"><article><Activity/><h3>Trade through ORBIT</h3><p>ORBIT's member exchange supports exact peer-to-peer offers between existing posted wallet balances.</p><button onClick={()=>onNavigate('Exchange')}>Open member exchange <ArrowUpRight size={15}/></button></article><article><Wallet/><h3>External exchange execution</h3><p>Live broker orders require a connected exchange account, API permissions and funded trading balance. No broker account is currently configured in this market screen.</p><button onClick={()=>onNavigate('Self Connectors')}>Open connectors <ArrowUpRight size={15}/></button></article><article><ShieldCheck/><h3>Settlement status</h3><p>External ETB payout remains gated by verified reserve backing and an approved, funded production payout route.</p><button onClick={()=>onNavigate('Asset & Reserves')}>View reserve evidence <ArrowUpRight size={15}/></button></article></section>
+  <footer className="olm-foot">Prices update every 60 seconds while this screen is open. {data?.disclaimer||'Public market quotes are indicative only.'}</footer>
+ </main>
+}
