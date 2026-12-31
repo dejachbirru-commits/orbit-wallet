@@ -42,3 +42,72 @@
 .orbit-ultra-reference-mode .orbit-app-footer{display:none}
 .orbit-ultra-reference-mode .mobile-bottom-nav{display:none}
 @media(max-width:620px){.orbit-ultra-reference-mode>main{width:calc(100% - 12px);padding:6px 0 18px}}
+
+
+/* ORBIT ULTRA VIBRANCE PASS — high-energy aurora, prismatic glow and one-tap service deck */
+.ou3-reference{
+  --ou3-cyan:#00f5ff;--ou3-blue:#286bff;--ou3-gold:#ffe45c;--ou3-violet:#b34cff;--ou3-pink:#ff3fd2;--ou3-green:#20ff9a;
+  background:
+    radial-gradient(ellipse at 4% 8%,#ff3fd22b 0,transparent 26%),
+    radial-gradient(ellipse at 92% 14%,#00eaff36 0,transparent 28%),
+    radial-gradient(ellipse at 80% 90%,#7a35ff38 0,transparent 30%),
+    radial-gradient(ellipse at 12% 86%,#00ff9c24 0,transparent 25%),
+    linear-gradient(135deg,#03051c 0%,#07134a 28%,#16064a 57%,#031d45 78%,#020817 100%);
+  border:2px solid transparent;
+  background-clip:padding-box;
+  box-shadow:0 0 18px #00eaffaa,0 0 45px #783bff66,0 0 90px #ff39ce33,inset 0 0 38px #0d8bff33;
+}
+.ou3-reference:before{
+  top:-220px;left:30%;width:min(66vw,820px);
+  background:radial-gradient(circle at 35% 27%,#a8f8ff 0 1%,#4db7ff 5%,#2469ff 17%,#5432c8 33%,#0c1a65 56%,#030a2a 72%);
+  box-shadow:inset -45px -20px 100px #000c,0 0 35px #00c8ffbb,0 0 90px #5544ff77;
+  opacity:.82;
+}
+.ou3-reference:after{border-top:3px solid #00f5ffcc;box-shadow:0 -8px 22px #a23cff99;filter:blur(1px)}
+.ou3-brand strong{background:linear-gradient(90deg,#fff4a0,#ffbd27 35%,#fff5b2 55%,#ff7de8 80%,#fff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 13px #ffc43f99,0 0 28px #ff8b2b77}
+.ou3-infinity{color:#ffe45c;text-shadow:0 0 8px #fff2a0,0 0 20px #ffbd26,0 0 38px #ff4bca}
+.ou3-nav button{position:relative;overflow:hidden;border-color:#386eff;background:linear-gradient(135deg,#101a61,#17205f 45%,#32105c);box-shadow:0 0 10px #315cff55,inset 0 0 14px #13dfff22}
+.ou3-nav button:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 10%,#ffffff17 45%,transparent 75%);transform:translateX(-110%);transition:transform .5s}
+.ou3-nav button:hover:before{transform:translateX(110%)}
+.ou3-nav button.active{border-color:#00f5ff;background:linear-gradient(115deg,#075dff,#6b22d6 55%,#c12bb9);box-shadow:0 0 12px #00eaff,0 0 28px #5d4cffaa,inset 0 0 18px #fff4}
+.ou3-converter-panel{position:relative;overflow:hidden;border:2px solid #00eaff;background:linear-gradient(145deg,#06164ff5,#102c82f2 42%,#35116ceF 78%,#071a56f5);box-shadow:0 0 12px #00eaff,0 0 30px #316dff99,0 0 48px #b32bff55,inset 0 0 30px #04dfff25}
+.ou3-converter-panel:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(125deg,#00eaff0d,#ff3fd20b 45%,#ffe45c0d);mix-blend-mode:screen}
+.ou3-heading>svg{color:#fff27a;filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 13px #ffbd22) drop-shadow(0 0 22px #ff42d4)}
+.ou3-label{color:#fff08b;text-shadow:0 0 10px #ffb62999}
+.ou3-amount-row input,.ou3-rate-box input{border-color:#27dfff;background:linear-gradient(110deg,#020b2b,#10104a);box-shadow:0 0 12px #00cfff44,inset 0 0 12px #0009}
+.ou3-orb-chip{border-color:#ffda5d;background:linear-gradient(135deg,#122d77,#45136a);box-shadow:0 0 14px #ffcf3e44}
+.ou3-asset{border-color:#537bff;background:linear-gradient(145deg,#081d55,#24104e);box-shadow:inset 0 0 12px #9a52ff18}
+.ou3-asset.selected{border-color:#fff06b;background:linear-gradient(130deg,#007cff,#6334df 65%,#c52ca9);box-shadow:0 0 10px #00edff,0 0 24px #a238ff99,inset 0 0 14px #fff5}
+.ou3-asset-icon.ton{box-shadow:0 0 12px #00cfff}.ou3-asset-icon.usdt{box-shadow:0 0 12px #00ff9a}.ou3-asset-icon.etb{box-shadow:0 0 12px #ffe34d}.ou3-asset-icon.usd{box-shadow:0 0 12px #00ffe0}
+.ou3-convert{border-color:#fff8b5;background:linear-gradient(100deg,#fff48b 0%,#ffbd22 27%,#ffec57 52%,#ff8b20 76%,#fff06a 100%);box-shadow:0 0 10px #fff2a0,0 0 22px #ffc52c,0 0 38px #ff8a24aa,0 4px 0 #9a4c00;color:#25113a}
+.ou3-convert:not(:disabled){animation:ou3-pulse 2.2s ease-in-out infinite}
+.ou3-result{border-color:#24ffb5;background:linear-gradient(115deg,#023d50,#064e54 45%,#102b68);box-shadow:0 0 12px #00ffc2,0 0 25px #00bfff88,inset 0 0 18px #00ff9a22}
+.ou3-result.calculated{border-color:#6dffba;background:linear-gradient(115deg,#034d46,#07556a 50%,#24145c);box-shadow:0 0 15px #00ffa6,0 0 28px #00d5ff88}
+.ou3-result-title{color:#a9ffdc;text-shadow:0 0 12px #00ffae88}
+.ou3-result>strong{color:#a5f4ff;text-shadow:0 0 13px #00cfff99}
+.ou3-guide>h2{border-color:#00eaff;background:linear-gradient(95deg,#0b2e96,#4520a5 55%,#71166c);box-shadow:0 0 12px #00dfff,0 0 25px #833dff77}
+.ou3-step{border-color:#477bff;background:linear-gradient(105deg,#071e61,#20105d 58%,#40115c);box-shadow:0 0 10px #3e69ff55,inset 0 0 16px #00cfff16}
+.ou3-step-number{border-color:#00f4ff;background:linear-gradient(145deg,#00baff,#4a35ff 55%,#9b28d5);box-shadow:0 0 12px #00eaff,0 0 22px #784dff88}
+.ou3-step-icon{color:#5ff5ff;filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 13px #00cfff)}
+.ou3-receipt{border-color:#3dff9b;background:linear-gradient(140deg,#034c3b,#073d58 55%,#14275d);box-shadow:0 0 12px #00ff9a,0 0 27px #00bfff77}
+.ou3-receipt-title{color:#b5ffcb;text-shadow:0 0 12px #00ff9a77}
+.ou3-receipt>small{background:linear-gradient(90deg,#4d2a06,#7d4c09,#253c12);color:#fff18a;text-shadow:0 0 8px #ffcf38}
+.ou3-trust-row span:nth-child(1) svg{color:#4dffad}.ou3-trust-row span:nth-child(2){color:#ffe56b}.ou3-trust-row span:nth-child(3){color:#ff9df0}.ou3-trust-row span:nth-child(4){color:#72dfff}
+@keyframes ou3-pulse{0%,100%{filter:brightness(1);transform:translateY(0)}50%{filter:brightness(1.13);transform:translateY(-1px)}}
+
+/* One-tap service menu: the More button opens the entire service universe in one panel. */
+.orbit-ultra-reference-mode .mobile-more-backdrop{position:fixed;inset:0;z-index:90;display:block;background:#02051bd9;backdrop-filter:blur(12px)}
+.orbit-ultra-reference-mode .mobile-more-sheet{position:fixed;z-index:91;inset:clamp(12px,3vh,30px) clamp(10px,3vw,38px);width:auto;max-height:none;overflow:auto;padding:clamp(16px,2.5vw,30px);border:2px solid transparent;border-radius:24px;background:linear-gradient(145deg,#07194df7,#21105cf5 55%,#062e52f7) padding-box,linear-gradient(120deg,#00f5ff,#8c48ff,#ff43c9,#ffe45c,#00ffa6) border-box;box-shadow:0 0 20px #00eaff99,0 0 55px #a52fff77,0 0 90px #ff39ce44}
+.orbit-ultra-reference-mode .mobile-more-heading{position:sticky;top:-1px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-2px -2px 14px;padding:12px 4px;background:linear-gradient(100deg,#07194d,#25105a);color:#fff;font-size:clamp(20px,3vw,30px)}
+.orbit-ultra-reference-mode .mobile-more-heading button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #00eaff;border-radius:14px;background:linear-gradient(135deg,#064f9c,#5920a4);color:white;box-shadow:0 0 14px #00cfff77}
+.orbit-ultra-reference-mode .orbit-mobile-search{display:flex;align-items:center;gap:10px;margin-bottom:18px;padding:13px 15px;border:1px solid #00dcff;border-radius:14px;background:#030d31;color:#65efff;box-shadow:0 0 15px #00bfff55}
+.orbit-ultra-reference-mode .orbit-mobile-search input{width:100%;border:0;outline:0;background:transparent;color:white;font-size:16px}
+.orbit-ultra-reference-mode .orbit-mobile-group{margin:15px 0}
+.orbit-ultra-reference-mode .orbit-mobile-group>small{display:block;margin:0 0 9px;color:#ffe67a;font-weight:900;letter-spacing:1.5px;text-shadow:0 0 10px #ffbf4f}
+.orbit-ultra-reference-mode .orbit-ultra-reference-mode .mobile-more-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
+.orbit-ultra-reference-mode .mobile-more-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.orbit-ultra-reference-mode .mobile-more-grid button{display:flex;align-items:center;gap:10px;min-height:54px;padding:11px 13px;border:1px solid #536bff;border-radius:13px;background:linear-gradient(125deg,#092c70,#32105f);color:#f7f9ff;text-align:left;font-weight:750;box-shadow:0 0 9px #5b54ff55,inset 0 0 12px #00cfff15}
+.orbit-ultra-reference-mode .mobile-more-grid button svg{flex:none;color:#5cf3ff;filter:drop-shadow(0 0 5px #00dfff)}
+.orbit-ultra-reference-mode .mobile-more-grid button.selected,.orbit-ultra-reference-mode .mobile-more-grid button:active{border-color:#fff077;background:linear-gradient(120deg,#086fe8,#7122b6);box-shadow:0 0 14px #00eaff99,0 0 22px #9c40ff66}
+@media(max-width:620px){.orbit-ultra-reference-mode .mobile-more-sheet{inset:8px;width:auto;border-radius:18px}.orbit-ultra-reference-mode .mobile-more-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.orbit-ultra-reference-mode .mobile-more-grid button{min-height:52px;padding:9px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){.ou3-convert:not(:disabled){animation:none}}
