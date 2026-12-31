@@ -370,7 +370,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   async function toggleAccountStatus(account) {
     const nextStatus = account.status === 'active' ? 'frozen' : 'active';
     const confirmed = window.confirm(nextStatus === 'frozen'
-      ? 'Freeze this account? New transfers and journal postings using it will be unavailable. Its transaction history will remain.'
+      ? 'Freeze this account? New transfers and journal postings using it will be unavailable. Its activity will remain.'
       : 'Reactivate this account?');
     if (!confirmed) return;
     setBusy(true); setError(''); setNotice('');
@@ -437,14 +437,14 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   }
 
   if (!configured) return <section className="card orbit-ledger">
-    <h2>ORBIT General Ledger</h2>
+    <h2>ORBIT Activity Ledger</h2>
     <p>Secure multi-account ledger workspace. Add the project's public publishable/anon key to activate authentication and persistent accounts.</p>
     <p className="muted">Required build settings: <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>. Never put a service-role key in browser settings.</p>
     <p className="muted">Apply all SQL migrations in <code>supabase/migrations</code> before enabling this module.</p>
   </section>;
 
   return <section className="orbit-ledger">
-    <div className="orbit-ledger-head"><div><h2>ORBIT General Ledger</h2><p className="muted">Owner-scoped chart of accounts · multi-line double-entry journals · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
+    <div className="orbit-ledger-head"><div><h2>ORBIT Activity Ledger</h2><p className="muted">Owner-scoped chart of accounts · multi-line double-entry journals · integer minor units</p></div>{session && <button onClick={signOut} disabled={busy}>Sign out</button>}</div>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     {receipt && <OrbitReceipt receipt={receipt} />}
@@ -545,7 +545,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
         </>}
       </article>) : <p className="muted">No accounts yet. Create your first account above.</p>}</div>
       <div className="card orbit-ledger-list orbit-account-statement">
-        <h3>Account statements & transaction history</h3>
+        <h3>Account statements & activity</h3>
         <p className="muted">Posted ledger lines only. Opening and running balances are calculated from the account’s posted double-entry activity.</p>
         <label htmlFor="orbit-statement-account">Account</label>
         <select id="orbit-statement-account" value={statementAccountId} onChange={event=>setStatementAccountId(event.target.value)}>
@@ -562,7 +562,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
           {statementBusy ? <p className="muted">Loading posted transactions…</p> : statementError ? <p className="error" role="alert">{statementError}</p> : visibleStatementRows.length ? <div className="orbit-statement-table-wrap"><table className="orbit-statement-table"><thead><tr><th>Date</th><th>Reference / Details</th><th>Debit</th><th>Credit</th><th>Running balance</th></tr></thead><tbody>{visibleStatementRows.map(line=>{const entry=line.orbit_journal_entries || {};return <tr key={line.id}><td>{new Date(entry.posted_at || entry.created_at).toLocaleString()}</td><td><b>{entry.reference || '—'}</b><small>{line.memo || entry.description || 'No description'}</small></td><td>{BigInt(line.debit_minor || 0) ? formatMinor(line.debit_minor,statementAccount.currency_code) : '—'}</td><td>{BigInt(line.credit_minor || 0) ? formatMinor(line.credit_minor,statementAccount.currency_code) : '—'}</td><td><b>{formatMinor(line.runningMinor,statementAccount.currency_code)} {statementAccount.currency_code}</b></td></tr>})}</tbody></table></div> : <p className="muted">No posted transactions match this account and filter range.</p>}
         </>}
       </div>
-      <div className="card orbit-ledger-list"><h3>Recent journal entries</h3>{entries.length ? entries.map(e=><article key={e.id}><b>{e.reference}</b><span>{e.description || 'No description'} · {e.currency_code} · {e.status}</span><small>{new Date(e.created_at).toLocaleString()}</small></article>) : <p className="muted">No journal entries yet.</p>}</div>
+      <div className="card orbit-ledger-list"><h3>Recent activity</h3>{entries.length ? entries.map(e=><article key={e.id}><b>{e.reference}</b><span>{e.description || 'No description'} · {e.currency_code} · {e.status}</span><small>{new Date(e.created_at).toLocaleString()}</small></article>) : <p className="muted">No journal entries yet.</p>}</div>
     </>}
   </section>;
 }
