@@ -30,7 +30,7 @@ const OrbitSpendableConsole = lazy(() => import('./OrbitSpendableConsole.jsx'));
 const NAV = [
   { label: 'Home', icon: Globe2 },
   { label: 'Accounts', icon: Wallet },
-  { label: 'ORBIT Ledger', icon: Landmark },
+  { label: 'Activity', icon: Landmark },
   { label: 'Transfers', icon: ArrowLeftRight },
   { label: 'Receive', icon: ArrowDownToLine },
   { label: 'Exchange', icon: RefreshCw },
@@ -54,10 +54,10 @@ const NAV = [
   { label: 'Asset & Reserves', icon: Building2 },
   { label: 'Security', icon: ShieldCheck }
 ];
-const MOBILE_PRIMARY = ['Home', 'Accounts', 'Transfers', 'ORBIT Ledger'];
+const MOBILE_PRIMARY = ['Home', 'Accounts', 'Transfers', 'Activity'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
 const NAV_GROUPS = [
-  { title: 'YOUR WALLET', items: ['Home', 'Accounts', 'ORBIT Ledger'] },
+  { title: 'YOUR WALLET', items: ['Home', 'Accounts', 'Activity'] },
   { title: 'SEND, RECEIVE & CONVERT', items: ['Transfers', 'Receive', 'Exchange', 'Move to Spendable', 'ETB Payments', 'Redemption', 'Phone payments', 'Phone address', 'Telegram Wallet', 'Payments', 'External Transfer', 'Self Connectors'] },
   { title: 'MARKET & COMMUNITY', items: ['Market', 'Global commerce', 'Prosperity', 'Messages', 'Lending', 'Approvals', 'Merchant Review'] },
   { title: 'SECURITY & ASSETS', items: ['ORBIT-X1', 'Asset & Reserves', 'Security'] }
@@ -122,11 +122,11 @@ export default function App() {
         <div className="orbit-rail-foot"><Sparkles size={15}/> One network. Many possibilities.</div>
       </aside>
       <main>
-        <header className="orbit-app-header"><div><small>ORBIT WALLET</small><h1>{tab === 'Transfers' ? 'Send & transfer' : tab === 'ORBIT Ledger' ? 'Activity' : tab}</h1></div><button type="button" className="orbit-global-signout" onClick={signOut}>Sign out</button></header>
+        <header className="orbit-app-header"><div><small>ORBIT WALLET</small><h1>{tab === 'Transfers' ? 'Send & transfer' : tab === 'Activity' ? 'Activity' : tab}</h1></div><button type="button" className="orbit-global-signout" onClick={signOut}>Sign out</button></header>
         {notice && <p className="notice" role="status">{notice}</p>}
         {tab === 'Home' && <OrbitCommandDashboard session={session} onNavigate={openTab} />}
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
-        {tab === 'ORBIT Ledger' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
+        {tab === 'Activity' && <Suspense fallback={<p className="loading-panel">Opening ledger…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
         {tab === 'Asset & Reserves' && <Suspense fallback={<p className="loading-panel">Opening asset and reserve centre…</p>}><OrbitAssetReserveCenter session={session} /></Suspense>}
         {tab === 'Move to Spendable' && <Suspense fallback={<p className="loading-panel">Opening settlement engine…</p>}><OrbitSpendableConsole session={session} /></Suspense>}
         {tab === 'Security' && <Suspense fallback={<p className="loading-panel">Opening security centre…</p>}><OrbitSecurityCenter session={session} /></Suspense>}
@@ -151,10 +151,10 @@ export default function App() {
         <footer className="orbit-app-footer">ORBIT Wallet · Secure member workspace</footer>
       </main>
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        {NAV.filter(({ label }) => MOBILE_PRIMARY.includes(label)).map(({ label, icon: Icon }) => <button key={label} className={tab === label ? 'selected' : ''} onClick={() => openTab(label)}><Icon size={19}/><span>{label === 'Transfers' ? 'Send' : label === 'ORBIT Ledger' ? 'Activity' : label}</span></button>)}
-        <button className={moreOpen || MOBILE_MORE.some(({ label }) => label === tab) ? 'selected' : ''} onClick={() => {setMoreOpen(open => !open);setMenuQuery('');}} aria-expanded={moreOpen}>{moreOpen ? <X size={19}/> : <MoreHorizontal size={19}/>}<span>More</span></button>
+        {NAV.filter(({ label }) => MOBILE_PRIMARY.includes(label)).map(({ label, icon: Icon }) => <button key={label} className={tab === label ? 'selected' : ''} onClick={() => openTab(label)}><Icon size={19}/><span>{label === 'Transfers' ? 'Send' : label === 'Activity' ? 'Activity' : label}</span></button>)}
+        <button className={moreOpen || MOBILE_MORE.some(({ label }) => label === tab) ? 'selected' : ''} onClick={() => {setMoreOpen(open => !open);setMenuQuery('');}} aria-expanded={moreOpen}>{moreOpen ? <X size={19}/> : <MoreHorizontal size={19}/>}<span>Explore</span></button>
       </nav>
-      {moreOpen && <><button className="mobile-more-backdrop" aria-label="Close menu" onClick={() => setMoreOpen(false)}/><section className="mobile-more-sheet" aria-label="More ORBIT sections"><div className="mobile-more-heading"><b>Explore ORBIT</b><button onClick={() => {setMoreOpen(false);setMenuQuery('');}} aria-label="Close menu"><X size={18}/></button></div><div className="orbit-mobile-search"><Search size={16}/><input aria-label="Search services" placeholder="Search services…" value={menuQuery} onChange={e=>setMenuQuery(e.target.value)}/></div>{NAV_GROUPS.map(group=><section className="orbit-mobile-group" key={group.title}><small>{group.title}</small><div className="mobile-more-grid">{MOBILE_MORE.filter(item=>group.items.includes(item.label)&&matchesMenu(item.label)).map(({label,icon:Icon})=><button key={label} className={tab===label?'selected':''} onClick={()=>openTab(label)}><Icon size={19}/><span>{label}</span></button>)}</div></section>)}</section></>}
+      {moreOpen && <><button className="mobile-more-backdrop" aria-label="Close menu" onClick={() => setMoreOpen(false)}/><section className="mobile-more-sheet" aria-label="Explore ORBIT services"><div className="mobile-more-heading"><b>Explore services</b><button onClick={() => {setMoreOpen(false);setMenuQuery('');}} aria-label="Close menu"><X size={18}/></button></div><div className="orbit-mobile-search"><Search size={16}/><input aria-label="Search services" placeholder="Search services…" value={menuQuery} onChange={e=>setMenuQuery(e.target.value)}/></div>{NAV_GROUPS.map(group=><section className="orbit-mobile-group" key={group.title}><small>{group.title}</small><div className="mobile-more-grid">{MOBILE_MORE.filter(item=>group.items.includes(item.label)&&matchesMenu(item.label)).map(({label,icon:Icon})=><button key={label} className={tab===label?'selected':''} onClick={()=>openTab(label)}><Icon size={19}/><span>{label}</span></button>)}</div></section>)}</section></>}
     </div>
   );
 }
