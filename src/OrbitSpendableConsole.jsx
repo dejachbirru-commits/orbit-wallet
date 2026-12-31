@@ -20,7 +20,9 @@ export default function OrbitSpendableConsole({ session }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadedAt, setLoadedAt] = useState(null);
-  const selected = useMemo(() => accounts.find(a => a.account_id === accountId) || null, [accounts, accountId]);
+  const eligibleAccounts = useMemo(() => accounts.filter(a => String(a.account_status).toLowerCase() === 'active'), [accounts]);
+  const currencyTotals = useMemo(() => [...new Set(accounts.map(a => a.currency_code))].map(currency => ({ currency, posted: accounts.filter(a => a.currency_code === currency).reduce((n,a)=>n+Number(a.posted_settled_remaining_minor||0),0), spendable: accounts.filter(a => a.currency_code === currency).reduce((n,a)=>n+Number(a.spendable_verified_minor||0),0) })), [accounts]);
+  const selected = useMemo(() => eligibleAccounts.find(a => a.account_id === accountId) || null, [eligibleAccounts, accountId]);
 
   const load = useCallback(async () => {
     if (!session?.user?.id) return;
@@ -30,7 +32,7 @@ export default function OrbitSpendableConsole({ session }) {
       if (invokeError) throw invokeError;
       if (!data || !Array.isArray(data.account_buckets)) throw new Error('Incomplete reconciliation response.');
       setAccounts(data.account_buckets);
-      setAccountId(current => data.account_buckets.some(a => a.account_id === current) ? current : (data.account_buckets[0]?.account_id || ''));
+      setAccountId(current => data.account_buckets.some(a => a.account_id === current && String(a.account_status).toLowerCase() === 'active') ? current : (data.account_buckets.find(a => String(a.account_status).toLowerCase() === 'active')?.account_id || ''));
       setLoadedAt(new Date().toISOString());
     } catch (e) { setError(e?.message || 'Unable to load posted and spendable balances.'); }
     finally { setBusy(false); }
@@ -70,14 +72,14 @@ export default function OrbitSpendableConsole({ session }) {
       {error && <p className="error" role="alert">{error}</p>}
       {busy && !accounts.length && <div className="card"><p>Loading authenticated ledger reconciliation…</p></div>}
       <div className="orac-stat-grid">
-        <article className="card"><span className="orac-stat-label">ELIGIBLE ACCOUNTS</span><strong>{accounts.length}</strong><small>Owned accounts visible to this session</small></article>
-        <article className="card"><span className="orac-stat-label">POSTED VALUE REMAINING</span><strong>{money(accounts.reduce((n,a)=>n+Number(a.posted_settled_remaining_minor||0),0))}</strong><small>Posted credits not yet promoted</small></article>
-        <article className="card"><span className="orac-stat-label">SPENDABLE VERIFIED</span><strong>{money(accounts.reduce((n,a)=>n+Number(a.spendable_verified_minor||0),0))}</strong><small>Current promoted allocation</small></article>
+        <article className="card"><span className="orac-stat-label">ACTIVE ACCOUNTS</span><strong>{eligibleAccounts.length}</strong><small>Owned accounts eligible for review</small></article>
+        {currencyTotals.map(t=><article className="card" key={t.currency}><span className="orac-stat-label">{t.currency} · POSTED REMAINING</span><strong>{money(t.posted,t.currency)}</strong><small>Unpromoted posted ledger amount</small></article>)}
+        {currencyTotals.map(t=><article className="card" key={'spendable-'+t.currency}><span className="orac-stat-label">{t.currency} · SPENDABLE</span><strong>{money(t.spendable,t.currency)}</strong><small>Verified promoted allocation</small></article>)}
       </div>
       {accounts.length ? <div className="card" style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:620}}><thead><tr><th align="left">Account</th><th align="right">Posted remaining</th><th align="right">Spendable</th><th align="right">Version</th><th align="left">State</th></tr></thead><tbody>{accounts.map(a=><tr key={a.account_id} style={{borderTop:'1px solid var(--border, #526078)'}}><td style={{padding:'12px 8px'}}><b>{a.account_name || a.account_id.slice(0,8)+'…'}</b><small style={{display:'block'}}>{a.currency_code}</small></td><td align="right">{money(a.posted_settled_remaining_minor,a.currency_code)}</td><td align="right">{money(a.spendable_verified_minor,a.currency_code)}</td><td align="right">{a.bucket_version}</td><td>{a.account_status}</td></tr>)}</tbody></table></div> : <div className="card"><p>No bucket reconciliation rows are available yet. An account needs an existing posted ledger credit before it can be promoted.</p></div>}
       <div className="orac-head"><div><span className="orac-eyebrow">OWNER-AUTHENTICATED ACTION</span><h3>Promote posted value</h3></div><LockKeyhole size={21}/></div>
       <form className="card" onSubmit={promote} style={{display:'grid',gap:14}}>
-        <label>Destination account<select value={accountId} onChange={e=>setAccountId(e.target.value)} required style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="">Select account</option>{accounts.map(a=><option key={a.account_id} value={a.account_id}>{a.account_name || a.account_id} · {a.currency_code}</option>)}</select></label>
+        <label>Destination account<select value={accountId} onChange={e=>setAccountId(e.target.value)} required style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="">Select account</option>{eligibleAccounts.map(a=><option key={a.account_id} value={a.account_id}>{a.account_name || a.account_id} · {a.currency_code}</option>)}</select></label>
         <label>Amount ({selected?.currency_code || 'ETB'})<input inputMode="decimal" type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
         <label>Exact posted receipt reference<input value={receipt} onChange={e=>setReceipt(e.target.value)} placeholder="Reference from an existing posted journal entry" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
         <label>Idempotency key<input value={idempotencyKey} onChange={e=>setIdempotencyKey(e.target.value)} minLength={16} required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
