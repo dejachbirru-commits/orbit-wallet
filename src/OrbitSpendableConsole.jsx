@@ -20,6 +20,12 @@ export default function OrbitSpendableConsole({ session }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadedAt, setLoadedAt] = useState(null);
+  const [payChannel, setPayChannel] = useState('PHONE');
+  const [payRecipient, setPayRecipient] = useState('');
+  const [payAmount, setPayAmount] = useState('');
+  const [payKey, setPayKey] = useState(() => 'ORBIT-PAY-' + (globalThis.crypto?.randomUUID?.() || Date.now()));
+  const [payResult, setPayResult] = useState(null);
+  const [payBusy, setPayBusy] = useState(false);
   const eligibleAccounts = useMemo(() => accounts.filter(a => String(a.account_status).toLowerCase() === 'active'), [accounts]);
   const currencyTotals = useMemo(() => [...new Set(accounts.map(a => a.currency_code))].map(currency => ({ currency, posted: accounts.filter(a => a.currency_code === currency).reduce((n,a)=>n+Number(a.posted_settled_remaining_minor||0),0), spendable: accounts.filter(a => a.currency_code === currency).reduce((n,a)=>n+Number(a.spendable_verified_minor||0),0) })), [accounts]);
   const selected = useMemo(() => eligibleAccounts.find(a => a.account_id === accountId) || null, [eligibleAccounts, accountId]);
@@ -62,6 +68,43 @@ export default function OrbitSpendableConsole({ session }) {
     finally { setBusy(false); }
   }
 
+
+  async function createPayment(event) {
+    event.preventDefault(); setError(''); setPayResult(null);
+    const numeric = Number(payAmount);
+    const amountMinor = Math.round(numeric * 100);
+    if (!selected) return setError('Choose the source ORBIT account.');
+    if (!Number.isFinite(numeric) || numeric <= 0 || !Number.isSafeInteger(amountMinor) || Math.abs(numeric * 100 - amountMinor) > 0.000001) return setError('Enter a positive amount with no more than two decimal places.');
+    if (!payRecipient.trim()) return setError('Enter the recipient phone number or numeric Telegram user ID.');
+    if (payKey.trim().length < 16) return setError('The payment idempotency key must contain at least 16 characters.');
+    setPayBusy(true);
+    try {
+      const { data, error: invokeError } = await db.functions.invoke('orbit-live-gateway', {
+        body: { action: 'pay', accountId: selected.account_id, channel: payChannel, recipientRef: payRecipient.trim(), amountMinor, idempotencyKey: payKey.trim() }
+      });
+      if (invokeError) throw new Error(invokeError.message || 'Payment intent was rejected.');
+      if (data?.error) throw new Error(data.detail || data.error);
+      setPayResult(data);
+      await load();
+    } catch (e) { setError(e?.message || 'Payment intent could not be created.'); }
+    finally { setPayBusy(false); }
+  }
+
+  async function cancelPayment() {
+    if (!payKey.trim()) return;
+    setPayBusy(true); setError('');
+    try {
+      const { data, error: invokeError } = await db.functions.invoke('orbit-live-gateway', {
+        body: { action: 'cancel_payment', idempotencyKey: payKey.trim(), reason: 'owner_cancelled_from_wallet' }
+      });
+      if (invokeError) throw new Error(invokeError.message || 'Payment reservation could not be released.');
+      if (data?.error) throw new Error(data.detail || data.error);
+      setPayResult(data);
+      await load();
+    } catch (e) { setError(e?.message || 'Payment reservation could not be released.'); }
+    finally { setPayBusy(false); }
+  }
+
   if (!session?.user?.id) return <section className="card"><p>Sign in to access the settlement engine.</p></section>;
   return (
     <section className="orbit-asset-reserve orbit-spendable-console">
@@ -86,6 +129,17 @@ export default function OrbitSpendableConsole({ session }) {
         <button type="submit" disabled={busy || !selected || !amount || !receipt.trim()}>{busy ? 'Verifying ledger…' : 'Verify & promote to spendable'}</button>
         <small>Requests are bound to the current account version. Reusing a key with different details is rejected.</small>
       </form>
+      <div className="orac-head"><div><span className="orac-eyebrow">SPENDABLE PAYMENT ENGINE</span><h3>Pay by phone or Telegram</h3></div><LockKeyhole size={21}/></div>
+      <form className="card" onSubmit={createPayment} style={{display:'grid',gap:14}}>
+        <label>Source ORBIT account<select value={accountId} onChange={e=>setAccountId(e.target.value)} required style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="">Select account</option>{eligibleAccounts.map(a=><option key={a.account_id} value={a.account_id}>{a.account_name || a.account_id} · {a.currency_code}</option>)}</select></label>
+        <label>Recipient channel<select value={payChannel} onChange={e=>setPayChannel(e.target.value)} style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="PHONE">Phone (+251…)</option><option value="TELEGRAM">Telegram numeric user ID</option></select></label>
+        <label>{payChannel === 'PHONE' ? 'Recipient phone' : 'Recipient Telegram user ID'}<input value={payRecipient} onChange={e=>setPayRecipient(e.target.value)} placeholder={payChannel === 'PHONE' ? '+2519…' : 'Numeric Telegram user ID'} required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
+        <label>Amount ({selected?.currency_code || 'ETB'})<input inputMode="decimal" type="number" min="0.01" step="0.01" value={payAmount} onChange={e=>setPayAmount(e.target.value)} placeholder="0.00" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
+        <label>Idempotency key<input value={payKey} onChange={e=>setPayKey(e.target.value)} minLength={16} required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
+        <button type="submit" disabled={payBusy || busy || !selected || !payAmount || !payRecipient.trim()}>{payBusy ? 'Creating payment intent…' : 'Reserve spendable for payment'}</button>
+        <small>Requires the account’s verified phone and Telegram owner link. The recipient is validated by channel format. A successful request reserves spendable value but does not debit the ledger or transfer money externally.</small>
+      </form>
+      {payResult && <div className="orac-notice"><BadgeCheck size={20}/><div><b>Payment intent: {payResult.status || payResult.payment?.status || 'RESPONSE RECEIVED'}</b><p>{JSON.stringify(payResult)}</p><button type="button" onClick={cancelPayment} disabled={payBusy || (payResult.status !== 'DRY_RUN_HELD' && payResult.payment?.status !== 'DRY_RUN_HELD')}>Release held amount</button><small>External dispatch is not active; no external payment has occurred.</small></div></div>}
       {result && <div className="orac-notice"><BadgeCheck size={20}/><div><b>Promotion response received</b><p>{JSON.stringify(result)}</p><small>Review the refreshed reconciliation for the resulting spendable allocation.</small></div></div>}
       <div className="orac-warning"><Activity size={19}/><p><b>External settlement remains separate.</b> This console cannot turn an internal ORBIT credit into bank cash or Telebirr value. External settlement requires a funded, authorized provider route and independently verified provider confirmation.</p></div>
       <p className="orac-footnote">Authenticated Edge Function · Server-side journal matching · Atomic database promotion · No client-side balance writes.</p>
