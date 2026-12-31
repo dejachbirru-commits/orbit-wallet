@@ -45,7 +45,7 @@ const NAV = [
   { label: 'ETB Payments', icon: Banknote },
   { label: 'Exchange', icon: RefreshCw },
   { label: 'Redemption', icon: Banknote },
-  { label: 'Posted → Spendable', icon: ArrowLeftRight },
+  { label: 'Move to Spendable', icon: ArrowLeftRight },
   { label: 'Receive', icon: ArrowDownToLine },
   { label: 'Payments', icon: CreditCard },
   { label: 'Phone payments', icon: RefreshCw },
@@ -69,7 +69,7 @@ const MOBILE_PRIMARY = ['Home', 'Accounts', 'Transfers', 'ORBIT Ledger'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
 const NAV_GROUPS = [
   { title: 'YOUR ORBIT', items: ['Home', 'Accounts', 'ORBIT Ledger'] },
-  { title: 'MOVE VALUE', items: ['Transfers', 'External Transfer', 'Self Connectors', 'ETB Payments', 'Exchange', 'Redemption', 'Posted → Spendable', 'Receive', 'Payments', 'Phone payments', 'Phone address', 'Telegram Wallet'] },
+  { title: 'MOVE VALUE', items: ['Transfers', 'External Transfer', 'Self Connectors', 'ETB Payments', 'Exchange', 'Redemption', 'Move to Spendable', 'Receive', 'Payments', 'Phone payments', 'Phone address', 'Telegram Wallet'] },
   { title: 'WORLD & COMMUNITY', items: ['Market', 'Global commerce', 'Prosperity', 'Messages', 'Lending', 'Approvals', 'Merchant Review'] },
   { title: 'INTELLIGENCE & CONTROL', items: ['ULTRA Converter', 'ORBIT-X1', 'Monetary Engine', 'Asset & Reserves', 'Revenue Engine', 'Ad Connect Hub', 'Security', 'Trust Engine', 'ORB Testnet'] }
 ];
@@ -141,7 +141,7 @@ export default function App() {
         {tab === 'Asset & Reserves' && <Suspense fallback={<p className="loading-panel">Opening asset and reserve centre…</p>}><OrbitAssetReserveCenter session={session} /></Suspense>}
         {tab === 'Monetary Engine' && <Suspense fallback={<p className="loading-panel">Opening monetary engine…</p>}><OrbitMonetaryEngine session={session} /></Suspense>}
         {tab === 'ULTRA Converter' && <Suspense fallback={<p className="loading-panel">Opening ULTRA converter…</p>}><OrbitUltraConverter onNavigate={openTab} /></Suspense>}
-        {tab === 'Posted → Spendable' && <Suspense fallback={<p className="loading-panel">Opening settlement engine…</p>}><OrbitSpendableConsole session={session} /></Suspense>}
+        {tab === 'Move to Spendable' && <Suspense fallback={<p className="loading-panel">Opening settlement engine…</p>}><OrbitSpendableConsole session={session} /></Suspense>}
         {tab === 'Revenue Engine' && <Suspense fallback={<p className="loading-panel">Opening private revenue console…</p>}><OrbitRevenueEngine session={session} /></Suspense>}
         {tab === 'Ad Connect Hub' && <Suspense fallback={<p className="loading-panel">Opening advertising connection hub…</p>}><OrbitAdvertisingConnectHub /></Suspense>}
         {tab === 'Security' && <Suspense fallback={<p className="loading-panel">Opening security centre…</p>}><OrbitSecurityCenter session={session} /></Suspense>}
