@@ -54,7 +54,7 @@ export default function OrbitSpendableConsole({ session }) {
       setLoadedAt(new Date().toISOString());
     } catch (e) { setError(e?.message || 'Wallet balances could not be loaded. Please refresh or sign in again.'); }
     finally { setBusy(false); }
-  }, [session?.user?.id]);
+  }, [session?.user?.id, accountId]);
   useEffect(() => { load(); }, [load]);
 
   async function promote(event) {
