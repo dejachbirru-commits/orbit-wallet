@@ -1,0 +1,117 @@
+/* ORBIT HOLO-SPECTRUM UI — luminous glass, restrained motion, accessible contrast */
+.orbit-cosmos-layout{
+  --orbit-cyan:#65f5ff;--orbit-violet:#b78aff;--orbit-pink:#ff75dc;--orbit-gold:#ffe58a;
+  background:
+    radial-gradient(ellipse at 12% 4%,rgba(117,62,255,.20),transparent 34%),
+    radial-gradient(ellipse at 92% 18%,rgba(0,220,255,.13),transparent 30%),
+    radial-gradient(ellipse at 55% 95%,rgba(255,65,199,.10),transparent 38%),
+    #060817;
+  background-size:140% 140%;
+  animation:orbit-ambient-drift 26s ease-in-out infinite alternate;
+}
+.orbit-cosmos-layout .orbit-side-rail{
+  background:linear-gradient(180deg,rgba(13,10,42,.98),rgba(7,20,43,.98) 58%,rgba(24,9,43,.98));
+  border-right:1px solid rgba(104,226,255,.32);
+  box-shadow:8px 0 42px rgba(80,61,255,.16),inset -1px 0 rgba(255,255,255,.04);
+  backdrop-filter:blur(22px);
+}
+.orbit-cosmos-layout .orbit-rail-brand>span{
+  color:#fff0a6;text-shadow:0 0 8px #fff,0 0 20px #ffd65c,0 0 42px #a76bff;
+  animation:orbit-brand-pulse 4.5s ease-in-out infinite;
+}
+.orbit-cosmos-layout .orbit-app-header{
+  border-bottom:1px solid rgba(101,245,255,.25);
+  box-shadow:0 8px 30px rgba(82,54,255,.07);
+}
+.orbit-cosmos-layout .orbit-app-header h1{
+  text-shadow:0 0 8px rgba(100,235,255,.34),0 0 26px rgba(171,102,255,.28);
+}
+.orbit-cosmos-layout .orbit-rail-nav button{
+  position:relative;overflow:hidden;transition:all .22s ease;
+}
+.orbit-cosmos-layout .orbit-rail-nav button:hover,
+.orbit-cosmos-layout .orbit-rail-nav button.active{
+  border-color:rgba(101,245,255,.72);
+  background:linear-gradient(105deg,rgba(13,116,205,.34),rgba(123,42,191,.32),rgba(207,53,161,.18));
+  box-shadow:0 0 12px rgba(70,224,255,.16),0 0 26px rgba(141,82,255,.18),inset 0 0 16px rgba(255,255,255,.04);
+}
+.orbit-cosmos-layout .orbit-rail-nav button.active:before{
+  content:"";position:absolute;left:0;top:18%;bottom:18%;width:2px;border-radius:3px;
+  background:#75f7ff;box-shadow:0 0 8px #75f7ff,0 0 18px #75f7ff;
+}
+.orbit-cosmos-layout main :is(.card,.panel,.workspace,.section-card,[class*="-card"],[class*="-panel"],[class*="-workspace"],[class*="-form"],[class*="-table-wrap"]){
+  border-color:rgba(126,151,255,.42);
+  box-shadow:0 10px 34px rgba(0,0,0,.22),0 0 18px rgba(93,86,255,.10),inset 0 1px rgba(255,255,255,.07);
+  backdrop-filter:blur(15px);
+}
+.orbit-cosmos-layout main :is(.card,.panel,.workspace,.section-card,[class*="-card"],[class*="-panel"],[class*="-workspace"]):hover{
+  border-color:rgba(101,245,255,.58);
+  box-shadow:0 12px 36px rgba(0,0,0,.25),0 0 22px rgba(69,217,255,.12),0 0 34px rgba(164,94,255,.10),inset 0 1px rgba(255,255,255,.08);
+}
+.orbit-cosmos-layout main button{
+  transition:transform .2s ease,filter .2s ease,box-shadow .2s ease,border-color .2s ease;
+}
+.orbit-cosmos-layout main button:hover:not(:disabled){
+  filter:brightness(1.14);transform:translateY(-1px);
+  box-shadow:0 0 14px rgba(73,218,255,.22),0 0 24px rgba(159,88,255,.15);
+}
+.orbit-cosmos-layout main button:focus-visible,
+.orbit-cosmos-layout .orbit-rail-nav button:focus-visible{
+  outline:2px solid #70f5ff;outline-offset:3px;box-shadow:0 0 0 5px rgba(112,245,255,.15),0 0 22px rgba(112,245,255,.3);
+}
+.orbit-cosmos-layout main :is(input,select,textarea){
+  border-color:rgba(112,159,255,.62)!important;
+  box-shadow:inset 0 0 14px rgba(42,109,255,.10),0 0 0 1px rgba(255,255,255,.02);
+}
+.orbit-cosmos-layout main :is(input,select,textarea):focus{
+  border-color:#65f5ff!important;box-shadow:0 0 0 3px rgba(101,245,255,.13),0 0 22px rgba(65,208,255,.2)!important;
+}
+.orbit-cosmos-layout .mobile-bottom-nav{
+  border-top:1px solid rgba(101,245,255,.38);
+  background:rgba(6,8,25,.91);
+  box-shadow:0 -8px 34px rgba(93,61,255,.22),0 0 20px rgba(65,218,255,.08);
+}
+.orbit-cosmos-layout .mobile-bottom-nav button.selected{
+  box-shadow:0 0 12px rgba(92,235,255,.28),0 0 26px rgba(147,79,255,.24),inset 0 0 14px rgba(255,255,255,.07);
+}
+.orbit-cosmos-layout .ocd-shell{
+  border-color:rgba(107,226,255,.46);
+  box-shadow:0 0 26px rgba(74,107,255,.20),0 0 64px rgba(177,67,255,.12),inset 0 0 54px rgba(92,92,255,.09);
+}
+.orbit-cosmos-layout .ocd-universe-card,
+.orbit-cosmos-layout .ocd-glass-card{
+  border-color:rgba(112,210,255,.42);
+  box-shadow:0 12px 34px rgba(0,0,0,.24),0 0 22px rgba(77,122,255,.15),inset 0 1px rgba(255,255,255,.09);
+}
+.orbit-cosmos-layout .ocd-wallet-balance-card{
+  position:relative;isolation:isolate;overflow:hidden;
+  border-color:rgba(136,235,255,.72);
+  box-shadow:0 12px 34px rgba(0,0,0,.22),0 0 20px rgba(57,220,255,.22),0 0 38px rgba(137,75,255,.15),inset 0 1px rgba(255,255,255,.25);
+}
+.orbit-cosmos-layout .ocd-wallet-balance-card:after{
+  content:"";position:absolute;z-index:-1;inset:-60% -20%;
+  background:linear-gradient(110deg,transparent 38%,rgba(255,255,255,.13) 49%,transparent 60%);
+  transform:translateX(-65%);animation:orbit-sheen 8s ease-in-out infinite;
+}
+.orbit-cosmos-layout .ocd-wallet-posted{background:linear-gradient(130deg,#123c83,#116c92 58%,#243e91)}
+.orbit-cosmos-layout .ocd-wallet-spendable{background:linear-gradient(130deg,#104b55,#176b78 55%,#293c8e)}
+.orbit-cosmos-layout .ocd-core{box-shadow:0 0 18px #8cfaff,0 0 42px #6e61ff,0 0 92px #ed53e4aa,inset 0 0 30px #fff9}
+.orbit-cosmos-layout .ocd-halo{box-shadow:0 0 26px rgba(69,223,255,.38),inset 0 0 26px rgba(124,75,255,.32)}
+.orbit-cosmos-layout .ocd-node{animation:orbit-node-pulse 2.8s ease-in-out infinite alternate}
+.orbit-cosmos-layout .ocd-node.node-b{animation-delay:.7s}
+.orbit-cosmos-layout .ocd-node.node-c{animation-delay:1.4s}
+.orbit-cosmos-layout .ocd-node.node-d{animation-delay:2.1s}
+.orbit-cosmos-layout .ocd-menu-trigger{box-shadow:0 0 15px rgba(92,109,255,.48),0 0 30px rgba(255,85,216,.15)}
+@keyframes orbit-ambient-drift{from{background-position:0% 0%}to{background-position:100% 80%}}
+@keyframes orbit-brand-pulse{0%,100%{filter:drop-shadow(0 0 4px rgba(255,220,112,.35))}50%{filter:drop-shadow(0 0 12px rgba(255,220,112,.85))}}
+@keyframes orbit-node-pulse{from{opacity:.65;transform:scale(.82)}to{opacity:1;transform:scale(1.25)}}
+@keyframes orbit-sheen{0%,35%{transform:translateX(-65%)}70%,100%{transform:translateX(65%)}}
+@media(max-width:620px){
+  .orbit-cosmos-layout .ocd-wallet-balance-card{box-shadow:0 8px 22px rgba(0,0,0,.22),0 0 15px rgba(57,220,255,.18),inset 0 1px rgba(255,255,255,.2)}
+}
+@media(prefers-reduced-motion:reduce){
+  .orbit-cosmos-layout,.orbit-cosmos-layout .orbit-rail-brand>span,
+  .orbit-cosmos-layout .ocd-wallet-balance-card:after,
+  .orbit-cosmos-layout .ocd-node{animation:none!important}
+  .orbit-cosmos-layout main button{transition:none!important}
+}
