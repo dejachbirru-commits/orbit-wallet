@@ -57,9 +57,9 @@ const NAV = [
 const MOBILE_PRIMARY = ['Home', 'Accounts', 'Transfers', 'Activity'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
 const NAV_GROUPS = [
-  { title: 'YOUR WALLET', items: ['Home', 'Accounts', 'Activity'] },
-  { title: 'SEND, RECEIVE & CONVERT', items: ['Transfers', 'Receive', 'Exchange', 'Move to Spendable', 'ETB Payments', 'Redemption', 'Phone payments', 'Phone address', 'Telegram Wallet', 'Payments', 'External Transfer', 'Self Connectors'] },
-  { title: 'MARKET & COMMUNITY', items: ['Market', 'Global commerce', 'Prosperity', 'Messages', 'Lending', 'Approvals', 'Merchant Review'] },
+  { title: 'WALLET & ACTIVITY', items: ['Home', 'Accounts', 'Activity'] },
+  { title: 'PAYMENTS & TRANSFERS', items: ['Transfers', 'Receive', 'Exchange', 'Move to Spendable', 'ETB Payments', 'Redemption', 'Phone payments', 'Phone address', 'Telegram Wallet', 'Payments', 'External Transfer', 'Self Connectors'] },
+  { title: 'MARKETPLACE & COMMUNITY', items: ['Market', 'Global commerce', 'Prosperity', 'Messages', 'Lending', 'Approvals', 'Merchant Review'] },
   { title: 'SECURITY & ASSETS', items: ['ORBIT-X1', 'Asset & Reserves', 'Security'] }
 ];
 const authClient = createClient(
@@ -76,7 +76,7 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuQuery, setMenuQuery] = useState('');
-  const openTab = (next) => { if (next === 'More') { setMoreOpen(true); return; } setTab(next); setNotice(''); setMoreOpen(false); setMenuQuery(''); };
+  const openTab = (next) => { setTab(next); setNotice(''); setMoreOpen(false); setMenuQuery(''); };
 
   useEffect(() => {
     let alive = true;
