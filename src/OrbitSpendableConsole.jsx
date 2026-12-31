@@ -84,19 +84,19 @@ export default function OrbitSpendableConsole({ session }) {
 
   if(!session?.user?.id) return <section className="card"><p>Sign in to access your ORBIT wallet.</p></section>;
   return <section className="orbit-asset-reserve orbit-spendable-console">
-    <div className="orac-hero"><div><span className="orac-eyebrow">ORBIT WALLET</span><h2>Spendable balance</h2><p>See what is posted, what is available to use, and manage your wallet in one place.</p></div><div className="orac-mark"><ArrowRightLeft size={34}/><small>WALLET</small></div></div>
-    <div className="orac-notice"><ShieldCheck size={20}/><div><b>Your wallet, clearly shown</b><p>Moving posted value to spendable only reclassifies an existing posted credit. It does not create funds or send money outside ORBIT.</p></div></div>
+    <div className="orac-hero"><div><span className="orac-eyebrow">ORBIT WALLET</span><h2>Move to Spendable</h2><p>Choose your ORB wallet, enter an amount and confirm.</p></div><div className="orac-mark"><ArrowRightLeft size={34}/><small>WALLET</small></div></div>
+    
     <div className="orac-head"><div><span className="orac-eyebrow">YOUR BALANCES</span><h3>Wallet overview</h3></div><button type="button" onClick={load} disabled={busy}><RefreshCw size={15} className={busy?'orac-spin':''}/> Refresh</button></div>
     {loadedAt&&<p className="orac-footnote">Updated {new Date(loadedAt).toLocaleString()}</p>}
     {error&&<p className="error" role="alert">{error}</p>}
     {busy&&!accounts.length&&<div className="card"><p>Loading your wallet…</p></div>}
     <div className="orac-stat-grid">{totals.map(t=><article className="card" key={t.currency}><span className="orac-stat-label">{t.currency} POSTED</span><strong>{money(t.posted,t.currency)}</strong><small>Not yet moved to spendable</small></article>)}{totals.map(t=><article className="card" key={'spendable-'+t.currency}><span className="orac-stat-label">{t.currency} SPENDABLE</span><strong>{money(t.spendable,t.currency)}</strong><small>Available {money(t.available,t.currency)}</small></article>)}</div>
-    <div className="orac-head"><div><span className="orac-eyebrow">WALLET ACTION</span><h3>Move posted to spendable</h3></div><LockKeyhole size={21}/></div>
+    <div className="orac-head"><div><span className="orac-eyebrow">WALLET ACTION</span><h3>Move posted ORB</h3></div><LockKeyhole size={21}/></div>
     <form className="card" onSubmit={promote} style={{display:'grid',gap:12}}>
-      <label>Wallet account<select value={accountId} onChange={e=>setAccountId(e.target.value)} required style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="">Choose account</option>{postedAccounts.map(a=><option key={a.account_id} value={a.account_id}>{a.currency_code} · {a.account_name||a.account_id.slice(0,8)} · Posted {money(a.posted_settled_remaining_minor,a.currency_code)}</option>)}</select></label>
-      <label>Amount ({selected?.currency_code||'ORB'})<input inputMode="decimal" type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Enter amount" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
-      <details><summary>Advanced receipt reference</summary><p className="orac-footnote">Required to match the amount to an existing posted credit. This is not a new deposit.</p><label>Posted receipt reference<input value={receipt} onChange={e=>setReceipt(e.target.value)} placeholder="Paste existing receipt reference" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label></details>
-      <button type="submit" disabled={busy||!selected||!amount||!receipt.trim()}>{busy?'Checking wallet…':'Move to spendable'}</button>
+      <label>Choose ORB wallet<select value={accountId} onChange={e=>setAccountId(e.target.value)} required style={{display:'block',width:'100%',padding:12,marginTop:6}}><option value="">Choose account</option>{postedAccounts.map(a=><option key={a.account_id} value={a.account_id}>{a.currency_code} · {a.account_name||a.account_id.slice(0,8)} · Posted {money(a.posted_settled_remaining_minor,a.currency_code)}</option>)}</select></label>
+      <label>Amount to move (ORB)<input inputMode="decimal" type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Enter amount" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label>
+      <details><summary>Receipt details</summary><p className="orac-footnote">Required to match the amount to an existing posted credit. This is not a new deposit.</p><label>Posted receipt reference<input value={receipt} onChange={e=>setReceipt(e.target.value)} placeholder="Paste existing receipt reference" required style={{display:'block',width:'100%',padding:12,marginTop:6}}/></label></details>
+      <button type="submit" disabled={busy||!selected||!amount||!receipt.trim()}>{busy?'Checking wallet…':'Confirm move'}</button>
     </form>
     {result&&<div className="orac-notice"><BadgeCheck size={20}/><div><b>Wallet update confirmed</b><p>{result.amount_minor?money(result.amount_minor,selected?.currency_code):'Promotion completed'}</p></div></div>}
     <div className="orac-head"><div><span className="orac-eyebrow">SEND</span><h3>Pay by phone or Telegram</h3></div><LockKeyhole size={21}/></div>
