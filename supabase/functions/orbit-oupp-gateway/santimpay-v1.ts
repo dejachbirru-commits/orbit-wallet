@@ -7,7 +7,7 @@ const SANDBOX = "https://sandbox.santimpay.com/api/v1/gateway";
 const LIVE = "https://services.santimpay.com/api/v1/gateway";
 function secret(name: string): string {
   const value = Deno.env.get(name)?.trim();
-  if (!value) throw new Error(\`missing_secret:\${name}\`);
+  if (!value) throw new Error(`missing_secret:${name}`);
   return value;
 }
 function b64url(bytes: Uint8Array): string {
@@ -50,20 +50,20 @@ async function signToken(claims: Json): Promise<string> {
     { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const header = b64url(new TextEncoder().encode(JSON.stringify({ alg: "ES256", typ: "JWT" })));
   const payload = b64url(new TextEncoder().encode(JSON.stringify(claims)));
-  const signingInput = \`\${header}.\${payload}\`;
+  const signingInput = `${header}.${payload}`;
   const signature = new Uint8Array(await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(signingInput)));
-  return \`\${signingInput}.\${b64url(signature)}\`;
+  return `${signingInput}.${b64url(signature)}`;
 }
 async function post(path: string, body: Json, sandbox: boolean): Promise<Json> {
-  const response = await fetch(\`\${sandbox ? SANDBOX : LIVE}/\${path}\`, {
+  const response = await fetch(`${sandbox ? SANDBOX : LIVE}/${path}`, {
     method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
   });
   const raw = await response.text();
   let data: Json;
-  try { data = JSON.parse(raw); } catch { throw new Error(\`santimpay_invalid_json_http_\${response.status}\`); }
-  if (!response.ok) throw new Error(\`santimpay_http_\${response.status}_\${String(data.code || data.message || data.Reason || data.reason || "provider_error")}\`);
+  try { data = JSON.parse(raw); } catch { throw new Error(`santimpay_invalid_json_http_${response.status}`); }
+  if (!response.ok) throw new Error(`santimpay_http_${response.status}_${String(data.code || data.message || data.Reason || data.reason || "provider_error")}`);
   return data;
 }
 export function santimPayConfig() {
