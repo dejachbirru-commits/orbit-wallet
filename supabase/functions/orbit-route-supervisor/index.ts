@@ -86,7 +86,7 @@ Deno.serve(async (req: Request) => {
     }
   }
   // Capability discovery is not proof of payout permission, cash-backed float, or settlement.
-    for (const route of routes || []) {
+  for (const route of routes || []) {
     const r = route as Record<string, unknown>;
     const provider = String(r.provider_code);
     const reasons: string[] = [];
@@ -95,9 +95,9 @@ Deno.serve(async (req: Request) => {
 
     let providerReady = false;
     if (provider === "chapa") {
-      providerReady = chapaProbePassed;
+      providerReady = false;
       if (!chapaCredentialsReady()) reasons.push("live_provider_credentials_missing");
-      if (!chapaProbePassed) reasons.push("live_provider_probe_or_cash_backed_float_not_verified");
+      reasons.push("cash_backed_provider_float_and_payout_capability_not_independently_verified");
     } else if (provider === "santimpay") {
       const merchant = Boolean(Deno.env.get("SANTIMPAY_MERCHANT_ID")?.trim());
       const key = Boolean(Deno.env.get("SANTIMPAY_PRIVATE_KEY_PEM")?.trim());
@@ -119,25 +119,34 @@ Deno.serve(async (req: Request) => {
     if (missingProofs.length) reasons.push(...missingProofs.map(x => `verified_${x}_evidence_missing`));
     const mayEnable = evidence && providerReady && missingProofs.length === 0 && reasons.length === 0;
     let changed = false;
+    let suspended = false;
     if (mayEnable && r.route_status !== "enabled") {
       const { data: updated, error: updateError } = await admin.from("orbit_payout_provider_routes")
         .update({ route_status: "enabled", updated_at: new Date().toISOString() })
         .eq("id", r.id).neq("route_status", "enabled").select("id").maybeSingle();
       changed = !updateError && Boolean(updated);
       if (updateError) reasons.push("route_enablement_write_failed");
+    } else if (!mayEnable && r.route_status === "enabled") {
+      const { data: updated, error: updateError } = await admin.from("orbit_payout_provider_routes")
+        .update({ route_status: "disabled", updated_at: new Date().toISOString() })
+        .eq("id", r.id).eq("route_status", "enabled").select("id").maybeSingle();
+      suspended = !updateError && Boolean(updated);
+      if (updateError) reasons.push("route_suspension_write_failed");
     }
     decisions.push({
       route_id: r.id, provider_code: provider, payout_method: r.payout_method,
-      previous_state: r.route_status, state: changed ? "ENABLED" : mayEnable ? "READY" : "WAIT_FOR_VERIFIED_EVIDENCE",
-      automatically_enabled: changed, reasons,
+      previous_state: r.route_status, state: changed ? "ENABLED" : suspended ? "SUSPENDED" : mayEnable ? "READY" : "WAIT_FOR_VERIFIED_EVIDENCE",
+      automatically_enabled: changed, automatically_suspended: suspended, reasons,
     });
   }
 
-  const enabledCount = decisions.filter(x => x.automatically_enabled === true).length;\n  const disabledCount = decisions.filter(x => x.automatically_suspended === true).length;
+  const enabledCount = decisions.filter(x => x.automatically_enabled === true).length;
+  const disabledCount = decisions.filter(x => x.automatically_suspended === true).length;
   const { error: auditError } = await admin.from("orbit_oaee_supervisor_runs").update({
     completed_at: new Date().toISOString(),
     route_count: decisions.length,
     enabled_count: enabledCount,
+    disabled_count: disabledCount,
     result: { decisions, chapa_probe: chapaProbe },
   }).eq("id", run.id);
   if (auditError) return reply(503, { error: "supervisor_audit_finalize_failed" });
@@ -150,11 +159,13 @@ Deno.serve(async (req: Request) => {
     checked_at: new Date().toISOString(),
     route_count: decisions.length,
     enabled_count: enabledCount,
+    disabled_count: disabledCount,
     decisions,
-    provider_probes: { chapa: chapaProbe, chapa_liquidity: chapaLiquidity },
+    provider_probes: { chapa: chapaProbe },
     invariants: [
       "Never invent provider approval, credentials, liquidity, or settlement proof.",
-      "Never alter customer wallet balances or posted journals.",\n    "Provider discovery is read-only and never posts provider float into the ledger.",
+      "Never alter customer wallet balances or posted journals.",
+      "Provider discovery is read-only and never posts provider float into the ledger.",
       "Never submit a payout from the supervisor.",
       "Enable only routes with recorded external evidence and fresh cash-backed provider liquidity.",
     ],
