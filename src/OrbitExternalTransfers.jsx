@@ -26,7 +26,7 @@ export default function OrbitExternalTransfers() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
-  const [providerBalance, setProviderBalance] = useState(null);
+  const [providerBalance, setProviderBalance] = useState(null);\n  const [paymentKey, setPaymentKey] = useState('');
 
   const load = useCallback(async () => {
     setBusy(true); setError('');
@@ -84,7 +84,7 @@ export default function OrbitExternalTransfers() {
     setSubmitting(true);
     try {
       const now = new Date();
-      const idempotencyKey = crypto.randomUUID().replaceAll('-','');
+      const idempotencyKey = paymentKey || crypto.randomUUID().replaceAll('-','');\n      if (!paymentKey) setPaymentKey(idempotencyKey);
       const instruction = {
         protocol: '1.0',
         instructionId: crypto.randomUUID(),
@@ -154,34 +154,34 @@ export default function OrbitExternalTransfers() {
         <h3><Send size={18}/> External ETB payment</h3>
         <form onSubmit={submit} className="orbit-payment-form">
           <label>Pay from
-            <select value={selectedAccount} onChange={e=>setSelectedAccount(e.target.value)} required>
+            <select value={selectedAccount} onChange={e=>{setSelectedAccount(e.target.value);setPaymentKey('');}} required>
               <option value="">Select ETB wallet</option>
               {accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </label>
           <label>Amount (ETB)
-            <input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" required/>
+            <input inputMode="decimal" value={amount} onChange={e=>{setAmount(e.target.value);setPaymentKey('');}} placeholder="0.00" required/>
           </label>
           <label>Destination type
-            <select value={payoutMethod} onChange={e=>{setPayoutMethod(e.target.value);setBankSlug('');}}>
+            <select value={payoutMethod} onChange={e=>{setPayoutMethod(e.target.value);setBankSlug('');setPaymentKey('');}}>
               <option value="bank_account">Bank account</option>
               <option value="mobile_wallet">Mobile wallet</option>
             </select>
           </label>
           <label>Bank / wallet provider slug
-            {banks.length ? <select value={bankSlug} onChange={e=>setBankSlug(e.target.value)} required>
+            {banks.length ? <select value={bankSlug} onChange={e=>{setBankSlug(e.target.value);setPaymentKey('');}} required>
               <option value="">Select supported destination</option>
               {banks.map((bank,i)=><option key={bank.bank_slug || bank.slug || i} value={bank.bank_slug || bank.slug}>{bank.bank_name || bank.name || bank.bank_slug || bank.slug}</option>)}
             </select> : <input value={bankSlug} onChange={e=>setBankSlug(e.target.value)} placeholder="Provider slug (e.g. telebirr)" required/>}
           </label>
           <label>Beneficiary name
-            <input value={beneficiaryName} onChange={e=>setBeneficiaryName(e.target.value)} autoComplete="name" required/>
+            <input value={beneficiaryName} onChange={e=>{setBeneficiaryName(e.target.value);setPaymentKey('');}} autoComplete="name" required/>
           </label>
           <label>Account number / wallet number
-            <input value={accountOrWallet} onChange={e=>setAccountOrWallet(e.target.value)} autoComplete="off" required/>
+            <input value={accountOrWallet} onChange={e=>{setAccountOrWallet(e.target.value);setPaymentKey('');}} autoComplete="off" required/>
           </label>
           <label>Payment purpose
-            <input value={purpose} onChange={e=>setPurpose(e.target.value)} maxLength={255} required/>
+            <input value={purpose} onChange={e=>{setPurpose(e.target.value);setPaymentKey('');}} maxLength={255} required/>
           </label>
           <label className="orbit-confirm-row"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I confirm the recipient, destination and amount.</label>
           <button type="submit" disabled={submitting || busy || !capability.execution_enabled || !confirmed}><Send size={16}/> {submitting ? 'Processing…' : 'Submit ETB payment'}</button>
