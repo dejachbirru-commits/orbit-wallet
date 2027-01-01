@@ -39,7 +39,6 @@ const NAV = [
   { label: 'Phone address', icon: CreditCard },
   { label: 'Payments', icon: CreditCard },
   { label: 'External Transfer', icon: Globe2 },
-  { label: 'Self Connectors', icon: Wallet },
   { label: 'Market', icon: Store },
   { label: 'Global commerce', icon: Globe2 },
   { label: 'Prosperity', icon: Handshake },
@@ -55,7 +54,7 @@ const MOBILE_PRIMARY = ['Home', 'Accounts', 'ETB Payments', 'Activity'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
 const NAV_GROUPS = [
   { title: 'WALLET & ACTIVITY', items: ['Home', 'Accounts', 'Activity'] },
-  { title: 'PAYMENTS & TRANSFERS', items: ['Receive', 'Move to Spendable', 'ETB Payments', 'Phone payments', 'Phone address', 'Payments', 'External Transfer', 'Self Connectors'] },
+  { title: 'PAYMENTS & TRANSFERS', items: ['Receive', 'Move to Spendable', 'ETB Payments', 'Phone payments', 'Phone address', 'Payments', 'External Transfer'] },
   { title: 'MARKETPLACE & COMMUNITY', items: ['Market', 'Global commerce', 'Prosperity', 'Messages', 'Lending', 'Approvals', 'Merchant Review'] },
   { title: 'SECURITY & ASSETS', items: ['ORBIT-X1', 'Asset & Reserves', 'Security'] }
 ];
