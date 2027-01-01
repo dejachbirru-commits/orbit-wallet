@@ -100,7 +100,8 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
       supabase.from('orbit_journal_entries')
         .select('id,owner_id,reference,description,currency_code,status,created_at,posted_at')
         .eq('owner_id', session.user.id)
-        .order('created_at',{ascending:false})
+        .eq('status','posted')
+        .order('posted_at',{ascending:false})
         .limit(20)
     ]);
     if (a.error) throw a.error;
