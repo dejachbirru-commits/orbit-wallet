@@ -19,6 +19,14 @@ export default function OrbitCommandDashboard({session,onNavigate}){
  const load=useCallback(async()=>{if(!session?.user?.id)return;setBusy(true);setError('');setBucketError('');try{const [ledger,buckets]=await Promise.all([db.from('orbit_account_balances').select('account_id,name,account_type,account_class,currency_code,status,normal_balance,total_debits_minor,total_credits_minor').eq('owner_id',session.user.id).order('name'),db.functions.invoke('orbit-posted-to-spendable',{body:{action:'inspect'}})]);if(ledger.error)throw ledger.error;setAccounts(ledger.data||[]);if(buckets.error||!Array.isArray(buckets.data?.account_buckets)){setBucketRows([]);setBucketError('Spendable reconciliation unavailable');}else setBucketRows(buckets.data.account_buckets)}catch(e){setError(e?.message||'Could not load posted account balances.')}finally{setBusy(false)}},[session?.user?.id]);
  const loadAutonomy=useCallback(async()=>{if(!session?.access_token){setAutonomy(null);setAutonomyError('Authenticated owner session required');setAutonomyBusy(false);return}setAutonomyBusy(true);setAutonomyError('');try{const {data,error:e}=await db.functions.invoke('orbit-autonomy-core',{body:{action:'inspect'}});if(e)throw e;if(!data||data.version!=='OAA-1.1'||typeof data.proof_chain_valid!=='boolean')throw new Error('Authority core returned an incomplete status response');setAutonomy(data);setAutonomyCheckedAt(new Date().toISOString())}catch(e){setAutonomy(null);setAutonomyError(e?.message||'Authority status unavailable')}finally{setAutonomyBusy(false)}},[session?.access_token]);
  useEffect(()=>{load()},[load]);
+ useEffect(()=>{
+  if(!session?.user?.id)return;
+  const timer=window.setInterval(()=>{load()},15000);
+  const refreshOnFocus=()=>{if(document.visibilityState==='visible')load()};
+  window.addEventListener('focus',refreshOnFocus);
+  document.addEventListener('visibilitychange',refreshOnFocus);
+  return()=>{window.clearInterval(timer);window.removeEventListener('focus',refreshOnFocus);document.removeEventListener('visibilitychange',refreshOnFocus)};
+ },[load,session?.user?.id]);
  useEffect(()=>{loadAutonomy()},[loadAutonomy]);
  useEffect(()=>{let active=true;db.functions.invoke('orbit-market-data',{method:'GET'}).then(({data,error})=>{if(active)setMarketLive(!error&&data?.status==='live')}).catch(()=>{if(active)setMarketLive(false)});return()=>{active=false}},[]);
  const personal=useMemo(()=>accounts.filter(a=>a.status==='active'&&a.account_type==='personal'&&a.account_class==='liability'&&a.normal_balance==='credit'),[accounts]);
