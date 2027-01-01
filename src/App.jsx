@@ -81,6 +81,13 @@ export default function App() {
 
   useEffect(() => {
     let alive = true;
+    const { data: { subscription } } = authClient.auth.onAuthStateChange((_event, nextSession) => {
+      if (_event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
+      if (_event === 'SIGNED_OUT') setRecoveryMode(false);
+      setSession(nextSession || null);
+      setAuthError('');
+      setAuthLoading(false);
+    });
     authClient.auth.getSession().then(({ data, error }) => {
       if (!alive) return;
       if (error) setAuthError(error.message);
@@ -90,12 +97,6 @@ export default function App() {
       if (!alive) return;
       setAuthError(error.message || 'Could not verify your ORBIT session.');
       setAuthLoading(false);
-    });
-    const { data: { subscription } } = authClient.auth.onAuthStateChange((_event, nextSession) => {
-      if (_event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
-      if (_event === 'SIGNED_OUT') setRecoveryMode(false);
-      setSession(nextSession || null);
-      setAuthError('');
     });
     return () => { alive = false; subscription.unsubscribe(); };
   }, []);
