@@ -155,9 +155,19 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  const enabledCount = decisions.filter(x => x.automatically_enabled === true).length;
+  const { error: auditError } = await admin.from("orbit_oaee_supervisor_runs").update({
+    completed_at: new Date().toISOString(),
+    route_count: decisions.length,
+    enabled_count: enabledCount,
+    result: { decisions, chapa_probe: chapaProbe },
+  }).eq("id", run.id);
+  if (auditError) return reply(503, { error: "supervisor_audit_finalize_failed" });
+
   return reply(200, {
     engine: "ORBIT Adaptive Enablement Engine",
-    version: "1.2.0",\n    run_id: run.id,
+    version: "1.2.0",
+    run_id: run.id,
     mode: "evidence_driven_self_supervision",
     checked_at: new Date().toISOString(),
     route_count: decisions.length,
