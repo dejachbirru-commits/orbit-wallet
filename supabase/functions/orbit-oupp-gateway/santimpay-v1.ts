@@ -1,5 +1,5 @@
 // ORBIT OUPP — SantimPay merchant API adapter
-// Server-only. Uses SantimPay's documented v2 payout token (ES256).
+// Server-only. Uses SantimPay's documented ES256 payout v2 token.
 // Secrets: SANTIMPAY_MERCHANT_ID, SANTIMPAY_PRIVATE_KEY_PEM.
 // Never import this module into browser/mobile bundles.
 
@@ -15,47 +15,59 @@ function secret(name: string): string {
 function b64url(bytes: Uint8Array): string {
   let binary = "";
   for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
 }
-function pemBytes(pem: string): Uint8Array {
-  const body = pem.replace(/-----BEGIN PRIVATE KEY-----/g, "").replace(/-----END PRIVATE KEY-----/g, "").replace(/\s/g, "");
+function pemDer(pem: string): Uint8Array {
+  const body = pem.replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/\\s/g, "");
   const binary = atob(body);
   return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
-async function signedPayoutToken(input: {
-  id: string; amount: string; reason: string; merchantId: string; receiverAccountNumber: string;
-}): Promise<string> {
-  const pem = secret("SANTIMPAY_PRIVATE_KEY_PEM");
-  const key = await crypto.subtle.importKey("pkcs8", pemBytes(pem),
+function derLength(n: number): Uint8Array {
+  if (n < 128) return new Uint8Array([n]);
+  const bytes: number[] = [];
+  while (n > 0) { bytes.unshift(n & 255); n >>>= 8; }
+  return new Uint8Array([0x80 | bytes.length, ...bytes]);
+}
+function der(tag: number, value: Uint8Array): Uint8Array {
+  return new Uint8Array([tag, ...derLength(value.length), ...value]);
+}
+function concat(...parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let offset = 0;
+  for (const p of parts) { out.set(p, offset); offset += p.length; }
+  return out;
+}
+function privateKeyPkcs8(pem: string): Uint8Array {
+  const raw = pemDer(pem);
+  if (pem.includes("BEGIN PRIVATE KEY")) return raw;
+  if (!pem.includes("BEGIN EC PRIVATE KEY")) throw new Error("unsupported_santimpay_private_key_pem");
+  // Wrap SEC1 EC P-256 key material in the PKCS#8 PrivateKeyInfo structure
+  // required by WebCrypto importKey("pkcs8").
+  const oidEcPublicKey = new Uint8Array([0x06,0x07,0x2a,0x86,0x48,0xce,0x3d,0x02,0x01]);
+  const oidPrime256v1 = new Uint8Array([0x06,0x08,0x2a,0x86,0x48,0xce,0x3d,0x03,0x01,0x07]);
+  const algorithm = der(0x30, concat(oidEcPublicKey, oidPrime256v1));
+  const body = concat(new Uint8Array([0x02,0x01,0x00]), algorithm, der(0x04, raw));
+  return der(0x30, body);
+}
+async function signToken(claims: Json): Promise<string> {
+  const key = await crypto.subtle.importKey("pkcs8", privateKeyPkcs8(secret("SANTIMPAY_PRIVATE_KEY_PEM")),
     { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const now = Math.floor(Date.now() / 1000);
   const header = b64url(new TextEncoder().encode(JSON.stringify({ alg: "ES256", typ: "JWT" })));
-  const claims = {
-    ver: 2, merchantId: input.merchantId, amount: input.amount,
-    paymentReason: input.reason, id: input.id,
-    receiverAccountNumber: input.receiverAccountNumber,
-    iat: now, exp: now + 120,
-  };
   const payload = b64url(new TextEncoder().encode(JSON.stringify(claims)));
   const signingInput = `${header}.${payload}`;
   const signature = new Uint8Array(await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(signingInput)));
-  // WebCrypto ECDSA signatures are IEEE-P1363 (r||s), the JWT ES256 format.
   return `${signingInput}.${b64url(signature)}`;
 }
 async function post(path: string, body: Json, sandbox: boolean): Promise<Json> {
   const response = await fetch(`${sandbox ? SANDBOX : LIVE}/${path}`, {
     method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(100_000),
+    body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
   });
   const raw = await response.text();
   let data: Json;
   try { data = JSON.parse(raw); } catch { throw new Error(`santimpay_invalid_json_http_${response.status}`); }
-  if (!response.ok) {
-    const err = new Error(`santimpay_http_${response.status}_${String(data.code || data.message || "provider_error")}`);
-    Object.assign(err, { status: response.status });
-    throw err;
-  }
+  if (!response.ok) throw new Error(`santimpay_http_${response.status}_${String(data.code || data.message || data.Reason || data.reason || "provider_error")}`);
   return data;
 }
 export function santimPayConfig() {
@@ -71,27 +83,26 @@ export async function createSantimPayPayout(input: {
 }): Promise<Json> {
   if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor < 1) throw new Error("invalid_amount_minor");
   if (!/^[A-Za-z0-9._:-]{8,100}$/.test(input.id) || !/^[A-Za-z0-9._:-]{8,150}$/.test(input.clientReference)) throw new Error("invalid_payout_reference");
-  if (!/^https:\/\//.test(input.notifyUrl)) throw new Error("https_notify_url_required");
+  if (!/^https:\\/\\//.test(input.notifyUrl)) throw new Error("https_notify_url_required");
   const merchantId = secret("SANTIMPAY_MERCHANT_ID");
   const amount = (input.amountMinor / 100).toFixed(2);
   const reason = input.reason.slice(0, 160);
   const receiver = input.receiverAccountNumber.trim();
-  const signedToken = await signedPayoutToken({ id: input.id, amount, reason, merchantId, receiverAccountNumber: receiver });
-  const body: Json = {
-    id: input.id, clientReference: input.clientReference, merchantId, amount, reason,
-    receiverAccountNumber: receiver, paymentMethod: input.paymentMethod,
-    notifyUrl: input.notifyUrl, signedToken,
-  };
+  const claims: Json = { ver: 2, merchantId, amount, paymentReason: reason, id: input.id,
+    receiverAccountNumber: receiver, paymentMethod: input.paymentMethod, notifyUrl: input.notifyUrl,
+    iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 120 };
+  if (input.bank) claims.bank = input.bank;
+  if (input.receiverPhoneNumber) claims.receiverPhoneNumber = input.receiverPhoneNumber;
+  const signedToken = await signToken(claims);
+  const body: Json = { id: input.id, clientReference: input.clientReference, merchantId, amount, reason,
+    receiverAccountNumber: receiver, paymentMethod: input.paymentMethod, notifyUrl: input.notifyUrl, signedToken };
   if (input.bank) body.bank = input.bank;
   if (input.receiverPhoneNumber) body.receiverPhoneNumber = input.receiverPhoneNumber;
   if (input.receiverName) body.receiverName = input.receiverName;
   return await post("payout-transfer", body, input.sandbox === true);
 }
-export async function fetchSantimPayStatus(input: { id: string; amountMinor: number; reason: string; receiverAccountNumber: string; sandbox?: boolean }): Promise<Json> {
+export async function fetchSantimPayStatus(input: { id: string; sandbox?: boolean }): Promise<Json> {
   const merchantId = secret("SANTIMPAY_MERCHANT_ID");
-  const amount = (input.amountMinor / 100).toFixed(2);
-  const signedToken = await signedPayoutToken({ ...input, amount, merchantId });
-  return await post("fetch-transaction-status", {
-    id: input.id, merchantId, signedToken,
-  }, input.sandbox === true);
+  const signedToken = await signToken({ id: input.id, merId: merchantId, exp: Math.floor(Date.now() / 1000) + 300 });
+  return await post("fetch-transaction-status", { id: input.id, merchantId, fullParams: true, signedToken }, input.sandbox === true);
 }
