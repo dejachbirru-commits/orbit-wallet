@@ -85,7 +85,8 @@ export default function OrbitExternalTransfers() {
     setSubmitting(true);
     try {
       const now = new Date();
-      const idempotencyKey = paymentKey || crypto.randomUUID().replaceAll('-','');\n      if (!paymentKey) setPaymentKey(idempotencyKey);
+      const idempotencyKey = paymentKey || crypto.randomUUID().replaceAll('-','');
+      if (!paymentKey) setPaymentKey(idempotencyKey);
       const instruction = {
         protocol: '1.0',
         instructionId: crypto.randomUUID(),
