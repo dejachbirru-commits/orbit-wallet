@@ -72,6 +72,7 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState('');
+  const [recoveryMode, setRecoveryMode] = useState(() => typeof window !== 'undefined' && window.location.hash.includes('type=recovery'));
   const [tab, setTab] = useState('Home');
   const [notice, setNotice] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
@@ -91,6 +92,8 @@ export default function App() {
       setAuthLoading(false);
     });
     const { data: { subscription } } = authClient.auth.onAuthStateChange((_event, nextSession) => {
+      if (_event === 'PASSWORD_RECOVERY') setRecoveryMode(true);
+      if (_event === 'SIGNED_OUT') setRecoveryMode(false);
       setSession(nextSession || null);
       setAuthError('');
     });
@@ -105,9 +108,9 @@ export default function App() {
   }
 
   if (authLoading) return <main className="orbit-auth-loading"><p>Checking your secure ORBIT session…</p></main>;
-  if (!session) return <div className="orbit-app-auth">
+  if (!session || recoveryMode) return <div className="orbit-app-auth">
     {authError && <p className="error" role="alert">{authError}</p>}
-    <OrbitAuthGate title="Welcome to ORBIT" description="Sign in or create your ORBIT member account to access the wallet, accounts, marketplace and transfers." onAuthenticated={setSession} />
+    <OrbitAuthGate title={recoveryMode ? 'Create a new password' : 'Welcome to ORBIT'} description={recoveryMode ? 'Choose a new password to securely restore access to your ORBIT account.' : 'Sign in or create your ORBIT member account to access the wallet, accounts, marketplace and transfers.'} initialMode={recoveryMode ? 'reset' : 'signin'} onAuthenticated={setSession} onPasswordUpdated={async () => { setRecoveryMode(false); await authClient.auth.signOut(); setSession(null); window.history.replaceState({}, document.title, window.location.pathname); }} />
   </div>;
 
   const matchesMenu = (label) => label.toLowerCase().includes(menuQuery.trim().toLowerCase());
