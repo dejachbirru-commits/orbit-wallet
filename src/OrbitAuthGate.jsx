@@ -5,7 +5,7 @@ import {createClient} from '@supabase/supabase-js';
 const db=createClient(
   import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgymszoif.supabase.co',
   import.meta.env.VITE_SUPABASE_ANON_KEY||'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',
-  {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}
+  {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}
 );
 
 export default function OrbitAuthGate({title='ORBIT member access',description='Sign in to use this secure ORBIT workspace.',onAuthenticated,initialMode='signin',onPasswordUpdated}){
