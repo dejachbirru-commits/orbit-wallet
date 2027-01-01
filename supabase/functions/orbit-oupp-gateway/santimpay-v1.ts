@@ -5,6 +5,14 @@
 type Json = Record<string, unknown>;
 const SANDBOX = "https://sandbox.santimpay.com/api/v1/gateway";
 const LIVE = "https://services.santimpay.com/api/v1/gateway";
+const proxyUrl = Deno.env.get("SANTIMPAY_EGRESS_PROXY_URL")?.trim() || "";
+const egressClient = proxyUrl ? (() => {
+  const parsed = new URL(proxyUrl);
+  if (!["http:", "https:"].includes(parsed.protocol) || !parsed.username || !parsed.password) throw new Error("invalid_santimpay_egress_proxy_url");
+  return Deno.createHttpClient({ proxy: { url: parsed.origin, basicAuth: {
+    username: decodeURIComponent(parsed.username), password: decodeURIComponent(parsed.password)
+  } } });
+})() : undefined;
 function secret(name: string): string {
   const value = Deno.env.get(name)?.trim();
   if (!value) throw new Error(`missing_secret:${name}`);
@@ -55,10 +63,10 @@ async function signToken(claims: Json): Promise<string> {
     { name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(signingInput)));
   return `${signingInput}.${b64url(signature)}`;
 }
-async function post(path: string, body: Json, sandbox: boolean): Promise<Json> {
+async function post(path: string, body: Json, sandbox: boolean, requireStaticEgress = false): Promise<Json> {\n  if (requireStaticEgress && !egressClient) throw new Error("static_egress_proxy_not_configured");
   const response = await fetch(`${sandbox ? SANDBOX : LIVE}/${path}`, {
     method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
+    body: JSON.stringify(body), signal: AbortSignal.timeout(30_000), ...(egressClient ? { client: egressClient } : {}),
   });
   const raw = await response.text();
   let data: Json;
@@ -96,7 +104,7 @@ export async function createSantimPayPayout(input: {
   if (input.bank) body.bank = input.bank;
   if (input.receiverPhoneNumber) body.receiverPhoneNumber = input.receiverPhoneNumber;
   if (input.receiverName) body.receiverName = input.receiverName;
-  return await post("payout-transfer", body, input.sandbox === true);
+  return await post("payout-transfer", body, input.sandbox === true, input.sandbox !== true);
 }
 export async function fetchSantimPayStatus(input: { id: string; sandbox?: boolean }): Promise<Json> {
   const merchantId = secret("SANTIMPAY_MERCHANT_ID");
