@@ -153,7 +153,26 @@ Deno.serve(async (req: Request) => {
     }, origin);
   }
 
-  if (body.action === "santimpay_status") {\n    const transactionId = String(body.transactionId || "");\n    if (!/^[A-Za-z0-9._:-]{8,100}$/.test(transactionId)) return reply(422, { error: "invalid_santimpay_transaction_id" }, origin);\n    const santim = santimPayConfig();\n    if (!santim.credentialsReady) return reply(503, { error: "santimpay_credentials_not_configured" }, origin);\n    try {\n      const result = await fetchSantimPayStatus({ id: transactionId, sandbox: body.environment === "sandbox" });\n      const data = (result.data && typeof result.data === "object" ? result.data : result) as Record<string, unknown>;\n      const status = String(data.Status || data.status || "UNKNOWN").toUpperCase();\n      const normalized = status === "SUCCESS" || status === "COMPLETED" ? "provider_confirmed_success" :\n        status === "FAILED" || status === "CANCELLED" ? "provider_confirmed_failure" : "pending_or_unknown";\n      return reply(200, { provider: "santimpay", transaction_id: transactionId, provider_status: status,\n        normalized_status: normalized, provider_reference: data.santimPayTxnId || data.txnId || null,\n        settlement_posted: false, note: "Provider status is evidence only; ORBIT ledger settlement requires the dedicated verified settlement workflow." }, origin);\n    } catch (e) {\n      return reply(502, { error: "santimpay_status_lookup_failed", message: e instanceof Error ? e.message : "provider_error" }, origin);\n    }\n  }\n\n  if (body.action === "chapa_balance" || body.action === "payout_banks") {
+  if (body.action === "santimpay_status") {
+    const transactionId = String(body.transactionId || "");
+    if (!/^[A-Za-z0-9._:-]{8,100}$/.test(transactionId)) return reply(422, { error: "invalid_santimpay_transaction_id" }, origin);
+    const santim = santimPayConfig();
+    if (!santim.credentialsReady) return reply(503, { error: "santimpay_credentials_not_configured" }, origin);
+    try {
+      const result = await fetchSantimPayStatus({ id: transactionId, sandbox: body.environment === "sandbox" });
+      const data = (result.data && typeof result.data === "object" ? result.data : result) as Record<string, unknown>;
+      const status = String(data.Status || data.status || "UNKNOWN").toUpperCase();
+      const normalized = status === "SUCCESS" || status === "COMPLETED" ? "provider_confirmed_success" :
+        status === "FAILED" || status === "CANCELLED" ? "provider_confirmed_failure" : "pending_or_unknown";
+      return reply(200, { provider: "santimpay", transaction_id: transactionId, provider_status: status,
+        normalized_status: normalized, provider_reference: data.santimPayTxnId || data.txnId || null,
+        settlement_posted: false, note: "Provider status is evidence only; ORBIT ledger settlement requires the dedicated verified settlement workflow." }, origin);
+    } catch (e) {
+      return reply(502, { error: "santimpay_status_lookup_failed", message: e instanceof Error ? e.message : "provider_error" }, origin);
+    }
+  }
+
+  if (body.action === "chapa_balance" || body.action === "payout_banks") {
     if (!productionSecretsReady()) return reply(503, { error: "chapa_live_credentials_not_configured" }, origin);
     try {
       if (body.action === "chapa_balance") {
