@@ -51,6 +51,10 @@ Deno.serve(async (req: Request) => {
     .eq("environment", "production").limit(200);
   if (error) return reply(503, { error: "route_registry_unavailable" });
 
+  const { data: run, error: runError } = await admin.from("orbit_oaee_supervisor_runs")
+    .insert({ trigger_source: "authenticated_ui" }).select("id").single();
+  if (runError || !run) return reply(503, { error: "supervisor_audit_store_unavailable" });
+
   const decisions: Record<string, unknown>[] = [];
   let chapaProbe: Record<string, unknown> = { state: "not_configured" };
   let chapaLiquidity: Record<string, unknown> | null = null;
@@ -70,6 +74,29 @@ Deno.serve(async (req: Request) => {
       const { data: readiness, error: readinessError } = await admin.rpc("orbit_oupp_chapa_readiness", { p_owner_id: ownerId });
       chapaLiquidity = readiness && typeof readiness === "object" ? readiness as Record<string, unknown> : null;
       chapaProbePassed = !recordError && !readinessError && chapaLiquidity?.cash_backed_payout_ready === true;
+      const probeEvidence = [
+        { evidence_type: "provider_api", verified: true, ttl: 5 * 60_000 },
+        { evidence_type: "destination_discovery", verified: banks.length > 0, ttl: 30 * 60_000 },
+        { evidence_type: "liquidity_snapshot", verified: !recordError && !readinessError && chapaProbePassed, ttl: 2 * 60_000 },
+      ];
+      for (const item of probeEvidence) {
+        await admin.from("orbit_oaee_route_evidence").upsert({
+          provider_code: "chapa", payout_method: "bank_account",
+          evidence_type: item.evidence_type, verified: item.verified,
+          source: "live_chapa_api_probe", evidence_digest: evidenceDigest,
+          observed_at: new Date().toISOString(),
+          expires_at: new Date(Date.now() + item.ttl).toISOString(),
+          metadata: { payout_destination_count: banks.length, available_minor: balance.availableMinor, ledger_minor: balance.ledgerMinor },
+        }, { onConflict: "provider_code,payout_method,evidence_type" });
+        await admin.from("orbit_oaee_route_evidence").upsert({
+          provider_code: "chapa", payout_method: "mobile_wallet",
+          evidence_type: item.evidence_type, verified: item.verified,
+          source: "live_chapa_api_probe", evidence_digest: evidenceDigest,
+          observed_at: new Date().toISOString(),
+          expires_at: new Date(Date.now() + item.ttl).toISOString(),
+          metadata: { payout_destination_count: banks.length, available_minor: balance.availableMinor, ledger_minor: balance.ledgerMinor },
+        }, { onConflict: "provider_code,payout_method,evidence_type" });
+      }
       chapaProbe = {
         state: chapaProbePassed ? "live_api_and_cash_backed_liquidity_verified" : "probe_completed_liquidity_not_ready",
         available_minor: balance.availableMinor, ledger_minor: balance.ledgerMinor,
@@ -104,7 +131,15 @@ Deno.serve(async (req: Request) => {
       reasons.push("provider_adapter_and_live_capability_probe_not_available");
     }
 
-    const mayEnable = evidence && providerReady && reasons.length === 0;
+    const { data: proofRows } = await admin.from("orbit_oaee_route_evidence")
+      .select("evidence_type,verified,expires_at")
+      .eq("provider_code", provider).eq("payout_method", String(r.payout_method))
+      .gt("expires_at", new Date().toISOString());
+    const proofTypes = new Set((proofRows || []).filter(x => x.verified === true).map(x => x.evidence_type));
+    const requiredProofs = ["provider_capability", "callback_signature", "status_polling", "conformance", "settlement_proof"];
+    const missingProofs = requiredProofs.filter(x => !proofTypes.has(x));
+    if (missingProofs.length) reasons.push(...missingProofs.map(x => `verified_${x}_evidence_missing`));
+    const mayEnable = evidence && providerReady && missingProofs.length === 0 && reasons.length === 0;
     let changed = false;
     if (mayEnable && r.route_status !== "enabled") {
       const { data: updated, error: updateError } = await admin.from("orbit_payout_provider_routes")
@@ -122,11 +157,11 @@ Deno.serve(async (req: Request) => {
 
   return reply(200, {
     engine: "ORBIT Adaptive Enablement Engine",
-    version: "1.1.0",
+    version: "1.2.0",\n    run_id: run.id,
     mode: "evidence_driven_self_supervision",
     checked_at: new Date().toISOString(),
     route_count: decisions.length,
-    enabled_count: decisions.filter(x => x.automatically_enabled === true).length,
+    enabled_count: enabledCount,
     decisions,
     provider_probes: { chapa: chapaProbe, chapa_liquidity: chapaLiquidity },
     invariants: [
