@@ -64,8 +64,8 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
   const [editingAccountName, setEditingAccountName] = useState('');
   const [editingAccountCode, setEditingAccountCode] = useState('');
   const [journalLines, setJournalLines] = useState([{accountId:'',side:'debit',amount:''},{accountId:'',side:'credit',amount:''}]);
-  const [accountCurrency, setAccountCurrency] = useState('ORB');
-  const [ledgerCurrency, setLedgerCurrency] = useState('ORB');
+  const [accountCurrency, setAccountCurrency] = useState('ETB');
+  const [ledgerCurrency, setLedgerCurrency] = useState('ETB');
   const [debitAccount, setDebitAccount] = useState('');
   const [creditAccount, setCreditAccount] = useState('');
   const [amount, setAmount] = useState('');
@@ -96,10 +96,12 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
       supabase.from('orbit_account_balances')
         .select('account_id,owner_id,name,account_type,account_class,normal_balance,account_code,currency_code,status,total_debits_minor,total_credits_minor,net_debit_minor,posted_entry_count')
         .eq('owner_id', session.user.id)
+        .eq('currency_code','ETB')
         .order('name',{ascending:true}),
       supabase.from('orbit_journal_entries')
         .select('id,owner_id,reference,description,currency_code,status,created_at,posted_at')
         .eq('owner_id', session.user.id)
+        .eq('currency_code','ETB')
         .eq('status','posted')
         .order('posted_at',{ascending:false})
         .limit(20)
