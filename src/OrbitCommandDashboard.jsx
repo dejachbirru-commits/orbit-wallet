@@ -46,8 +46,8 @@ export default function OrbitCommandDashboard({session,onNavigate}){
   <section className="ocd-wallet-home">
    <div className="ocd-wallet-home-title"><span className="ocd-eyebrow">YOUR FINANCIAL SPACE</span><h2>ORBIT Wallet</h2></div>
    <div className="ocd-wallet-balance-grid">
-    <article className="ocd-wallet-balance-card ocd-wallet-posted ocd-wallet-etb"><span>POSTED ETB</span><strong>{busy?'—':bucketError?'Unavailable':fmtCompact(etbPostedRemaining)}</strong><small>ETB · posted, not yet moved</small></article>
-    <article className="ocd-wallet-balance-card ocd-wallet-spendable ocd-wallet-etb"><span>SPENDABLE ETB</span><strong>{busy?'—':bucketError?'Unavailable':fmtCompact(etbSpendable)}</strong><small>ETB · verified spendable</small></article>
+    <article className="ocd-wallet-balance-card ocd-wallet-posted ocd-wallet-etb"><span>POSTED ETB</span><strong>{busy?'—':bucketError?'Unavailable':fmt(etbPostedRemaining)}</strong><small>ETB · posted, not yet moved</small></article>
+    <article className="ocd-wallet-balance-card ocd-wallet-spendable ocd-wallet-etb"><span>SPENDABLE ETB</span><strong>{busy?'—':bucketError?'Unavailable':fmt(etbSpendable)}</strong><small>ETB · verified spendable</small></article>
    </div>
    {bucketError&&<p className="ocd-wallet-balance-error" role="status">Live wallet balances could not be loaded. Refresh to retry.</p>}
   </section>
