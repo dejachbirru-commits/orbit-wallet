@@ -90,7 +90,7 @@ Deno.serve(async (req: Request) => {
         }, { onConflict: "provider_code,payout_method,evidence_type" });
         await admin.from("orbit_oaee_route_evidence").upsert({
           provider_code: "chapa", payout_method: "mobile_wallet",
-          evidence_type: item.evidence_type, verified: item.verified,
+          evidence_type: item.evidence_type, verified: item.evidence_type === "destination_discovery" ? false : item.verified,
           source: "live_chapa_api_probe", evidence_digest: evidenceDigest,
           observed_at: new Date().toISOString(),
           expires_at: new Date(Date.now() + item.ttl).toISOString(),
@@ -136,7 +136,7 @@ Deno.serve(async (req: Request) => {
       .eq("provider_code", provider).eq("payout_method", String(r.payout_method))
       .gt("expires_at", new Date().toISOString());
     const proofTypes = new Set((proofRows || []).filter(x => x.verified === true).map(x => x.evidence_type));
-    const requiredProofs = ["provider_capability", "callback_signature", "status_polling", "conformance", "settlement_proof"];
+    const requiredProofs = ["provider_api", "liquidity_snapshot", "provider_capability", "callback_signature", "status_polling", "conformance", "settlement_proof"];
     const missingProofs = requiredProofs.filter(x => !proofTypes.has(x));
     if (missingProofs.length) reasons.push(...missingProofs.map(x => `verified_${x}_evidence_missing`));
     const mayEnable = evidence && providerReady && missingProofs.length === 0 && reasons.length === 0;
