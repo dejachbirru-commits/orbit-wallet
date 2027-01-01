@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { createChapaPayout, verifyChapaPayout, getChapaEtbBalance, getChapaPayoutBanks } from "./chapa-v2.ts";
+import { santimPayConfig } from "./santimpay-v1.ts";
 
 const ORIGIN = "https://dejachbirru-commits.github.io";
 const cors = (origin: string) => ({
@@ -131,6 +132,11 @@ Deno.serve(async (req: Request) => {
     } else {
       adapterHealth.chapa = { adapter: "chapa-v2", connectivity: "not_configured" };
     }
+    const santim = santimPayConfig();
+    adapterHealth.santimpay = { adapter: "santimpay-merchant-api-v1", connectivity: santim.credentialsReady ? "credentials_configured_unprobed" : "not_configured",
+      merchant_id_ready: santim.merchantIdReady, private_key_ready: santim.privateKeyReady,
+      payout_api: "requires_santimpay_merchant_enablement",
+      note: "Sandbox/live connectivity and payout route enablement must be verified before execution." };
     adapterHealth.afropay = { adapter: "not_installed", connectivity: "unavailable",
       reason: "No authenticated production adapter configured" };
     const supervisedRoutes = routes.map((r: Record<string, unknown>) => ({
