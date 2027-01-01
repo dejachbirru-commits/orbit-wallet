@@ -159,7 +159,7 @@ Deno.serve(async (req: Request) => {
     const santim = santimPayConfig();
     if (!santim.credentialsReady) return reply(503, { error: "santimpay_credentials_not_configured" }, origin);
     const { data: order, error: orderError } = await admin.from("orbit_external_transfer_orders")
-      .select("id,owner_id,provider_transaction_id,provider_reference,status,source_amount_minor,merchant_reference")
+      .select("id,owner_id,provider_transaction_id,provider_reference,status,source_amount_minor,merchant_reference,payout_method")
       .eq("id", transferId).eq("owner_id", ownerId).eq("provider_code", "santimpay").maybeSingle();
     if (orderError || !order || !order.provider_transaction_id) return reply(404, { error: "santimpay_payout_not_found" }, origin);
     try {
@@ -182,6 +182,30 @@ Deno.serve(async (req: Request) => {
         p_provider_status: status, p_evidence_digest: await digest(data),
       });
       if (finalError) return reply(202, { ok: true, transfer_id: transferId, status: "needs_review", reconciliation_required: true }, origin);
+      if (finalState?.status === "paid") {
+        const proofDigest = await digest({
+          provider: "santimpay", transferId, providerTransactionId: order.provider_transaction_id,
+          payoutMethod: order.payout_method, status, settlementJournalId: finalState.journal_id || null,
+        });
+        const now = Date.now();
+        for (const item of [
+          { evidence_type: "provider_capability", ttl: 24 * 60 * 60_000 },
+          { evidence_type: "status_polling", ttl: 30 * 24 * 60 * 60_000 },
+          { evidence_type: "conformance", ttl: 30 * 24 * 60 * 60_000 },
+          { evidence_type: "settlement_proof", ttl: 30 * 24 * 60 * 60_000 },
+        ]) {
+          const { error: evidenceError } = await admin.from("orbit_oaee_route_evidence").upsert({
+            provider_code: "santimpay", payout_method: order.payout_method,
+            evidence_type: item.evidence_type, verified: true,
+            source: "independently_verified_paid_payout_status",
+            evidence_digest: proofDigest,
+            observed_at: new Date().toISOString(),
+            expires_at: new Date(now + item.ttl).toISOString(),
+            metadata: { transfer_id: transferId, settlement_journal_id: finalState.journal_id || null },
+          }, { onConflict: "provider_code,payout_method,evidence_type" });
+          if (evidenceError) return reply(503, { error: "settlement_verified_but_route_evidence_write_pending" }, origin);
+        }
+      }
       return reply(status === "SUCCESS" || status === "COMPLETED" ? 200 : 202, {
         ok: true, provider_code: "santimpay", transfer_id: transferId, provider_status: status, status: finalState.status,
         settlement_journal_id: finalState.journal_id || null,
