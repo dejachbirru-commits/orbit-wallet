@@ -46,7 +46,7 @@ export default function OrbitExternalTransfers() {
       setCapability(data);
       setAccounts(owned);
       setSelectedAccount(current => owned.some(x => x.id === current) ? current : (owned[0]?.id || ''));
-      if (data.execution_enabled) {
+      if (data.provider_credentials_ready) {
         const [{ data: bankData }, { data: balanceData }] = await Promise.all([
           supabase.functions.invoke('orbit-oupp-gateway', { body: { action: 'payout_banks' } }),
           supabase.functions.invoke('orbit-oupp-gateway', { body: { action: 'chapa_balance' } })
