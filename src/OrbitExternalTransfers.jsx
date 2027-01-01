@@ -12,6 +12,7 @@ const money = minor => (Number(minor || 0) / 100).toLocaleString('en-ET', { mini
 
 export default function OrbitExternalTransfers() {
   const [capability, setCapability] = useState(null);
+  const [supervision, setSupervision] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [banks, setBanks] = useState([]);
   const [selectedAccount, setSelectedAccount] = useState('');
@@ -142,6 +143,18 @@ export default function OrbitExternalTransfers() {
       <div className="orbit-ledger-grid">
         <div className="card"><span className="bank-eyebrow">REGISTERED ROUTES</span><h3>{capability.route_count}</h3><p className="muted">Provider routes in ORBIT's live registry.</p></div>
         <div className="card"><span className="bank-eyebrow">PRODUCTION-READY ROUTES</span><h3>{capability.production_ready_count}</h3><p className="muted">Routes passing contract, compliance, security and settlement checks.</p></div>
+      </div>
+
+      <div className="card">
+        <h3><Cpu size={18}/> Adaptive route enablement engine</h3>
+        <p><b>Supervisor:</b> {supervision?.engine || 'Awaiting supervisor result'}</p>
+        <p><b>Routes evaluated:</b> {supervision?.route_count ?? '—'} · <b>Automatically enabled:</b> {supervision?.enabled_count ?? 0}</p>
+        {supervision?.decisions?.map(item => <p key={item.route_id}>
+          <b>{label(item.provider_code)} · {label(item.payout_method)}:</b> {label(item.state)}
+          {item.reasons?.length ? ` · ${item.reasons.map(label).join('; ')}` : ''}
+        </p>)}
+        {supervision?.error && <p className="muted">Supervisor refresh: {supervision.error}</p>}
+        <p className="muted">The engine probes provider connectivity and reconciled float, then enables only routes whose recorded provider, regulatory, security and settlement evidence is complete. It never changes customer balances or posted journals.</p>
       </div>
 
       <div className="card">
