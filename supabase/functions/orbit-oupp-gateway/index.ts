@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { createChapaPayout, verifyChapaPayout, getChapaEtbBalance, getChapaPayoutBanks } from "../_shared/chapa-v2.ts";
+import { createChapaPayout, verifyChapaPayout, getChapaEtbBalance, getChapaPayoutBanks } from "./chapa-v2.ts";
 
 const ORIGIN = "https://dejachbirru-commits.github.io";
 const cors = (origin: string) => ({
