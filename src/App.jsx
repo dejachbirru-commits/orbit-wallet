@@ -26,6 +26,7 @@ const OrbitAssetReserveCenter = lazy(() => import('./OrbitAssetReserveCenter.jsx
 const OrbitRedemption = lazy(() => import('./OrbitRedemption.jsx'));
 const OrbitEtbTransfers = lazy(() => import('./OrbitEtbTransfers.jsx'));
 const OrbitSpendableConsole = lazy(() => import('./OrbitSpendableConsole.jsx'));
+const OrbitRedenomination = lazy(() => import('./OrbitRedenomination.jsx'));
 
 const NAV = [
   { label: 'Home', icon: Globe2 },
@@ -34,6 +35,7 @@ const NAV = [
   { label: 'Transfers', icon: ArrowLeftRight },
   { label: 'Receive', icon: ArrowDownToLine },
   { label: 'Exchange', icon: RefreshCw },
+  { label: 'Convert ORB → ETB', icon: Banknote },
   { label: 'Move to Spendable', icon: ArrowLeftRight },
   { label: 'ETB Payments', icon: Banknote },
   { label: 'Redemption', icon: Banknote },
@@ -58,7 +60,7 @@ const MOBILE_PRIMARY = ['Home', 'Accounts', 'Transfers', 'Activity'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
 const NAV_GROUPS = [
   { title: 'WALLET & ACTIVITY', items: ['Home', 'Accounts', 'Activity'] },
-  { title: 'PAYMENTS & TRANSFERS', items: ['Transfers', 'Receive', 'Exchange', 'Move to Spendable', 'ETB Payments', 'Redemption', 'Phone payments', 'Phone address', 'Telegram Wallet', 'Payments', 'External Transfer', 'Self Connectors'] },
+  { title: 'PAYMENTS & TRANSFERS', items: ['Transfers', 'Receive', 'Exchange', 'Convert ORB → ETB', 'Move to Spendable', 'ETB Payments', 'Redemption', 'Phone payments', 'Phone address', 'Telegram Wallet', 'Payments', 'External Transfer', 'Self Connectors'] },
   { title: 'MARKETPLACE & COMMUNITY', items: ['Market', 'Global commerce', 'Prosperity', 'Messages', 'Lending', 'Approvals', 'Merchant Review'] },
   { title: 'SECURITY & ASSETS', items: ['ORBIT-X1', 'Asset & Reserves', 'Security'] }
 ];
@@ -143,6 +145,7 @@ export default function App() {
         {tab === 'ORBIT-X1' && <Suspense fallback={<p className="loading-panel">Opening ORBIT-X1 protocol…</p>}><OrbitX1 /></Suspense>}
         {tab === 'ETB Payments' && <Suspense fallback={<p className="loading-panel">Opening ETB payment workspace…</p>}><OrbitEtbTransfers /></Suspense>}
         {tab === 'Exchange' && <Suspense fallback={<p className="loading-panel">Opening exchange desk…</p>}><OrbitExchange /></Suspense>}
+        {tab === 'Convert ORB → ETB' && <Suspense fallback={<p className="loading-panel">Opening internal conversion desk…</p>}><OrbitRedenomination /></Suspense>}
         {tab === 'Redemption' && <Suspense fallback={<p className="loading-panel">Opening redemption desk…</p>}><OrbitRedemption /></Suspense>}
         {tab === 'Telegram Wallet' && <Suspense fallback={<p className="loading-panel">Opening TON wallet connection…</p>}><OrbitTelegramWallet /></Suspense>}
         {tab === 'Receive' && <Suspense fallback={<p className="loading-panel">Opening receiving workspace…</p>}><OrbitInternal tab="Receive" /></Suspense>}
