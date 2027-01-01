@@ -37,7 +37,7 @@ Deno.serve(async (req: Request) => {
 
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: order, error } = await admin.from("orbit_external_transfer_orders")
-    .select("id,owner_id,provider_reference,merchant_reference,provider_code")
+    .select("id,owner_id,provider_reference,merchant_reference,provider_code,payout_method")
     .eq("provider_code", "chapa").eq("merchant_reference", merchantReference).maybeSingle();
   if (error || !order) return json(404, { error: "matching_orbit_payout_not_found" });
   if (order.provider_reference && order.provider_reference !== providerReference) {
@@ -58,5 +58,32 @@ Deno.serve(async (req: Request) => {
     p_evidence_digest: await digest(verified.raw),
   });
   if (finalizeError) return json(503, { error: "ledger_reconciliation_pending" });
+  if (result?.status === "paid") {
+    const proofDigest = await digest({
+      provider: "chapa", transferId: order.id, providerReference,
+      payoutMethod: order.payout_method, verifiedStatus: verified.status,
+      settlementJournalId: result.journal_id || null,
+    });
+    const now = Date.now();
+    const evidence = [
+      { evidence_type: "provider_capability", ttl: 24 * 60 * 60_000 },
+      { evidence_type: "callback_signature", ttl: 30 * 24 * 60 * 60_000 },
+      { evidence_type: "status_polling", ttl: 30 * 24 * 60 * 60_000 },
+      { evidence_type: "conformance", ttl: 30 * 24 * 60 * 60_000 },
+      { evidence_type: "settlement_proof", ttl: 30 * 24 * 60 * 60_000 },
+    ];
+    for (const item of evidence) {
+      const { error: evidenceError } = await admin.from("orbit_oaee_route_evidence").upsert({
+        provider_code: "chapa", payout_method: order.payout_method,
+        evidence_type: item.evidence_type, verified: true,
+        source: "independently_verified_paid_payout",
+        evidence_digest: proofDigest,
+        observed_at: new Date().toISOString(),
+        expires_at: new Date(now + item.ttl).toISOString(),
+        metadata: { transfer_id: order.id, settlement_journal_id: result.journal_id || null },
+      }, { onConflict: "provider_code,payout_method,evidence_type" });
+      if (evidenceError) return json(503, { error: "settlement_verified_but_route_evidence_write_pending" });
+    }
+  }
   return json(200, { received: true, transfer_id: order.id, status: result.status });
 });
