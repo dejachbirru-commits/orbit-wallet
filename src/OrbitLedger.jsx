@@ -27,7 +27,7 @@ const DEFAULT_CLASS_BY_TYPE = {
   taxes:'expense', takedown:'expense', refunds:'expense', other_expense:'expense'
 };
 const defaultNormalBalance = accountClass => ['liability','equity','income'].includes(accountClass) ? 'credit' : 'debit';
-const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD','ORB'];
+const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD'];
 // ETB wallet credits must come from verified settlement, never member-authored journals.
 const JOURNAL_CURRENCIES = CURRENCIES.filter(code => code !== 'ETB');
 const CURRENCY_EXPONENT = { JPY: 0 }; // Other supported currencies use two minor-unit decimal places.
