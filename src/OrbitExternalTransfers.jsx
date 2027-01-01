@@ -150,7 +150,7 @@ export default function OrbitExternalTransfers() {
         <p><b>Supervisor:</b> {supervision?.engine || 'Awaiting supervisor result'}</p>
         <p><b>Routes evaluated:</b> {supervision?.route_count ?? '—'} · <b>Automatically enabled:</b> {supervision?.enabled_count ?? 0}</p>
         <p><b>Background safety sweep:</b> Active · every minute</p>
-        {supervision?.run_id && <p><b>Supervisor run:</b> {supervision.run_id}</p>
+        {supervision?.run_id && <p><b>Supervisor run:</b> {supervision.run_id}</p>}
         {supervision?.decisions?.map(item => <p key={item.route_id}>
           <b>{label(item.provider_code)} · {label(item.payout_method)}:</b> {label(item.state)}
           {item.reasons?.length ? ` · ${item.reasons.map(label).join('; ')}` : ''}
