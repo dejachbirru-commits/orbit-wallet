@@ -130,6 +130,12 @@ export async function transferOwnAccount(
   }
 ): Promise<unknown> {
   positiveBigInt(request.amountMinor, 'Transfer amount');
+  if (!/^[A-Za-z0-9:_-]{8,100}$/.test(request.reference)) {
+    throw new Error('Transfer reference must be 8–100 safe characters.');
+  }
+  if ((request.memo ?? '').length > 500) {
+    throw new Error('Transfer memo must be 500 characters or fewer.');
+  }
   if (request.senderAccountId === request.recipientAccountId) {
     throw new Error('Source and destination accounts must be different.');
   }
