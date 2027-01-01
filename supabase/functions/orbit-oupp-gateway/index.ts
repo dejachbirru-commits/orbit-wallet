@@ -167,10 +167,10 @@ Deno.serve(async (req: Request) => {
           bankSlug: String(b.bankSlug), bankName: typeof bank.bank_name === "string" ? bank.bank_name : undefined },
         reason: String(i.purpose || "ORBIT ETB payout").slice(0,255),
       });
-      if (!created.providerReference) {
+      if (!created.accepted || !created.providerReference) {
         await admin.rpc("orbit_oupp_mark_chapa_submitted", { p_owner_id: ownerId, p_transfer_id: transferId,
-          p_provider_reference: null, p_provider_status: "UNKNOWN", p_provider_message: created.message });
-        return reply(202, { ok: true, transfer_id: transferId, status: "needs_review", message: "Provider response requires verification." }, origin);
+          p_provider_reference: created.providerReference, p_provider_status: "UNKNOWN", p_provider_message: created.message });
+        return reply(202, { ok: true, transfer_id: transferId, status: "needs_review", message: "Provider acceptance was not confirmed; reconciliation is required." }, origin);
       }
       await admin.rpc("orbit_oupp_mark_chapa_submitted", { p_owner_id: ownerId, p_transfer_id: transferId,
         p_provider_reference: created.providerReference, p_provider_status: created.status, p_provider_message: created.message });
