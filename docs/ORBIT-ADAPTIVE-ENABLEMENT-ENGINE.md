@@ -33,9 +33,9 @@ A successful Chapa payout is independently re-queried at the provider before the
 
 ## Deployment
 
-- `orbit-route-supervisor`: Supabase Edge Function v2 (ACTIVE).
+- `orbit-route-supervisor`: Supabase Edge Function v3 (ACTIVE).
 - `orbit-chapa-webhook`: Supabase Edge Function v2 (ACTIVE).
-- `orbit-oaee-safety-sweep`: active every-minute `pg_cron` job.
+- `orbit-santimpay-webhook`: Supabase Edge Function v2 (ACTIVE).\n- `orbit-oupp-gateway`: Supabase Edge Function v15 (ACTIVE).\n- `orbit-oaee-safety-sweep`: active every-minute `pg_cron` job.
 - Database audit/evidence tables: `orbit_oaee_supervisor_runs`, `orbit_oaee_route_evidence`.
 
 The scheduled database loop is continuously active. Provider API probing is performed by the authenticated supervisor when the External ETB Payments screen refreshes; it is not yet an unattended provider-probe loop. This separation avoids placing a Supabase service-role credential in the database HTTP request queue. To enable unattended provider probing, use a separately secured scheduler credential path rather than exposing the service-role key to `pg_net`.
