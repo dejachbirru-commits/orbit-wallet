@@ -136,7 +136,7 @@ Deno.serve(async (req: Request) => {
       .eq("provider_code", provider).eq("payout_method", String(r.payout_method))
       .gt("expires_at", new Date().toISOString());
     const proofTypes = new Set((proofRows || []).filter(x => x.verified === true).map(x => x.evidence_type));
-    const requiredProofs = ["provider_api", "liquidity_snapshot", "provider_capability", "callback_signature", "status_polling", "conformance", "settlement_proof"];
+    const requiredProofs = ["provider_api", "destination_discovery", "liquidity_snapshot", "provider_capability", "callback_signature", "status_polling", "conformance", "settlement_proof"];
     const missingProofs = requiredProofs.filter(x => !proofTypes.has(x));
     if (missingProofs.length) reasons.push(...missingProofs.map(x => `verified_${x}_evidence_missing`));
     const mayEnable = evidence && providerReady && missingProofs.length === 0 && reasons.length === 0;
