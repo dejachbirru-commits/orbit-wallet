@@ -26,7 +26,8 @@ export default function OrbitExternalTransfers() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
-  const [providerBalance, setProviderBalance] = useState(null);\n  const [paymentKey, setPaymentKey] = useState('');
+  const [providerBalance, setProviderBalance] = useState(null);
+  const [paymentKey, setPaymentKey] = useState('');
 
   const load = useCallback(async () => {
     setBusy(true); setError('');
