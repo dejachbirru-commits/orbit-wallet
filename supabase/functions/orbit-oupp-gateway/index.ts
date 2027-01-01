@@ -73,6 +73,32 @@ Deno.serve(async (req: Request) => {
   } catch { return reply(400, { error: "invalid_json" }, origin); }
 
   if (body.action === "capabilities") {
+    // Auto-activate only Chapa production routes whose external approval evidence
+    // is already recorded. This touches route metadata only, never customer ETB
+    // wallets, balances, reservations, or posted journals.
+    let autoActivation = { checked: true, enabled_route_ids: [] as string[], reason: "no_fully_verified_route" };
+    if (productionSecretsReady()) {
+      const { data: eligible, error: eligibilityError } = await admin.from("orbit_payout_provider_routes")
+        .select("id")
+        .eq("provider_code", "chapa").eq("environment", "production")
+        .eq("contract_status", "executed").eq("regulatory_status", "approved")
+        .eq("compliance_status", "approved").eq("security_status", "passed")
+        .eq("settlement_status", "verified").neq("route_status", "enabled");
+      if (!eligibilityError && eligible?.length) {
+        const ids = eligible.map((r: { id: string }) => r.id);
+        const { data: enabled, error: enableError } = await admin.from("orbit_payout_provider_routes")
+          .update({ route_status: "enabled", updated_at: new Date().toISOString() })
+          .in("id", ids).select("id");
+        if (!enableError) autoActivation = { checked: true, enabled_route_ids: (enabled || []).map((r: { id: string }) => r.id), reason: "all_external_approval_evidence_and_live_credentials_verified" };
+        else autoActivation = { checked: true, enabled_route_ids: [], reason: "route_metadata_update_failed" };
+      } else if (eligibilityError) {
+        autoActivation = { checked: true, enabled_route_ids: [], reason: "route_registry_check_failed" };
+      } else if (!productionSecretsReady()) {
+        autoActivation = { checked: true, enabled_route_ids: [], reason: "live_credentials_not_configured" };
+      }
+    } else {
+      autoActivation = { checked: true, enabled_route_ids: [], reason: "live_credentials_not_configured" };
+    }
     const { data, error } = await admin.from("orbit_payout_provider_routes")
       .select("id,provider_code,environment,source_country,destination_country,source_currency,destination_currency,payout_method,route_status,contract_status,regulatory_status,compliance_status,settlement_status,security_status,min_amount_minor,max_amount_minor")
       .limit(200);
@@ -82,10 +108,41 @@ Deno.serve(async (req: Request) => {
     const chapaRouteReady = routes.some((r: Record<string, unknown>) => r.provider_code === "chapa" && r.production_ready);
     const credentialsReady = productionSecretsReady();
     const executionEnabled = chapaRouteReady && credentialsReady && liquidity?.cash_backed_payout_ready === true;
+    // Autonomous adapter supervision uses provider read APIs only.
+    // It never changes route approvals or customer ETB wallet balances.
+    const adapterHealth: Record<string, unknown> = {};
+    if (credentialsReady) {
+      try {
+        const [liveBalance, destinations] = await Promise.all([
+          getChapaEtbBalance(), getChapaPayoutBanks("ET"),
+        ]);
+        adapterHealth.chapa = {
+          adapter: "chapa-v2", connectivity: "verified",
+          balance_read: "verified", destination_discovery: "verified",
+          destination_count: destinations.length,
+          available_float_minor: liveBalance.availableMinor,
+          ledger_float_minor: liveBalance.ledgerMinor,
+          settlement_execution: "requires_route_approval_and_funded_orbit_clearing",
+        };
+      } catch (e) {
+        adapterHealth.chapa = { adapter: "chapa-v2", connectivity: "unverified",
+          reason: e instanceof Error ? e.message : "provider_probe_failed" };
+      }
+    } else {
+      adapterHealth.chapa = { adapter: "chapa-v2", connectivity: "not_configured" };
+    }
+    adapterHealth.afropay = { adapter: "not_installed", connectivity: "unavailable",
+      reason: "No authenticated production adapter configured" };
+    const supervisedRoutes = routes.map((r: Record<string, unknown>) => ({
+      ...r,
+      adapter_health: adapterHealth[String(r.provider_code)] || { connectivity: "no_adapter" },
+      activation_eligible: r.production_ready === true &&
+        (String(r.provider_code) === "chapa" ? executionEnabled : false),
+    }));
     return reply(200, { protocol: "OUPP/1.0", gateway: "ORBIT Universal Payment Gateway", owner: ownerId,
       route_count: routes.length, production_ready_count: routes.filter((r: Record<string, unknown>) => r.production_ready).length,
-      routes, liquidity_readiness: liquidity || null, chapa_route_ready: chapaRouteReady,
-      provider_credentials_ready: credentialsReady, execution_enabled: executionEnabled,
+      routes: supervisedRoutes, adapter_health: adapterHealth, liquidity_readiness: liquidity || null, chapa_route_ready: chapaRouteReady,
+      provider_credentials_ready: credentialsReady, execution_enabled: executionEnabled, auto_activation: autoActivation,
     }, origin);
   }
 
