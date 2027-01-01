@@ -32,16 +32,11 @@ const NAV = [
   { label: 'Home', icon: Globe2 },
   { label: 'Accounts', icon: Wallet },
   { label: 'Activity', icon: Landmark },
-  { label: 'Transfers', icon: ArrowLeftRight },
   { label: 'Receive', icon: ArrowDownToLine },
-  { label: 'Exchange', icon: RefreshCw },
-  { label: 'Convert ORB → ETB', icon: Banknote },
   { label: 'Move to Spendable', icon: ArrowLeftRight },
   { label: 'ETB Payments', icon: Banknote },
-  { label: 'Redemption', icon: Banknote },
   { label: 'Phone payments', icon: CreditCard },
   { label: 'Phone address', icon: CreditCard },
-  { label: 'Telegram Wallet', icon: Wallet },
   { label: 'Payments', icon: CreditCard },
   { label: 'External Transfer', icon: Globe2 },
   { label: 'Self Connectors', icon: Wallet },
@@ -56,11 +51,11 @@ const NAV = [
   { label: 'Asset & Reserves', icon: Building2 },
   { label: 'Security', icon: ShieldCheck }
 ];
-const MOBILE_PRIMARY = ['Home', 'Accounts', 'Transfers', 'Activity'];
+const MOBILE_PRIMARY = ['Home', 'Accounts', 'ETB Payments', 'Activity'];
 const MOBILE_MORE = NAV.filter(({ label }) => !MOBILE_PRIMARY.includes(label));
 const NAV_GROUPS = [
   { title: 'WALLET & ACTIVITY', items: ['Home', 'Accounts', 'Activity'] },
-  { title: 'PAYMENTS & TRANSFERS', items: ['Transfers', 'Receive', 'Exchange', 'Convert ORB → ETB', 'Move to Spendable', 'ETB Payments', 'Redemption', 'Phone payments', 'Phone address', 'Telegram Wallet', 'Payments', 'External Transfer', 'Self Connectors'] },
+  { title: 'PAYMENTS & TRANSFERS', items: ['Receive', 'Move to Spendable', 'ETB Payments', 'Phone payments', 'Phone address', 'Payments', 'External Transfer', 'Self Connectors'] },
   { title: 'MARKETPLACE & COMMUNITY', items: ['Market', 'Global commerce', 'Prosperity', 'Messages', 'Lending', 'Approvals', 'Merchant Review'] },
   { title: 'SECURITY & ASSETS', items: ['ORBIT-X1', 'Asset & Reserves', 'Security'] }
 ];
@@ -128,7 +123,7 @@ export default function App() {
         <div className="orbit-rail-foot"><Sparkles size={15}/> One network. Many possibilities.</div>
       </aside>
       <main>
-        <header className="orbit-app-header"><div><small>ORBIT WALLET</small><h1>{tab === 'Transfers' ? 'Send & transfer' : tab === 'Activity' ? 'Activity' : tab}</h1></div><button type="button" className="orbit-global-signout" onClick={signOut}>Sign out</button></header>
+        <header className="orbit-app-header"><div><small>ORBIT WALLET</small><h1>{tab === 'Activity' ? 'Activity' : tab}</h1></div><button type="button" className="orbit-global-signout" onClick={signOut}>Sign out</button></header>
         {notice && <p className="notice" role="status">{notice}</p>}
         {tab === 'Home' && <OrbitCommandDashboard session={session} onNavigate={openTab} />}
         {tab === 'Accounts' && <Suspense fallback={<p className="loading-panel">Opening secure account workspace…</p>}><OrbitLedger onNavigate={openTab} /></Suspense>}
@@ -139,15 +134,10 @@ export default function App() {
         {tab === 'Prosperity' && <Suspense fallback={<p className="loading-panel">Opening community prosperity hub…</p>}><OrbitInternal tab="Aid" /></Suspense>}
         {tab === 'Market' && <Suspense fallback={<p className="loading-panel">Connecting to live market feeds…</p>}><OrbitLiveMarket onNavigate={openTab} /></Suspense>}
         {tab === 'Global commerce' && <Suspense fallback={<p className="loading-panel">Opening global commerce gateway…</p>}><OrbitGlobalCommerce /></Suspense>}
-        {tab === 'Transfers' && <Suspense fallback={<p className="loading-panel">Opening legacy ORB transfer workspace…</p>}><OrbitTransfers /></Suspense>}
         {tab === 'External Transfer' && <Suspense fallback={<p className="loading-panel">Checking external network routes…</p>}><OrbitExternalTransfers /></Suspense>}
         {tab === 'Self Connectors' && <Suspense fallback={<p className="loading-panel">Opening self connectors…</p>}><OrbitSelfConnectors /></Suspense>}
         {tab === 'ORBIT-X1' && <Suspense fallback={<p className="loading-panel">Opening ORBIT-X1 protocol…</p>}><OrbitX1 /></Suspense>}
         {tab === 'ETB Payments' && <Suspense fallback={<p className="loading-panel">Opening ETB payment workspace…</p>}><OrbitEtbTransfers /></Suspense>}
-        {tab === 'Exchange' && <Suspense fallback={<p className="loading-panel">Opening exchange desk…</p>}><OrbitExchange /></Suspense>}
-        {tab === 'Convert ORB → ETB' && <Suspense fallback={<p className="loading-panel">Opening internal conversion desk…</p>}><OrbitRedenomination /></Suspense>}
-        {tab === 'Redemption' && <Suspense fallback={<p className="loading-panel">Opening redemption desk…</p>}><OrbitRedemption /></Suspense>}
-        {tab === 'Telegram Wallet' && <Suspense fallback={<p className="loading-panel">Opening TON wallet connection…</p>}><OrbitTelegramWallet /></Suspense>}
         {tab === 'Receive' && <Suspense fallback={<p className="loading-panel">Opening receiving workspace…</p>}><OrbitInternal tab="Receive" /></Suspense>}
         {tab === 'Payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><ChapaPayments /></Suspense>}
         {tab === 'Phone payments' && <Suspense fallback={<p className="loading-panel">Opening payment workspace…</p>}><PhonePayments /></Suspense>}
@@ -158,7 +148,7 @@ export default function App() {
         <footer className="orbit-app-footer">ORBIT Wallet · Secure member workspace</footer>
       </main>
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        {NAV.filter(({ label }) => MOBILE_PRIMARY.includes(label)).map(({ label, icon: Icon }) => <button key={label} className={tab === label ? 'selected' : ''} onClick={() => openTab(label)}><Icon size={19}/><span>{label === 'Transfers' ? 'Send' : label === 'Activity' ? 'Activity' : label}</span></button>)}
+        {NAV.filter(({ label }) => MOBILE_PRIMARY.includes(label)).map(({ label, icon: Icon }) => <button key={label} className={tab === label ? 'selected' : ''} onClick={() => openTab(label)}><Icon size={19}/><span>{label === 'ETB Payments' ? 'Pay' : label === 'Activity' ? 'Activity' : label}</span></button>)}
         <button className={moreOpen || MOBILE_MORE.some(({ label }) => label === tab) ? 'selected' : ''} onClick={() => {setMoreOpen(open => !open);setMenuQuery('');}} aria-expanded={moreOpen}>{moreOpen ? <X size={19}/> : <MoreHorizontal size={19}/>}<span>Explore</span></button>
       </nav>
       {moreOpen && <><button className="mobile-more-backdrop" aria-label="Close menu" onClick={() => setMoreOpen(false)}/><section className="mobile-more-sheet" aria-label="Explore ORBIT services"><div className="mobile-more-heading"><b>Explore services</b><button onClick={() => {setMoreOpen(false);setMenuQuery('');}} aria-label="Close menu"><X size={18}/></button></div><div className="orbit-mobile-search"><Search size={16}/><input aria-label="Search services" placeholder="Search services…" value={menuQuery} onChange={e=>setMenuQuery(e.target.value)}/></div>{NAV_GROUPS.map(group=><section className="orbit-mobile-group" key={group.title}><small>{group.title}</small><div className="mobile-more-grid">{MOBILE_MORE.filter(item=>group.items.includes(item.label)&&matchesMenu(item.label)).map(({label,icon:Icon})=><button key={label} className={tab===label?'selected':''} onClick={()=>openTab(label)}><Icon size={19}/><span>{label}</span></button>)}</div></section>)}</section></>}
