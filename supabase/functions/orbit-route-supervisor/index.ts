@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { getChapaEtbBalance, getChapaPayoutBanks } from "./chapa-v2.ts";
+import { getChapaPayoutBanks } from "./chapa-v2.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "https://dejachbirru-commits.github.io",
@@ -15,10 +15,6 @@ const reply = (status: number, body: Record<string, unknown>) =>
 function chapaCredentialsReady() {
   const key = Deno.env.get("CHAPA_PRIVATE_KEY") || "";
   return key.startsWith("CHAPA_LIVE_") && Boolean(Deno.env.get("CHAPA_WEBHOOK_SECRET"));
-}
-async function digest(value: unknown) {
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value)));
-  return Array.from(new Uint8Array(hash)).map(x => x.toString(16).padStart(2, "0")).join("");
 }
 function externalEvidenceReady(r: Record<string, unknown>) {
   return r.environment === "production" &&
@@ -57,58 +53,40 @@ Deno.serve(async (req: Request) => {
 
   const decisions: Record<string, unknown>[] = [];
   let chapaProbe: Record<string, unknown> = { state: "not_configured" };
-  let chapaLiquidity: Record<string, unknown> | null = null;
   let chapaProbePassed = false;
 
+  // Read-only capability discovery. Never reconcile provider float into the ledger here.
   if (chapaCredentialsReady()) {
     try {
-      const [balance, banks] = await Promise.all([getChapaEtbBalance(), getChapaPayoutBanks("ET")]);
-      const evidenceDigest = await digest({
-        provider: "chapa", currency: "ETB", availableMinor: balance.availableMinor,
-        ledgerMinor: balance.ledgerMinor, bankCount: banks.length, observedAt: new Date().toISOString(),
-      });
-      const { error: recordError } = await admin.rpc("orbit_oupp_record_chapa_balance", {
-        p_owner_id: ownerId, p_available_minor: balance.availableMinor,
-        p_ledger_minor: balance.ledgerMinor, p_evidence_digest: evidenceDigest,
-      });
-      const { data: readiness, error: readinessError } = await admin.rpc("orbit_oupp_chapa_readiness", { p_owner_id: ownerId });
-      chapaLiquidity = readiness && typeof readiness === "object" ? readiness as Record<string, unknown> : null;
-      chapaProbePassed = !recordError && !readinessError && chapaLiquidity?.cash_backed_payout_ready === true;
-      const probeEvidence = [
-        { evidence_type: "provider_api", verified: true, ttl: 5 * 60_000 },
-        { evidence_type: "destination_discovery", verified: banks.length > 0, ttl: 30 * 60_000 },
-        { evidence_type: "liquidity_snapshot", verified: !recordError && !readinessError && chapaProbePassed, ttl: 2 * 60_000 },
-      ];
-      for (const item of probeEvidence) {
-        await admin.from("orbit_oaee_route_evidence").upsert({
-          provider_code: "chapa", payout_method: "bank_account",
-          evidence_type: item.evidence_type, verified: item.verified,
-          source: "live_chapa_api_probe", evidence_digest: evidenceDigest,
-          observed_at: new Date().toISOString(),
-          expires_at: new Date(Date.now() + item.ttl).toISOString(),
-          metadata: { payout_destination_count: banks.length, available_minor: balance.availableMinor, ledger_minor: balance.ledgerMinor },
-        }, { onConflict: "provider_code,payout_method,evidence_type" });
-        await admin.from("orbit_oaee_route_evidence").upsert({
-          provider_code: "chapa", payout_method: "mobile_wallet",
-          evidence_type: item.evidence_type, verified: item.evidence_type === "destination_discovery" ? false : item.verified,
-          source: "live_chapa_api_probe", evidence_digest: evidenceDigest,
-          observed_at: new Date().toISOString(),
-          expires_at: new Date(Date.now() + item.ttl).toISOString(),
-          metadata: { payout_destination_count: banks.length, available_minor: balance.availableMinor, ledger_minor: balance.ledgerMinor },
-        }, { onConflict: "provider_code,payout_method,evidence_type" });
-      }
-      chapaProbe = {
-        state: chapaProbePassed ? "live_api_and_cash_backed_liquidity_verified" : "probe_completed_liquidity_not_ready",
-        available_minor: balance.availableMinor, ledger_minor: balance.ledgerMinor,
-        payout_destinations_discovered: banks.length, balance_recorded: !recordError,
-        readiness_error: readinessError?.message || null,
-      };
+      const banks = await getChapaPayoutBanks("ET");
+      const observedAt = new Date();
+      const evidenceDigest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(JSON.stringify({ provider: "chapa", banks, observedAt: observedAt.toISOString() })),
+      );
+      const digestHex = Array.from(new Uint8Array(evidenceDigest)).map(x => x.toString(16).padStart(2, "0")).join("");
+      await admin.from("orbit_oaee_route_evidence").upsert({
+        provider_code: "chapa", payout_method: "bank_account",
+        evidence_type: "provider_api", verified: true, source: "read_only_live_chapa_probe",
+        evidence_digest: digestHex, observed_at: observedAt.toISOString(),
+        expires_at: new Date(observedAt.getTime() + 5 * 60_000).toISOString(),
+        metadata: { destination_count: banks.length },
+      }, { onConflict: "provider_code,payout_method,evidence_type" });
+      await admin.from("orbit_oaee_route_evidence").upsert({
+        provider_code: "chapa", payout_method: "bank_account",
+        evidence_type: "destination_discovery", verified: banks.length > 0,
+        source: "read_only_live_chapa_probe", evidence_digest: digestHex,
+        observed_at: observedAt.toISOString(),
+        expires_at: new Date(observedAt.getTime() + 30 * 60_000).toISOString(),
+        metadata: { destination_count: banks.length },
+      }, { onConflict: "provider_code,payout_method,evidence_type" });
+      chapaProbe = { state: "read_only_provider_api_reachable", payout_destinations_discovered: banks.length };
     } catch (e) {
       chapaProbe = { state: "provider_probe_failed", reason: e instanceof Error ? e.message : "provider_error" };
     }
   }
-
-  for (const route of routes || []) {
+  // Capability discovery is not proof of payout permission, cash-backed float, or settlement.
+    for (const route of routes || []) {
     const r = route as Record<string, unknown>;
     const provider = String(r.provider_code);
     const reasons: string[] = [];
@@ -155,7 +133,7 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const enabledCount = decisions.filter(x => x.automatically_enabled === true).length;
+  const enabledCount = decisions.filter(x => x.automatically_enabled === true).length;\n  const disabledCount = decisions.filter(x => x.automatically_suspended === true).length;
   const { error: auditError } = await admin.from("orbit_oaee_supervisor_runs").update({
     completed_at: new Date().toISOString(),
     route_count: decisions.length,
@@ -166,7 +144,7 @@ Deno.serve(async (req: Request) => {
 
   return reply(200, {
     engine: "ORBIT Adaptive Enablement Engine",
-    version: "1.2.0",
+    version: "1.3.0",
     run_id: run.id,
     mode: "evidence_driven_self_supervision",
     checked_at: new Date().toISOString(),
@@ -176,7 +154,7 @@ Deno.serve(async (req: Request) => {
     provider_probes: { chapa: chapaProbe, chapa_liquidity: chapaLiquidity },
     invariants: [
       "Never invent provider approval, credentials, liquidity, or settlement proof.",
-      "Never alter customer wallet balances or posted journals.",
+      "Never alter customer wallet balances or posted journals.",\n    "Provider discovery is read-only and never posts provider float into the ledger.",
       "Never submit a payout from the supervisor.",
       "Enable only routes with recorded external evidence and fresh cash-backed provider liquidity.",
     ],
