@@ -9,7 +9,7 @@ const fmtCompact=n=>{const v=Number(n||0)/100;const abs=Math.abs(v);const unit=a
 const quick=[['Receive','Receive',ArrowDownToLine],['ETB Payments','ETB Payments',CreditCard],['Accounts','Accounts',Wallet],['Activity','Activity',Activity]];
 const groups=[
  {name:'WALLET & ACTIVITY',items:[['Accounts','Accounts',Wallet],['Activity','Activity',Activity],['Receive','Receive',ArrowDownToLine],['Move to Spendable','Move to Spendable',ArrowLeftRight],['ETB Payments','ETB Payments',Landmark],['ETB payments','ETB Payments',CircleDollarSign]]},
- {name:'PAYMENTS & TRANSFERS',items:[['Phone payments','Phone payments',CreditCard],['Phone address','Phone address',Wallet],['Payment requests','Payments',CircleDollarSign],['External transfers','External Transfer',Globe2],['Self Connectors','Self Connectors',Blocks]]},
+ {name:'PAYMENTS & TRANSFERS',items:[['Phone payments','Phone payments',CreditCard],['Phone address','Phone address',Wallet],['Payment requests','Payments',CircleDollarSign],['External transfers','External Transfer',Globe2],]},
  {name:'MARKETPLACE & COMMUNITY',items:[['Marketplace','Market',Store],['Global commerce','Global commerce',Globe2],['Community aid','Prosperity',Layers3],['Messages','Messages',Command],['Lending','Lending',Landmark],['Approvals','Approvals',ShieldCheck],['Merchant review','Merchant Review',ShieldCheck]]},
  {name:'SECURITY & ASSETS',items:[['Asset & reserves','Asset & Reserves',CircleDollarSign],['ORBIT-X1','ORBIT-X1',ShieldCheck],['Security centre','Security',ShieldCheck]]}
 ];
