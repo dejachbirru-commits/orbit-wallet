@@ -37,7 +37,7 @@ export default function OrbitExternalTransfers() {
       const [{ data, error: invokeError }, { data: userData }, { data: accountRows, error: accountError }] = await Promise.all([
         supabase.functions.invoke('orbit-oupp-gateway', { body: { action: 'capabilities' } }),
         supabase.auth.getUser(),
-        supabase.from('orbit_accounts').select('id,name,currency_code,status').eq('currency_code','ETB').eq('status','active')
+        supabase.from('orbit_accounts').select('id,name,currency_code,status,account_type,account_class').eq('currency_code','ETB').eq('status','active').in('account_type',['personal','business']).eq('account_class','liability')
       ]);
       if (invokeError) throw invokeError;
       if (accountError) throw accountError;
