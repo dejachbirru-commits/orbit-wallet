@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { createChapaPayout, verifyChapaPayout, getChapaEtbBalance, getChapaPayoutBanks } from "./chapa-v2.ts";
-import { santimPayConfig, fetchSantimPayStatus } from "./santimpay-v1.ts";
+import { santimPayConfig, fetchSantimPayStatus, createSantimPayPayout } from "./santimpay-v1.ts";
 
 const ORIGIN = "https://dejachbirru-commits.github.io";
 const cors = (origin: string) => ({
@@ -154,19 +154,31 @@ Deno.serve(async (req: Request) => {
   }
 
   if (body.action === "santimpay_status") {
-    const transactionId = String(body.transactionId || "");
-    if (!/^[A-Za-z0-9._:-]{8,100}$/.test(transactionId)) return reply(422, { error: "invalid_santimpay_transaction_id" }, origin);
+    const transferId = String(body.transferId || "");
+    if (!UUID.test(transferId)) return reply(422, { error: "invalid_transfer_id" }, origin);
     const santim = santimPayConfig();
     if (!santim.credentialsReady) return reply(503, { error: "santimpay_credentials_not_configured" }, origin);
+    const { data: order, error: orderError } = await admin.from("orbit_external_transfer_orders")
+      .select("id,owner_id,provider_transaction_id,provider_reference,status,source_amount_minor,merchant_reference")
+      .eq("id", transferId).eq("owner_id", ownerId).eq("provider_code", "santimpay").maybeSingle();
+    if (orderError || !order || !order.provider_transaction_id) return reply(404, { error: "santimpay_payout_not_found" }, origin);
     try {
-      const result = await fetchSantimPayStatus({ id: transactionId, sandbox: body.environment === "sandbox" });
+      const result = await fetchSantimPayStatus({ id: order.provider_transaction_id, sandbox: false });
       const data = (result.data && typeof result.data === "object" ? result.data : result) as Record<string, unknown>;
       const status = String(data.Status || data.status || "UNKNOWN").toUpperCase();
-      const normalized = status === "SUCCESS" || status === "COMPLETED" ? "provider_confirmed_success" :
-        status === "FAILED" || status === "CANCELLED" ? "provider_confirmed_failure" : "pending_or_unknown";
-      return reply(200, { provider: "santimpay", transaction_id: transactionId, provider_status: status,
-        normalized_status: normalized, provider_reference: data.santimPayTxnId || data.txnId || null,
-        settlement_posted: false, note: "Provider status is evidence only; ORBIT ledger settlement requires the dedicated verified settlement workflow." }, origin);
+      if (!["SUCCESS","COMPLETED","FAILED","CANCELLED","PENDING","PENDING_APPROVAL","MERCHANT_APPROVAL_REQUIRED"].includes(status)) {
+        return reply(202, { ok: true, transfer_id: transferId, provider_status: status, status: "needs_review" }, origin);
+      }
+      const { data: finalState, error: finalError } = await admin.rpc("orbit_oupp_finalize_santimpay_payout", {
+        p_owner_id: ownerId, p_transfer_id: transferId,
+        p_provider_reference: String(data.santimPayTxnId || data.txnId || order.provider_reference || ""),
+        p_provider_status: status, p_evidence_digest: await digest(data),
+      });
+      if (finalError) return reply(202, { ok: true, transfer_id: transferId, status: "needs_review", reconciliation_required: true }, origin);
+      return reply(status === "SUCCESS" || status === "COMPLETED" ? 200 : 202, {
+        ok: true, transfer_id: transferId, provider_status: status, status: finalState.status,
+        settlement_journal_id: finalState.journal_id || null,
+      }, origin);
     } catch (e) {
       return reply(502, { error: "santimpay_status_lookup_failed", message: e instanceof Error ? e.message : "provider_error" }, origin);
     }
@@ -216,6 +228,69 @@ Deno.serve(async (req: Request) => {
     if (!i || !b || body.confirmExecution !== true) return reply(400, { error: "explicit_payment_confirmation_required" }, origin);
     if (!ID.test(idempotencyKey) || !UUID.test(sourceAccountId) || !Number.isSafeInteger(amountMinor) || amountMinor < 100) return reply(422, { error: "invalid_payment_instruction" }, origin);
     if (i.currency !== "ETB" || b.country !== "ET" || typeof b.name !== "string" || typeof b.accountOrWalletRef !== "string" || typeof b.bankSlug !== "string") return reply(422, { error: "unsupported_or_incomplete_beneficiary" }, origin);
+    const providerCode = String(body.providerCode || "chapa").toLowerCase();
+    if (providerCode === "santimpay") {
+      const santim = santimPayConfig();
+      if (!santim.credentialsReady) return reply(503, { error: "santimpay_credentials_not_configured", execution: "NOT_SUBMITTED" }, origin);
+      const { data: routeRows, error: routeLookupError } = await admin.from("orbit_payout_provider_routes")
+        .select("*").eq("provider_code", "santimpay").eq("environment", "production")
+        .eq("source_country", "ET").eq("destination_country", "ET").eq("source_currency", "ETB")
+        .eq("destination_currency", "ETB").eq("payout_method", payoutMethod).limit(1);
+      const route = routeRows?.[0] as Record<string, unknown> | undefined;
+      if (routeLookupError || !route || !routeReady(route)) return reply(409, {
+        error: "santimpay_production_route_not_approved", execution: "NOT_SUBMITTED",
+        message: "SantimPay merchant payout activation, route approval, compliance, security and settlement verification are required."
+      }, origin);
+      const { data: aal, error: aalError } = await auth.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalError || aal?.currentLevel !== "aal2") return reply(403, { error: "aal2_transaction_authentication_required", execution: "NOT_SUBMITTED" }, origin);
+      const methodRaw = String(b.bankSlug || "").toLowerCase();
+      const paymentMethod = payoutMethod === "bank_account" ? "bank" :
+        methodRaw.includes("mpesa") ? "M-Pesa" : methodRaw.includes("cbe") ? "CBE Birr" : "Telebirr";
+      const receiver = String(b.accountOrWalletRef);
+      const callbackUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/$/, "") + "/functions/v1/orbit-santimpay-webhook";
+      try {
+        const { data: reserved, error: reserveError } = await admin.rpc("orbit_oupp_reserve_santimpay_payout", {
+          p_owner_id: ownerId, p_source_account_id: sourceAccountId, p_idempotency_key: idempotencyKey,
+          p_amount_minor: amountMinor, p_bank_slug: String(b.bankSlug),
+          p_beneficiary_mask: receiver.slice(-4).padStart(Math.min(8, receiver.length), "*"),
+          p_payout_method: payoutMethod, p_reason: String(i.purpose || "ORBIT ETB payout").slice(0,160),
+        });
+        if (reserveError) return reply(409, { error: "santimpay_wallet_or_provider_float_unavailable", detail: reserveError.message, execution: "NOT_SUBMITTED" }, origin);
+        const transferId = String(reserved.transfer_id);
+        if (reserved.status === "paid") return reply(200, { ok: true, transfer_id: transferId, status: "paid", replay: true }, origin);
+        if (["processing","submitted","needs_review"].includes(String(reserved.status))) {
+          return reply(202, { ok: true, transfer_id: transferId, status: reserved.status, replay: true, reconcile_with_status_action: true }, origin);
+        }
+        const providerId = String(reserved.merchant_reference);
+        const clientReference = String(Deno.env.get("SANTIMPAY_MERCHANT_ID")) + "-" + providerId;
+        const { error: preSubmitError } = await admin.from("orbit_external_transfer_orders").update({
+          provider_transaction_id: providerId, status: "submitted", submitted_at: new Date().toISOString(), updated_at: new Date().toISOString()
+        }).eq("id", transferId).eq("owner_id", ownerId).eq("provider_code", "santimpay");
+        if (preSubmitError) return reply(202, { ok: true, transfer_id: transferId, status: "needs_review",
+          message: "Reservation exists; provider call withheld because submission reference could not be persisted." }, origin);
+        const submitted = await createSantimPayPayout({
+          id: providerId, clientReference, amountMinor, reason: String(i.purpose || "ORBIT ETB payout"),
+          receiverAccountNumber: receiver, paymentMethod,
+          bank: payoutMethod === "bank_account" ? String(b.bankSlug) : undefined,
+          receiverPhoneNumber: payoutMethod === "bank_account" ? undefined : receiver,
+          receiverName: String(b.name), notifyUrl: callbackUrl, sandbox: false,
+        });
+        const providerData = (submitted.data && typeof submitted.data === "object" ? submitted.data : submitted) as Record<string, unknown>;
+        const providerReference = String(providerData.txnId || providerData.santimPayTxnId || providerData.id || "");
+        await admin.from("orbit_external_transfer_orders").update({
+          provider_reference: providerReference || null, status: "processing", updated_at: new Date().toISOString()
+        }).eq("id", transferId).eq("owner_id", ownerId);
+        return reply(202, { ok: true, transfer_id: transferId, provider_reference: providerReference || null,
+          status: "processing", message: "Request submitted; final status is confirmed by signed callback or status polling." }, origin);
+      } catch (e) {
+        await admin.from("orbit_external_transfer_orders").update({ status: "needs_review", failure_code: "SANTIMPAY_SUBMISSION_UNCERTAIN",
+          failure_message: "Provider submission result uncertain; query status before any retry.", updated_at: new Date().toISOString() })
+          .eq("owner_id", ownerId).eq("provider_code", "santimpay").eq("idempotency_key", idempotencyKey);
+        return reply(202, { error: "santimpay_submission_uncertain", message: e instanceof Error ? e.message : "provider_error",
+          execution: "RESERVED_OR_UNKNOWN", retry_with_same_idempotency_key: true }, origin);
+      }
+    }
+    if (providerCode !== "chapa") return reply(422, { error: "unsupported_provider_code" }, origin);
     if (!productionSecretsReady()) return reply(503, { error: "chapa_live_credentials_not_configured", execution: "NOT_SUBMITTED" }, origin);
 
     const { data: aal, error: aalError } = await auth.auth.mfa.getAuthenticatorAssuranceLevel();
