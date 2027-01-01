@@ -68,9 +68,12 @@ Deno.serve(async (req: Request) => {
       .limit(200);
     if (error) return reply(503, { error: "capability_registry_unavailable" }, origin);
     const routes = (data || []).map((r: Record<string, unknown>) => ({ ...r, production_ready: routeReady(r) }));
+    const { data: liquidity } = await admin.rpc("orbit_oupp_chapa_readiness", { p_owner_id: ownerId });
+    const productionRouteReady = routes.some((r: Record<string, unknown>) => r.provider_code === "chapa" && r.production_ready);
+    const executionEnabled = productionRouteReady && productionSecretsReady() && liquidity?.cash_backed_payout_ready === true;
     return reply(200, { protocol: "OUPP/1.0", gateway: "ORBIT Universal Payment Gateway", owner: ownerId,
       route_count: routes.length, production_ready_count: routes.filter((r: Record<string, unknown>) => r.production_ready).length,
-      routes, execution_enabled: routes.some((r: Record<string, unknown>) => r.provider_code === "chapa" && r.production_ready) && productionSecretsReady(),
+      routes, liquidity_readiness: liquidity || null, execution_enabled: executionEnabled,
     }, origin);
   }
 
