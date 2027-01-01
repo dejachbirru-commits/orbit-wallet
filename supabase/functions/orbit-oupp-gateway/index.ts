@@ -166,6 +166,13 @@ Deno.serve(async (req: Request) => {
       const result = await fetchSantimPayStatus({ id: order.provider_transaction_id, sandbox: false });
       const data = (result.data && typeof result.data === "object" ? result.data : result) as Record<string, unknown>;
       const status = String(data.Status || data.status || "UNKNOWN").toUpperCase();
+      if (String(data.id || "") !== order.provider_transaction_id ||
+          String(data.merId || Deno.env.get("SANTIMPAY_MERCHANT_ID") || "") !== Deno.env.get("SANTIMPAY_MERCHANT_ID")) {
+        return reply(409, { error: "santimpay_status_identity_mismatch", transfer_id: transferId }, origin);
+      }
+      if (data.amount != null && Math.abs(Number(data.amount) - Number(order.source_amount_minor) / 100) > 0.000001) {
+        return reply(409, { error: "santimpay_status_amount_mismatch", transfer_id: transferId }, origin);
+      }
       if (!["SUCCESS","COMPLETED","FAILED","CANCELLED","PENDING","PENDING_APPROVAL","MERCHANT_APPROVAL_REQUIRED"].includes(status)) {
         return reply(202, { ok: true, transfer_id: transferId, provider_status: status, status: "needs_review" }, origin);
       }
@@ -176,7 +183,7 @@ Deno.serve(async (req: Request) => {
       });
       if (finalError) return reply(202, { ok: true, transfer_id: transferId, status: "needs_review", reconciliation_required: true }, origin);
       return reply(status === "SUCCESS" || status === "COMPLETED" ? 200 : 202, {
-        ok: true, transfer_id: transferId, provider_status: status, status: finalState.status,
+        ok: true, provider_code: "santimpay", transfer_id: transferId, provider_status: status, status: finalState.status,
         settlement_journal_id: finalState.journal_id || null,
       }, origin);
     } catch (e) {
@@ -280,7 +287,7 @@ Deno.serve(async (req: Request) => {
         await admin.from("orbit_external_transfer_orders").update({
           provider_reference: providerReference || null, status: "processing", updated_at: new Date().toISOString()
         }).eq("id", transferId).eq("owner_id", ownerId);
-        return reply(202, { ok: true, transfer_id: transferId, provider_reference: providerReference || null,
+        return reply(202, { ok: true, provider_code: "santimpay", transfer_id: transferId, provider_reference: providerReference || null,
           status: "processing", message: "Request submitted; final status is confirmed by signed callback or status polling." }, origin);
       } catch (e) {
         await admin.from("orbit_external_transfer_orders").update({ status: "needs_review", failure_code: "SANTIMPAY_SUBMISSION_UNCERTAIN",
