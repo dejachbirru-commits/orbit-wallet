@@ -145,6 +145,11 @@ export default function OrbitExternalTransfers() {
         <p><b>Protocol:</b> OUPP/1.0</p>
         <p><b>Capability discovery:</b> Live</p>
         <p><b>Chapa production adapter:</b> Connected to the gateway</p>
+        {capability.adapter_health && Object.entries(capability.adapter_health).map(([provider, health]) => <p key={provider}>
+          <b>{label(provider)} adapter health:</b> {label(health.connectivity || 'unknown')}
+          {health.destination_count != null ? ` · ${health.destination_count} supported destinations` : ''}
+          {health.reason ? ` · ${health.reason}` : ''}
+        </p>)} 
         <p><b>Live credentials:</b> {capability.provider_credentials_ready ? 'Detected' : 'Not configured'}</p>
         <p><b>Production route approval:</b> {capability.chapa_route_ready ? 'Approved' : 'Disabled / pending'}</p>
         <p><b>Payment submission:</b> {capability.execution_enabled ? 'Available' : 'Waiting for production activation'}</p>
