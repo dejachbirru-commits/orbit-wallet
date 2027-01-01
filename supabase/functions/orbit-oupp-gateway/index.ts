@@ -32,6 +32,16 @@ async function digest(value: unknown) {
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(hash)).map(x => x.toString(16).padStart(2, "0")).join("");
 }
+async function syncChapaBalance(admin: ReturnType<typeof createClient>, ownerId: string, balance: { availableMinor: number; ledgerMinor: number }) {
+  const evidence = await digest({ provider: "chapa", currency: "ETB", availableMinor: balance.availableMinor,
+    ledgerMinor: balance.ledgerMinor, observedAt: new Date().toISOString() });
+  const { data, error } = await admin.rpc("orbit_oupp_record_chapa_balance", {
+    p_owner_id: ownerId, p_available_minor: balance.availableMinor,
+    p_ledger_minor: balance.ledgerMinor, p_evidence_digest: evidence,
+  });
+  if (error) throw new Error("chapa_balance_reconciliation_failed");
+  return data;
+}
 function normalizeRail(method: unknown) {
   return method === "mobile_wallet" ? "mobile_wallet" : "bank_account";
 }
@@ -84,8 +94,9 @@ Deno.serve(async (req: Request) => {
     try {
       if (body.action === "chapa_balance") {
         const balance = await getChapaEtbBalance();
+        const reconciliation = await syncChapaBalance(admin, ownerId, balance);
         return reply(200, { provider: "chapa", currency: "ETB", available_minor: balance.availableMinor,
-          ledger_minor: balance.ledgerMinor, environment: "production", as_of: new Date().toISOString() }, origin);
+          ledger_minor: balance.ledgerMinor, reconciliation, environment: "production", as_of: new Date().toISOString() }, origin);
       }
       const banks = await getChapaPayoutBanks("ET");
       return reply(200, { provider: "chapa", country: "ET", banks }, origin);
@@ -142,6 +153,7 @@ Deno.serve(async (req: Request) => {
 
     try {
       const [balance, banks] = await Promise.all([getChapaEtbBalance(), getChapaPayoutBanks("ET")]);
+      await syncChapaBalance(admin, ownerId, balance);
       if (balance.availableMinor < amountMinor) return reply(409, { error: "insufficient_chapa_available_balance",
         provider_available_minor: balance.availableMinor, requested_minor: amountMinor, execution: "NOT_SUBMITTED" }, origin);
       const bank = banks.find((x) => String(x.bank_slug || x.slug || "").toLowerCase() === String(b.bankSlug).toLowerCase());
