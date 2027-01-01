@@ -2,23 +2,21 @@
 // Server-only. Uses SantimPay's documented ES256 payout v2 token.
 // Secrets: SANTIMPAY_MERCHANT_ID, SANTIMPAY_PRIVATE_KEY_PEM.
 // Never import this module into browser/mobile bundles.
-
 type Json = Record<string, unknown>;
 const SANDBOX = "https://sandbox.santimpay.com/api/v1/gateway";
 const LIVE = "https://services.santimpay.com/api/v1/gateway";
-
 function secret(name: string): string {
   const value = Deno.env.get(name)?.trim();
-  if (!value) throw new Error(`missing_secret:${name}`);
+  if (!value) throw new Error(\`missing_secret:\${name}\`);
   return value;
 }
 function b64url(bytes: Uint8Array): string {
   let binary = "";
   for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 function pemDer(pem: string): Uint8Array {
-  const body = pem.replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/\\s/g, "");
+  const body = pem.replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/\s/g, "");
   const binary = atob(body);
   return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
@@ -41,33 +39,31 @@ function privateKeyPkcs8(pem: string): Uint8Array {
   const raw = pemDer(pem);
   if (pem.includes("BEGIN PRIVATE KEY")) return raw;
   if (!pem.includes("BEGIN EC PRIVATE KEY")) throw new Error("unsupported_santimpay_private_key_pem");
-  // Wrap SEC1 EC P-256 key material in the PKCS#8 PrivateKeyInfo structure
-  // required by WebCrypto importKey("pkcs8").
+  // Wrap SantimPay's SEC1 EC P-256 PEM in PKCS#8 for WebCrypto.
   const oidEcPublicKey = new Uint8Array([0x06,0x07,0x2a,0x86,0x48,0xce,0x3d,0x02,0x01]);
   const oidPrime256v1 = new Uint8Array([0x06,0x08,0x2a,0x86,0x48,0xce,0x3d,0x03,0x01,0x07]);
   const algorithm = der(0x30, concat(oidEcPublicKey, oidPrime256v1));
-  const body = concat(new Uint8Array([0x02,0x01,0x00]), algorithm, der(0x04, raw));
-  return der(0x30, body);
+  return der(0x30, concat(new Uint8Array([0x02,0x01,0x00]), algorithm, der(0x04, raw)));
 }
 async function signToken(claims: Json): Promise<string> {
   const key = await crypto.subtle.importKey("pkcs8", privateKeyPkcs8(secret("SANTIMPAY_PRIVATE_KEY_PEM")),
     { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const header = b64url(new TextEncoder().encode(JSON.stringify({ alg: "ES256", typ: "JWT" })));
   const payload = b64url(new TextEncoder().encode(JSON.stringify(claims)));
-  const signingInput = `${header}.${payload}`;
+  const signingInput = \`\${header}.\${payload}\`;
   const signature = new Uint8Array(await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(signingInput)));
-  return `${signingInput}.${b64url(signature)}`;
+  return \`\${signingInput}.\${b64url(signature)}\`;
 }
 async function post(path: string, body: Json, sandbox: boolean): Promise<Json> {
-  const response = await fetch(`${sandbox ? SANDBOX : LIVE}/${path}`, {
+  const response = await fetch(\`\${sandbox ? SANDBOX : LIVE}/\${path}\`, {
     method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
   });
   const raw = await response.text();
   let data: Json;
-  try { data = JSON.parse(raw); } catch { throw new Error(`santimpay_invalid_json_http_${response.status}`); }
-  if (!response.ok) throw new Error(`santimpay_http_${response.status}_${String(data.code || data.message || data.Reason || data.reason || "provider_error")}`);
+  try { data = JSON.parse(raw); } catch { throw new Error(\`santimpay_invalid_json_http_\${response.status}\`); }
+  if (!response.ok) throw new Error(\`santimpay_http_\${response.status}_\${String(data.code || data.message || data.Reason || data.reason || "provider_error")}\`);
   return data;
 }
 export function santimPayConfig() {
@@ -83,14 +79,15 @@ export async function createSantimPayPayout(input: {
 }): Promise<Json> {
   if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor < 1) throw new Error("invalid_amount_minor");
   if (!/^[A-Za-z0-9._:-]{8,100}$/.test(input.id) || !/^[A-Za-z0-9._:-]{8,150}$/.test(input.clientReference)) throw new Error("invalid_payout_reference");
-  if (!/^https:\\/\\//.test(input.notifyUrl)) throw new Error("https_notify_url_required");
+  if (!/^https:\/\//.test(input.notifyUrl)) throw new Error("https_notify_url_required");
   const merchantId = secret("SANTIMPAY_MERCHANT_ID");
   const amount = (input.amountMinor / 100).toFixed(2);
   const reason = input.reason.slice(0, 160);
   const receiver = input.receiverAccountNumber.trim();
+  const now = Math.floor(Date.now() / 1000);
   const claims: Json = { ver: 2, merchantId, amount, paymentReason: reason, id: input.id,
     receiverAccountNumber: receiver, paymentMethod: input.paymentMethod, notifyUrl: input.notifyUrl,
-    iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 120 };
+    iat: now, exp: now + 120 };
   if (input.bank) claims.bank = input.bank;
   if (input.receiverPhoneNumber) claims.receiverPhoneNumber = input.receiverPhoneNumber;
   const signedToken = await signToken(claims);
