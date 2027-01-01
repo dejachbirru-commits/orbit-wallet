@@ -72,7 +72,7 @@ export default function OrbitExternalTransfers() {
   const routes = capability?.routes || [];
   const selectedRoute = routes.find(r => r.provider_code === providerCode && r.payout_method === payoutMethod && r.environment === 'production');
   const providerCanSubmit = providerCode === 'chapa' ? capability?.execution_enabled === true :
-    providerCode === 'santimpay' ? selectedRoute?.production_ready === true && capability?.adapter_health?.santimpay?.connectivity === 'verified' : false;
+    providerCode === 'santimpay' ? selectedRoute?.production_ready === true && capability?.adapter_health?.santimpay?.merchant_id_ready === true && capability?.adapter_health?.santimpay?.private_key_ready === true : false;
   const amountMinor = useMemo(() => {
     if (!/^\d+(\.\d{1,2})?$/.test(amount)) return 0;
     const value = Math.round(Number(amount) * 100);
