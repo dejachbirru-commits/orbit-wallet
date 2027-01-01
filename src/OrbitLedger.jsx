@@ -463,19 +463,6 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
       <button type="button" onClick={()=>{setMode(mode === 'signin' ? 'signup' : 'signin');setError('');setNotice('');}}>{mode === 'signin' ? 'Create an account' : 'Back to sign in'}</button>
       <p className="muted">Authentication is handled by your configured Supabase project. Enable email authentication and configure its confirmation policy in Supabase.</p>
     </form> : <>
-      <div className="card orbit-ledger-list">
-        <h3>ORBIT internal monetary constitution</h3>
-        <p className="muted">Historical ORB internal-unit configuration. ETB is now ORBIT's primary denomination; this legacy ORB record is retained for audit and is not ETB cash, legal tender or a redemption promise.</p>
-        {openingSupply ? <article>
-          <b>3,000,000,000,000 ORB · LOCKED</b>
-          <span>Personal allocation: 3,000,000,000,000 ORB</span>
-          <span>Internal reference: 1 ORB = ETB 795</span>
-          <span>Primary wallet: {openingSupply.personal_wallet_account_id}</span>
-          <span>Allocation journal: {openingSupply.personal_allocation_journal_id}</span>
-          <small>Locked at {new Date(openingSupply.locked_at).toLocaleString()}. Ordinary application updates and deletion are blocked.</small>
-        </article> :
-          <><p className="muted">Legacy ORB bootstrap is retired. No new ORB supply is created from this screen. ETB is ORBIT's primary denomination; use funded ETB accounts and verified settlement workflows.</p></>}
-      </div>
       <div className="orbit-ledger-stats"><article><small>ACCOUNTS</small><strong>{accounts.length}</strong></article><article><small>POSTED ENTRIES</small><strong>{entries.filter(e=>e.status==='posted').length}</strong></article><article><small>SESSION</small><strong>Secure</strong></article></div>
       <div className="orbit-ledger-grid">
         <form className="card" onSubmit={createAccount}>
@@ -488,32 +475,7 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
           <label>Currency</label><select value={accountCurrency} onChange={e=>setAccountCurrency(e.target.value)}>{CURRENCIES.map(x=><option key={x}>{x}</option>)}</select>
           <button className="primary" disabled={busy}>Create account</button>
         </form>
-        <form className="card" onSubmit={postTransfer}>
-          <h3>Post balanced journal entry</h3>
-          <label>Journal currency</label><select value={ledgerCurrency} onChange={e=>setLedgerCurrency(e.target.value)}>{JOURNAL_CURRENCIES.map(x=><option key={x}>{x}</option>)}</select><small className="muted">ETB wallet credits are restricted to verified settlement and funded transfers. They cannot be created through manual journals.</small>
-          <div className="orbit-journal-intro"><div><h4>Journal lines</h4><p>Each entry must have matching debit and credit totals.</p></div><span>{journalLines.length} lines</span></div>
-          {journalLines.map((line,index)=><div className="orbit-journal-line" key={index}>
-            <div className="orbit-journal-line-head"><b>Line {String(index + 1).padStart(2,'0')}</b><span className={line.side === 'debit' ? 'debit' : 'credit'}>{line.side.toUpperCase()}</span></div>
-            <label>Ledger account</label>
-            <select required value={line.accountId} onChange={e=>updateJournalLine(index,{accountId:e.target.value})}><option value="">Choose an active {ledgerCurrency} account</option>{matchingAccounts.map(a=><option key={a.id} value={a.id}>{a.account_code ? a.account_code + ' · ' : ''}{a.name} ({a.account_class})</option>)}</select>
-            <div className="orbit-journal-fields">
-              <div><label>Entry side</label><select value={line.side} onChange={e=>updateJournalLine(index,{side:e.target.value})}><option value="debit">Debit</option><option value="credit">Credit</option></select></div>
-              <div><label>Amount · {ledgerCurrency}</label><input type="number" min="0.01" step={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "1" : "0.01"} required value={line.amount} onChange={e=>updateJournalLine(index,{amount:e.target.value})} placeholder={CURRENCY_EXPONENT[ledgerCurrency] === 0 ? "0" : "0.00"}/></div>
-            </div>
-            <button className="orbit-journal-remove" type="button" onClick={()=>removeJournalLine(index)} disabled={journalLines.length <= 2}>Remove</button>
-          </div>)}
-          <div className="orbit-journal-add-row"><span>Add another debit or credit line when needed.</span><button type="button" onClick={addJournalLine}>＋ Add line</button></div>
-          <div className="orbit-journal-balance">
-            <div><small>TOTAL DEBITS</small><b>{journalLines.filter(x=>x.side==='debit').reduce((s,x)=>s+(Number(x.amount)||0),0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} {ledgerCurrency}</b></div>
-            <div><small>TOTAL CREDITS</small><b>{journalLines.filter(x=>x.side==='credit').reduce((s,x)=>s+(Number(x.amount)||0),0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} {ledgerCurrency}</b></div>
-            <div className="orbit-journal-balance-status"><small>BALANCE CHECK</small><b>{Math.abs(journalLines.filter(x=>x.side==='debit').reduce((s,x)=>s+(Number(x.amount)||0),0)-journalLines.filter(x=>x.side==='credit').reduce((s,x)=>s+(Number(x.amount)||0),0))<0.0000001 && journalLines.some(x=>Number(x.amount)>0) ? 'Balanced' : 'Not balanced'}</b></div>
-          </div>
-          <label>System-generated unique reference</label><input value={reference} readOnly aria-readonly="true"/><small className="muted">ORBIT generates a unique reference automatically for each journal entry.</small>
-          <label>Description (optional)</label><input value={description} onChange={e=>setDescription(e.target.value)} maxLength="500" placeholder="e.g. Internal account transfer"/><small className="muted">The transaction status is assigned automatically by the database after a successful post. Do not type “Posted” here.</small>
-          <button className="primary" disabled={busy || matchingAccounts.length < 2}>Post journal entry</button>
-          {matchingAccounts.length < 2 && <p className="error" role="status">Posting is unavailable for {ledgerCurrency}: only {matchingAccounts.length} active account(s) are available in this currency. Create or activate a second {ledgerCurrency} account, or select a currency with at least two active accounts.</p>}
-          <p className="muted">Posting runs through the database transaction. Enter normal currency amounts; ORBIT converts them to exact integer minor units before posting.</p>
-        </form>
+        <article className="card orbit-ledger-list"><h3>ETB funding and settlement</h3><p className="muted">ETB credits are displayed from the verified ledger. New credits must arrive through an approved, verified funding or settlement workflow. Manual journal credits are disabled.</p></article>
       </div>
       <div className="card orbit-ledger-list"><h3>Your accounts</h3>{accounts.length ? accounts.map(a=><article key={a.id}>
         {editingAccountId === a.id ? <form onSubmit={event=>saveAccountDetails(event,a.id)}>
