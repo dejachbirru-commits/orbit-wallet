@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { ArrowLeftRight, CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react';
 import './OrbitRedenomination.css';
+import { convertOrbToEtb, convertVerifiedWalletSuiteToEtb } from './core-wallet-banking';
 
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co',
@@ -81,14 +82,13 @@ export default function OrbitRedenomination() {
       if (!/^\d+$/.test(amount.trim()) || amountBig <= 0n) throw new Error('Enter a positive whole-number ORB amount.');
       if (amountMinor > availableMinor) throw new Error('The selected source bucket does not have enough available ORB.');
       const idempotencyKey = 'fx-' + crypto.randomUUID();
-      const { data, error: rpcError } = await supabase.rpc('orbit_convert_orb_to_etb_v3', {
-        p_source_account_id: source.account_id,
-        p_destination_account_id: destination.account_id,
-        p_orb_amount_minor: amountMinor.toString(),
-        p_source_bucket: sourceBucket,
-        p_idempotency_key: idempotencyKey
+      const data = await convertOrbToEtb(supabase, {
+        sourceAccountId: source.account_id,
+        destinationAccountId: destination.account_id,
+        orbAmountMinor: amountMinor,
+        sourceBucket,
+        idempotencyKey
       });
-      if (rpcError) throw rpcError;
       setReceipt(data);
       setAmount('');
       await load();
@@ -101,11 +101,10 @@ export default function OrbitRedenomination() {
     try {
       if (!destination) throw new Error('Choose an active personal ETB destination wallet.');
       const idempotencyKey = 'orbit-suite-' + crypto.randomUUID();
-      const { data, error: rpcError } = await supabase.rpc('orbit_convert_orb_wallet_suite_to_etb', {
-        p_destination_account_id: destination.account_id,
-        p_idempotency_key: idempotencyKey
+      const data = await convertVerifiedWalletSuiteToEtb(supabase, {
+        destinationAccountId: destination.account_id,
+        idempotencyKey
       });
-      if (rpcError) throw rpcError;
       setReceipt(data);
       await load();
     } catch (e) { setError(e.message || 'Wallet suite conversion could not be posted.'); }
