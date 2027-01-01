@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { Globe2, RefreshCw, ShieldCheck, CircleAlert, CheckCircle2, Radio, Network, LockKeyhole, Cpu } from 'lucide-react';
+import { Globe2, RefreshCw, ShieldCheck, CircleAlert, CheckCircle2, Radio, Network, LockKeyhole, Cpu, Send, Search, Wallet } from 'lucide-react';
 
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL || 'https://yreldfrbqpocgymszoif.supabase.co',
@@ -8,11 +8,25 @@ const supabase = createClient(
   { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
 );
 const label = value => String(value || '').replaceAll('_',' ').replace(/\b\w/g, c => c.toUpperCase());
+const money = minor => (Number(minor || 0) / 100).toLocaleString('en-ET', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function OrbitExternalTransfers() {
   const [capability, setCapability] = useState(null);
+  const [accounts, setAccounts] = useState([]);
+  const [banks, setBanks] = useState([]);
+  const [selectedAccount, setSelectedAccount] = useState('');
+  const [amount, setAmount] = useState('');
+  const [beneficiaryName, setBeneficiaryName] = useState('');
+  const [accountOrWallet, setAccountOrWallet] = useState('');
+  const [bankSlug, setBankSlug] = useState('');
+  const [payoutMethod, setPayoutMethod] = useState('bank_account');
+  const [purpose, setPurpose] = useState('Personal payment');
+  const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
+  const [providerBalance, setProviderBalance] = useState(null);
 
   const load = useCallback(async () => {
     setBusy(true); setError('');
@@ -20,15 +34,26 @@ export default function OrbitExternalTransfers() {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
       if (!sessionData?.session) throw new Error('Sign in to inspect ORBIT external ETB connectivity.');
-      const { data, error: invokeError } = await supabase.functions.invoke('orbit-oupp-gateway', {
-        body: { action: 'capabilities' },
-        headers: { 'Content-Type': 'application/json' }
-      });
+      const [{ data, error: invokeError }, { data: userData }, { data: accountRows, error: accountError }] = await Promise.all([
+        supabase.functions.invoke('orbit-oupp-gateway', { body: { action: 'capabilities' } }),
+        supabase.auth.getUser(),
+        supabase.from('orbit_accounts').select('id,name,currency_code,status').eq('currency_code','ETB').eq('status','active')
+      ]);
       if (invokeError) throw invokeError;
-      if (data?.protocol !== 'OUPP/1.0' || !Array.isArray(data.routes)) {
-        throw new Error('The ORBIT Universal Payment Protocol response could not be verified.');
-      }
+      if (accountError) throw accountError;
+      if (data?.protocol !== 'OUPP/1.0' || !Array.isArray(data.routes)) throw new Error('The ORBIT Universal Payment Protocol response could not be verified.');
+      const owned = (accountRows || []).filter(x => x.currency_code === 'ETB');
       setCapability(data);
+      setAccounts(owned);
+      setSelectedAccount(current => owned.some(x => x.id === current) ? current : (owned[0]?.id || ''));
+      if (data.execution_enabled) {
+        const [{ data: bankData }, { data: balanceData }] = await Promise.all([
+          supabase.functions.invoke('orbit-oupp-gateway', { body: { action: 'payout_banks' } }),
+          supabase.functions.invoke('orbit-oupp-gateway', { body: { action: 'chapa_balance' } })
+        ]);
+        setBanks(bankData?.banks || []);
+        setProviderBalance(balanceData || null);
+      }
     } catch (e) {
       setCapability(null);
       setError(e?.message || 'Could not load ORBIT payment gateway readiness.');
@@ -43,10 +68,65 @@ export default function OrbitExternalTransfers() {
   }, [load]);
 
   const routes = capability?.routes || [];
+  const amountMinor = useMemo(() => {
+    if (!/^\d+(\.\d{1,2})?$/.test(amount)) return 0;
+    const value = Math.round(Number(amount) * 100);
+    return Number.isSafeInteger(value) ? value : 0;
+  }, [amount]);
+
+  const submit = async event => {
+    event.preventDefault();
+    setError(''); setResult(null);
+    if (!capability?.execution_enabled) { setError('The production route is not yet approved and activated.'); return; }
+    if (!selectedAccount || amountMinor < 100 || !beneficiaryName.trim() || !accountOrWallet.trim() || !bankSlug.trim() || !confirmed) {
+      setError('Complete the payment details and confirm the payment instruction.'); return;
+    }
+    setSubmitting(true);
+    try {
+      const now = new Date();
+      const idempotencyKey = crypto.randomUUID().replaceAll('-','');
+      const instruction = {
+        protocol: '1.0',
+        instructionId: crypto.randomUUID(),
+        idempotencyKey,
+        createdAt: now.toISOString(),
+        expiresAt: new Date(now.getTime() + 10 * 60 * 1000).toISOString(),
+        amountMinor: String(amountMinor),
+        currency: 'ETB',
+        rail: payoutMethod === 'mobile_wallet' ? 'mobile_money' : 'bank_transfer',
+        purpose,
+        beneficiary: { name: beneficiaryName.trim(), accountOrWalletRef: accountOrWallet.trim(), country: 'ET', bankSlug }
+      };
+      const { data, error: invokeError } = await supabase.functions.invoke('orbit-oupp-gateway', {
+        body: { action: 'route_instruction', instruction, sourceAccountId: selectedAccount, payoutMethod, confirmExecution: true },
+        headers: { 'Idempotency-Key': idempotencyKey }
+      });
+      if (invokeError) throw invokeError;
+      setResult(data);
+      if (data?.error) setError(data.message || data.detail || data.error);
+      setConfirmed(false);
+    } catch (e) {
+      setError(e?.message || 'Payment request could not be submitted.');
+    } finally { setSubmitting(false); }
+  };
+
+  const verify = async () => {
+    if (!result?.transfer_id) return;
+    setSubmitting(true); setError('');
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('orbit-oupp-gateway', {
+        body: { action: 'verify_payout', transferId: result.transfer_id }
+      });
+      if (invokeError) throw invokeError;
+      setResult(data);
+    } catch (e) { setError(e?.message || 'Could not verify payout status.'); }
+    finally { setSubmitting(false); }
+  };
+
   return <section className="orbit-ledger">
     <div className="future-hero">
       <div><span className="future-kicker">ORBIT · UNIVERSAL PAYMENT PROTOCOL 1.0</span><h2>ORBIT Universal Payment Gateway</h2>
-        <p>ORBIT-owned ETB payment instructions, protocol translation, provider routing and settlement-proof orchestration.</p></div>
+        <p>ORBIT-owned ETB payment instructions, provider routing and independently verified settlement.</p></div>
       <div><Globe2 size={36}/><button type="button" onClick={load} disabled={busy}><RefreshCw size={16}/> Refresh networks</button></div>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
@@ -54,45 +134,83 @@ export default function OrbitExternalTransfers() {
     {!busy && capability && <>
       <div className="orbit-ledger-grid">
         <div className="card"><span className="bank-eyebrow">REGISTERED ROUTES</span><h3>{capability.route_count}</h3><p className="muted">Provider routes in ORBIT's live registry.</p></div>
-        <div className="card"><span className="bank-eyebrow">PRODUCTION-READY ROUTES</span><h3>{capability.production_ready_count}</h3><p className="muted">Routes passing all contract, compliance, security and settlement gates.</p></div>
+        <div className="card"><span className="bank-eyebrow">PRODUCTION-READY ROUTES</span><h3>{capability.production_ready_count}</h3><p className="muted">Routes passing contract, compliance, security and settlement checks.</p></div>
       </div>
+
       <div className="card">
         <h3><Cpu size={18}/> Independent ORBIT gateway</h3>
         <p><b>Protocol:</b> OUPP/1.0</p>
-        <p><b>Authenticated session:</b> Verified</p>
         <p><b>Capability discovery:</b> Live</p>
-        <p><b>External payment submission:</b> {capability.execution_enabled ? 'Enabled' : 'Not enabled'}</p>
-        <p className="notice"><CircleAlert size={17}/> The gateway is active and independently operated by ORBIT. No payment is submitted until a provider adapter, production credentials, beneficiary validation, live quote, transaction authorization and independent settlement proof are configured.</p>
+        <p><b>Chapa production adapter:</b> Connected to the gateway</p>
+        <p><b>Payment submission:</b> {capability.execution_enabled ? 'Available' : 'Waiting for production activation'}</p>
+        {providerBalance && <p><b>Chapa available ETB:</b> {money(providerBalance.available_minor)} · <b>Ledger:</b> {money(providerBalance.ledger_minor)}</p>}
+        <p className="notice"><CircleAlert size={17}/> Payouts require an approved production route, live Chapa credentials, a funded and reconciled Chapa clearing account, beneficiary validation and transaction authorization.</p>
       </div>
-      <div className="card orbit-ledger-list">
-        <h3><Network size={18}/> ORBIT protocol layers</h3>
-        {[
-          ['OUPP instruction envelope','Standardized ETB amount, beneficiary, rail, expiry and idempotency.'],
-          ['Capability registry','Discovers provider routes and evaluates their production readiness.'],
-          ['Adapter runtime contract','Defines beneficiary validation, quote, submit and settlement verification.'],
-          ['Execution state machine','Separates validation, authorization, submission, provider acceptance and settlement.'],
-          ['Settlement proof','Requires provider reference and independently verifiable final status.']
-        ].map(([name,description])=><article key={name}><b>{name}</b><span>{description}</span></article>)}
+
+      <div className="card">
+        <h3><Send size={18}/> External ETB payment</h3>
+        <form onSubmit={submit} className="orbit-payment-form">
+          <label>Pay from
+            <select value={selectedAccount} onChange={e=>setSelectedAccount(e.target.value)} required>
+              <option value="">Select ETB wallet</option>
+              {accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </label>
+          <label>Amount (ETB)
+            <input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0.00" required/>
+          </label>
+          <label>Destination type
+            <select value={payoutMethod} onChange={e=>{setPayoutMethod(e.target.value);setBankSlug('');}}>
+              <option value="bank_account">Bank account</option>
+              <option value="mobile_wallet">Mobile wallet</option>
+            </select>
+          </label>
+          <label>Bank / wallet provider slug
+            {banks.length ? <select value={bankSlug} onChange={e=>setBankSlug(e.target.value)} required>
+              <option value="">Select supported destination</option>
+              {banks.map((bank,i)=><option key={bank.bank_slug || bank.slug || i} value={bank.bank_slug || bank.slug}>{bank.bank_name || bank.name || bank.bank_slug || bank.slug}</option>)}
+            </select> : <input value={bankSlug} onChange={e=>setBankSlug(e.target.value)} placeholder="Provider slug (e.g. telebirr)" required/>}
+          </label>
+          <label>Beneficiary name
+            <input value={beneficiaryName} onChange={e=>setBeneficiaryName(e.target.value)} autoComplete="name" required/>
+          </label>
+          <label>Account number / wallet number
+            <input value={accountOrWallet} onChange={e=>setAccountOrWallet(e.target.value)} autoComplete="off" required/>
+          </label>
+          <label>Payment purpose
+            <input value={purpose} onChange={e=>setPurpose(e.target.value)} maxLength={255} required/>
+          </label>
+          <label className="orbit-confirm-row"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I confirm the recipient, destination and amount.</label>
+          <button type="submit" disabled={submitting || busy || !capability.execution_enabled || !confirmed}><Send size={16}/> {submitting ? 'Processing…' : 'Submit ETB payment'}</button>
+        </form>
+        {!capability.execution_enabled && <p className="muted">Payment submission remains safely disabled until Chapa production approval and funded settlement backing are recorded.</p>}
+        {result && <div className="notice" role="status">
+          <b>Payment status: {label(result.status || 'unknown')}</b>
+          {result.transfer_id && <p>ORBIT reference: {result.transfer_id}</p>}
+          {result.provider_reference && <p>Provider reference: {result.provider_reference}</p>}
+          {result.settlement_journal_id && <p>Settlement journal: {result.settlement_journal_id}</p>}
+          {['processing','needs_review'].includes(result.status) && <button type="button" onClick={verify} disabled={submitting}><Search size={15}/> Verify status</button>}
+        </div>}
       </div>
+
       <div className="card orbit-ledger-list">
-        <h3><Radio size={18}/> Network route registry</h3>
+        <h3><Network size={18}/> Network route registry</h3>
         {routes.length ? routes.map(route => <article key={route.id}>
           <b>{label(route.provider_code)} · {label(route.environment)}</b>
           <span>{route.source_country} / {route.source_currency} → {route.destination_country} / {route.destination_currency} · {label(route.payout_method)}</span>
-          <small><b>Route:</b> {label(route.route_status)} · <b>Contract:</b> {label(route.contract_status)} · <b>Regulatory:</b> {label(route.regulatory_status)} · <b>Compliance:</b> {label(route.compliance_status)} · <b>Security:</b> {label(route.security_status)} · <b>Settlement proof:</b> {label(route.settlement_status)}</small>
+          <small><b>Route:</b> {label(route.route_status)} · <b>Contract:</b> {label(route.contract_status)} · <b>Regulatory:</b> {label(route.regulatory_status)} · <b>Compliance:</b> {label(route.compliance_status)} · <b>Security:</b> {label(route.security_status)} · <b>Settlement:</b> {label(route.settlement_status)}</small>
           <small><b>Production readiness:</b> {route.production_ready ? 'Passed' : 'Not passed'}</small>
         </article>) : <p className="muted">No provider routes are registered.</p>}
       </div>
       <div className="card">
         <h3><LockKeyhole size={18}/> Autonomous execution safeguards</h3>
         <ul>
-          <li>Stable idempotency keys and replay-resistant instruction validation.</li>
-          <li>Integer minor-unit amounts; ETB values use santim.</li>
-          <li>Separate provider acceptance from final settlement.</li>
-          <li>Ambiguous timeouts require status reconciliation, never blind resubmission.</li>
-          <li>Posted ledger entries remain immutable; reversals require separate records.</li>
+          <li>Transaction-specific confirmation and AAL2 authentication.</li>
+          <li>Stable idempotency keys and atomic wallet/provider-float reservation.</li>
+          <li>Chapa available balance and supported destination lookup.</li>
+          <li>Provider verification before ledger settlement; signed webhook verification.</li>
+          <li>Immutable posted journals and separate reversal entries.</li>
         </ul>
-        <p className="muted">{capability.reason}</p>
       </div>
     </>}
     <p className="muted"><CheckCircle2 size={14}/> ORBIT reports a payment as settled only after independent provider settlement evidence is verified.</p>
