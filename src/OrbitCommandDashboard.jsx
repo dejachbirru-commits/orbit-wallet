@@ -26,8 +26,13 @@ export default function OrbitCommandDashboard({session,onNavigate}){
  const orb=balance('ORB'),etb=balance('ETB');
  const personalIds=new Set(personal.map(a=>a.account_id));
  const orbBuckets=bucketRows.filter(a=>a.currency_code==='ORB'&&personalIds.has(a.account_id));
- const orbPostedRemaining=orbBuckets.reduce((n,a)=>n+BigInt(a.posted_settled_remaining_minor||0),0n);
- const orbSpendable=orbBuckets.reduce((n,a)=>n+BigInt(a.spendable_verified_minor||0),0n);
+ const etbBuckets=bucketRows.filter(a=>a.currency_code==='ETB'&&personalIds.has(a.account_id));
+ const postedRemainingFor=buckets=>buckets.reduce((n,a)=>n+BigInt(a.posted_settled_remaining_minor||0),0n);
+ const spendableFor=buckets=>buckets.reduce((n,a)=>n+BigInt(a.spendable_verified_minor||0),0n);
+ const orbPostedRemaining=postedRemainingFor(orbBuckets);
+ const orbSpendable=spendableFor(orbBuckets);
+ const etbPostedRemaining=postedRemainingFor(etbBuckets);
+ const etbSpendable=spendableFor(etbBuckets);
  const orbReserved=orbBuckets.reduce((n,a)=>n+BigInt(a.reserved_spendable_minor||0),0n);
  const go=tab=>{setMenu(false);onNavigate(tab)};
  const services=groups.flatMap(g=>g.items).filter(x=>x[0].toLowerCase().includes(query.toLowerCase()));
@@ -37,8 +42,10 @@ export default function OrbitCommandDashboard({session,onNavigate}){
   <section className="ocd-wallet-home">
    <div className="ocd-wallet-home-title"><span className="ocd-eyebrow">YOUR FINANCIAL SPACE</span><h2>ORBIT Wallet</h2></div>
    <div className="ocd-wallet-balance-grid">
-    <article className="ocd-wallet-balance-card ocd-wallet-posted"><span>POSTED ORB</span><strong>{busy?'—':bucketError?'Unavailable':fmtCompact(orbPostedRemaining)}</strong><small>ORB · posted balance</small></article>
+    <article className="ocd-wallet-balance-card ocd-wallet-posted"><span>POSTED ORB</span><strong>{busy?'—':bucketError?'Unavailable':fmtCompact(orbPostedRemaining)}</strong><small>ORB · posted, not yet moved</small></article>
     <article className="ocd-wallet-balance-card ocd-wallet-spendable"><span>SPENDABLE ORB</span><strong>{busy?'—':bucketError?'Unavailable':fmtCompact(orbSpendable)}</strong><small>ORB · verified spendable</small></article>
+    <article className="ocd-wallet-balance-card ocd-wallet-posted ocd-wallet-etb"><span>POSTED ETB</span><strong>{busy?'—':bucketError?'Unavailable':fmtCompact(etbPostedRemaining)}</strong><small>ETB · posted, not yet moved</small></article>
+    <article className="ocd-wallet-balance-card ocd-wallet-spendable ocd-wallet-etb"><span>SPENDABLE ETB</span><strong>{busy?'—':bucketError?'Unavailable':fmtCompact(etbSpendable)}</strong><small>ETB · verified spendable</small></article>
    </div>
    {bucketError&&<p className="ocd-wallet-balance-error" role="status">Live wallet balances could not be loaded. Refresh to retry.</p>}
   </section>
