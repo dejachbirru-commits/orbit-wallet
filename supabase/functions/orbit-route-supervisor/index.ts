@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { getChapaPayoutBanks } from "./chapa-v2.ts";
+import { getChapaPayoutBanks, getChapaEtbBalance } from "./chapa-v2.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "https://dejachbirru-commits.github.io",
@@ -53,18 +53,38 @@ Deno.serve(async (req: Request) => {
 
   const decisions: Record<string, unknown>[] = [];
   let chapaProbe: Record<string, unknown> = { state: "not_configured" };
-  let chapaProbePassed = false;
 
   // Read-only capability discovery. Never reconcile provider float into the ledger here.
   if (chapaCredentialsReady()) {
     try {
-      const banks = await getChapaPayoutBanks("ET");
+      const [banks, balance] = await Promise.all([
+        getChapaPayoutBanks("ET"),
+        getChapaEtbBalance(),
+      ]);
       const observedAt = new Date();
+      const evidencePayload = {
+        provider: "chapa", destination_count: banks.length,
+        available_minor: balance.availableMinor, ledger_minor: balance.ledgerMinor,
+        observed_at: observedAt.toISOString(),
+      };
       const evidenceDigest = await crypto.subtle.digest(
         "SHA-256",
-        new TextEncoder().encode(JSON.stringify({ provider: "chapa", banks, observedAt: observedAt.toISOString() })),
+        new TextEncoder().encode(JSON.stringify(evidencePayload)),
       );
       const digestHex = Array.from(new Uint8Array(evidenceDigest)).map(x => x.toString(16).padStart(2, "0")).join("");
+      const { data: recorded, error: recordError } = await admin.rpc("orbit_oupp_record_chapa_balance", {
+        p_owner_id: ownerId,
+        p_available_minor: balance.availableMinor,
+        p_ledger_minor: balance.ledgerMinor,
+        p_evidence_digest: digestHex,
+      });
+      if (recordError || !recorded?.ok) throw new Error("verified_chapa_balance_reconciliation_failed");
+      const { data: readiness, error: readinessError } = await admin.rpc("orbit_oupp_chapa_readiness", {
+        p_owner_id: ownerId,
+      });
+      if (readinessError) throw new Error("chapa_cash_backed_readiness_check_failed");
+      const snapshotFresh = readiness?.snapshot_fresh === true;
+      const cashBacked = readiness?.cash_backed_payout_ready === true;
       await admin.from("orbit_oaee_route_evidence").upsert({
         provider_code: "chapa", payout_method: "bank_account",
         evidence_type: "provider_api", verified: true, source: "read_only_live_chapa_probe",
@@ -80,7 +100,26 @@ Deno.serve(async (req: Request) => {
         expires_at: new Date(observedAt.getTime() + 30 * 60_000).toISOString(),
         metadata: { destination_count: banks.length },
       }, { onConflict: "provider_code,payout_method,evidence_type" });
-      chapaProbe = { state: "read_only_provider_api_reachable", payout_destinations_discovered: banks.length };
+      await admin.from("orbit_oaee_route_evidence").upsert({
+        provider_code: "chapa", payout_method: "bank_account",
+        evidence_type: "liquidity_snapshot", verified: snapshotFresh && cashBacked,
+        source: "chapa_live_balance_api_and_ledger_reconciliation",
+        evidence_digest: digestHex, observed_at: observedAt.toISOString(),
+        expires_at: new Date(observedAt.getTime() + 2 * 60_000).toISOString(),
+        metadata: {
+          available_minor: balance.availableMinor,
+          ledger_minor: balance.ledgerMinor,
+          verified_float_minor: readiness?.available_verified_float_minor ?? 0,
+        },
+      }, { onConflict: "provider_code,payout_method,evidence_type" });
+      chapaProbe = {
+        state: "live_balance_and_destination_probe_complete",
+        payout_destinations_discovered: banks.length,
+        snapshot_fresh: snapshotFresh,
+        cash_backed_payout_ready: cashBacked,
+        verified_float_minor: readiness?.available_verified_float_minor ?? 0,
+        capability_activation_still_requires_provider_evidence: true,
+      };
     } catch (e) {
       chapaProbe = { state: "provider_probe_failed", reason: e instanceof Error ? e.message : "provider_error" };
     }
@@ -95,9 +134,16 @@ Deno.serve(async (req: Request) => {
 
     let providerReady = false;
     if (provider === "chapa") {
-      providerReady = false;
-      if (!chapaCredentialsReady()) reasons.push("live_provider_credentials_missing");
-      reasons.push("cash_backed_provider_float_and_payout_capability_not_independently_verified");
+      if (!chapaCredentialsReady()) {
+        reasons.push("live_provider_credentials_missing");
+      } else if (chapaProbe.state !== "live_balance_and_destination_probe_complete" ||
+                 chapaProbe.cash_backed_payout_ready !== true) {
+        reasons.push("fresh_cash_backed_provider_float_not_verified");
+      }
+      // Bank-list and balance endpoints do not prove that payout execution is enabled.
+      // A separately verified provider_capability record is still mandatory.
+      providerReady = chapaProbe.state === "live_balance_and_destination_probe_complete" &&
+        chapaProbe.cash_backed_payout_ready === true;
     } else if (provider === "santimpay") {
       const merchant = Boolean(Deno.env.get("SANTIMPAY_MERCHANT_ID")?.trim());
       const key = Boolean(Deno.env.get("SANTIMPAY_PRIVATE_KEY_PEM")?.trim());
@@ -153,7 +199,7 @@ Deno.serve(async (req: Request) => {
 
   return reply(200, {
     engine: "ORBIT Adaptive Enablement Engine",
-    version: "1.3.0",
+    version: "1.4.0",
     run_id: run.id,
     mode: "evidence_driven_self_supervision",
     checked_at: new Date().toISOString(),
