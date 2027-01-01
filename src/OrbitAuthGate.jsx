@@ -12,6 +12,7 @@ export default function OrbitAuthGate({title='ORBIT member access',description='
   const [mode,setMode]=useState(initialMode);
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
+  const [confirmPassword,setConfirmPassword]=useState('');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
@@ -30,10 +31,14 @@ export default function OrbitAuthGate({title='ORBIT member access',description='
         setBusy(false);
         return;
       }
+      if(mode==='reset'||mode==='signup'){
+        if(password.length<8)throw new Error('Choose a password with at least 8 characters.');
+        if(password!==confirmPassword)throw new Error('The passwords do not match. Please re-enter them.');
+      }
       if(mode==='reset'){
         const {error:passwordError}=await db.auth.updateUser({password});
         if(passwordError)throw passwordError;
-        setPassword('');
+        setPassword('');setConfirmPassword('');
         setNotice('Your password has been updated. You can now sign in with your new password.');
         onPasswordUpdated?.();
         setMode('signin');
@@ -51,7 +56,7 @@ export default function OrbitAuthGate({title='ORBIT member access',description='
         setNotice('Account created. Confirm your email, then return here and sign in.');
         setMode('signin');
       }
-      setPassword('');
+      setPassword('');setConfirmPassword('');
     }catch(e){setError(e.message||'Could not authenticate with ORBIT.');}
     finally{setBusy(false);}
   }
@@ -66,12 +71,12 @@ export default function OrbitAuthGate({title='ORBIT member access',description='
       {mode!=='reset'&&<><label htmlFor="orbit-email">Email address</label>
       <input id="orbit-email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></>}
       {mode!=='forgot'&&<><label htmlFor="orbit-password">{mode==='reset'?'Create new password':'Password'}</label>
-      <div className="orbit-password-wrap"><input id="orbit-password" type={showPassword?'text':'password'} autoComplete={mode==='signin'?'current-password':'new-password'} minLength="8" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/><button type="button" className="orbit-password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></> }
+      <div className="orbit-password-wrap"><input id="orbit-password" type={showPassword?'text':'password'} autoComplete={mode==='signin'?'current-password':'new-password'} minLength="8" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/><button type="button" className="orbit-password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>{(mode==='signup'||mode==='reset')&&<><label htmlFor="orbit-confirm-password">Confirm password</label><div className="orbit-password-wrap"><input id="orbit-confirm-password" type={showPassword?'text':'password'} autoComplete="new-password" minLength="8" required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter the same password again"/><button type="button" className="orbit-password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></>}</> }
       <button className="primary orbit-auth-submit" disabled={busy}><span>{busy?'Connecting securely…':mode==='signin'?'Open my ORBIT wallet':mode==='signup'?'Create my ORBIT account':mode==='forgot'?'Send password reset link':'Save new password'}</span><ArrowRight size={17}/></button>
-      <button type="button" className="orbit-auth-switch" disabled={busy} onClick={()=>{setMode(mode==='signin'?'signup':'signin');setError('');setNotice('');}}>
+      <button type="button" className="orbit-auth-switch" disabled={busy} onClick={()=>{setMode(mode==='signin'?'signup':'signin');setPassword('');setConfirmPassword('');setError('');setNotice('');}}>
         {mode==='signin'?'New to ORBIT? Create an account':mode==='signup'?'Already a member? Sign in':mode==='forgot'?'Back to sign in':'Return to sign in'}
       </button>
-      {mode==='signin'&&<button type="button" className="orbit-auth-switch" disabled={busy} onClick={()=>{setMode('forgot');setError('');setNotice('');}}>Forgot password?</button>}
+      {mode==='signin'&&<button type="button" className="orbit-auth-switch" disabled={busy} onClick={()=>{setMode('forgot');setPassword('');setConfirmPassword('');setError('');setNotice('');}}>Forgot password?</button>}
     </form>
     <div className="orbit-auth-trust"><ShieldCheck size={17}/><p><b>Private member access</b><br/>Your session stays signed in on this device until you sign out. Never share your password or verification codes.</p></div>
     <p className="muted orbit-auth-footnote">Email confirmation may be required when creating an account. If you already have an ORBIT session, the wallet opens automatically.</p>
