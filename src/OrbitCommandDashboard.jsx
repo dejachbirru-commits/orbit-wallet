@@ -6,10 +6,10 @@ import './OrbitCommandDashboard.css';
 const db=createClient(import.meta.env.VITE_SUPABASE_URL||'https://yreldfrbqpocgymszoif.supabase.co',import.meta.env.VITE_SUPABASE_ANON_KEY||'sb_publishable_0qJDK0msGuUqBIeM-b7x1Q_WSR3ZtFX',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const fmt=n=>{const v=typeof n==='bigint'?n:BigInt(n||0);const neg=v<0n?-v:v;return (v<0n?'-':'')+(neg/100n).toLocaleString()+'.'+String(neg%100n).padStart(2,'0')};
 const fmtCompact=n=>{const v=Number(n||0)/100;const abs=Math.abs(v);const unit=abs>=1e12?['T',1e12]:abs>=1e9?['B',1e9]:abs>=1e6?['M',1e6]:null;return unit?(v/unit[1]).toLocaleString(undefined,{maximumFractionDigits:2})+unit[0]:v.toLocaleString(undefined,{maximumFractionDigits:2})};
-const quick=[['Send','Transfers',ArrowUpRight],['Receive','Receive',ArrowDownToLine],['Exchange','Exchange',ArrowLeftRight],['Activity','Activity',Activity]];
+const quick=[['Receive','Receive',ArrowDownToLine],['ETB Payments','ETB Payments',CreditCard],['Accounts','Accounts',Wallet],['Activity','Activity',Activity]];
 const groups=[
- {name:'WALLET & ACTIVITY',items:[['Accounts','Accounts',Wallet],['Activity','Activity',Activity],['Send','Transfers',ArrowUpRight],['Receive','Receive',ArrowDownToLine],['Exchange','Exchange',ArrowLeftRight],['Move to Spendable','Move to Spendable',ArrowLeftRight],['ETB Payments','ETB Payments',Landmark],['Redemption','Redemption',CircleDollarSign]]},
- {name:'PAYMENTS & TRANSFERS',items:[['Phone payments','Phone payments',CreditCard],['Phone address','Phone address',Wallet],['Telegram Wallet','Telegram Wallet',Wallet],['Payment requests','Payments',CircleDollarSign],['External transfers','External Transfer',Globe2],['Self Connectors','Self Connectors',Blocks]]},
+ {name:'WALLET & ACTIVITY',items:[['Accounts','Accounts',Wallet],['Activity','Activity',Activity],['Receive','Receive',ArrowDownToLine],['Move to Spendable','Move to Spendable',ArrowLeftRight],['ETB Payments','ETB Payments',Landmark],['ETB payments','ETB Payments',CircleDollarSign]]},
+ {name:'PAYMENTS & TRANSFERS',items:[['Phone payments','Phone payments',CreditCard],['Phone address','Phone address',Wallet],['Payment requests','Payments',CircleDollarSign],['External transfers','External Transfer',Globe2],['Self Connectors','Self Connectors',Blocks]]},
  {name:'MARKETPLACE & COMMUNITY',items:[['Marketplace','Market',Store],['Global commerce','Global commerce',Globe2],['Community aid','Prosperity',Layers3],['Messages','Messages',Command],['Lending','Lending',Landmark],['Approvals','Approvals',ShieldCheck],['Merchant review','Merchant Review',ShieldCheck]]},
  {name:'SECURITY & ASSETS',items:[['Asset & reserves','Asset & Reserves',CircleDollarSign],['ORBIT-X1','ORBIT-X1',ShieldCheck],['Security centre','Security',ShieldCheck]]}
 ];
@@ -36,7 +36,7 @@ export default function OrbitCommandDashboard({session,onNavigate}){
  const etbBuckets=bucketRows.filter(a=>a.currency_code==='ETB'&&personalIds.has(a.account_id));
  const postedRemainingFor=buckets=>buckets.reduce((n,a)=>n+BigInt(a.posted_settled_remaining_minor||0),0n);
  const spendableFor=buckets=>buckets.reduce((n,a)=>n+BigInt(a.spendable_verified_minor||0),0n);
- const etbPostedRemaining=postedRemainingFor(etbBuckets);
+ const etbPostedRemaining=etb;
  const etbSpendable=spendableFor(etbBuckets);
  const go=tab=>{setMenu(false);onNavigate(tab)};
  const services=groups.flatMap(g=>g.items).filter(x=>x[0].toLowerCase().includes(query.toLowerCase()));
