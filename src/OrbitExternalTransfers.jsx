@@ -119,6 +119,7 @@ export default function OrbitExternalTransfers() {
       });
       if (invokeError) throw invokeError;
       setResult(data);
+      if (['paid','failed','reversed','cancelled'].includes(data?.status)) setPaymentKey('');
     } catch (e) { setError(e?.message || 'Could not verify payout status.'); }
     finally { setSubmitting(false); }
   };
