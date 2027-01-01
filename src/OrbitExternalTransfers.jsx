@@ -37,13 +37,14 @@ export default function OrbitExternalTransfers() {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
       if (!sessionData?.session) throw new Error('Sign in to inspect ORBIT external ETB connectivity.');
-      const [{ data, error: invokeError }, { data: userData }, { data: accountRows, error: accountError }] = await Promise.all([
+      const [{ data, error: invokeError }, { data: accountRows, error: accountError }, { data: supervisorData, error: supervisorError }] = await Promise.all([
         supabase.functions.invoke('orbit-oupp-gateway', { body: { action: 'capabilities' } }),
-        supabase.auth.getUser(),
-        supabase.from('orbit_accounts').select('id,name,currency_code,status,account_type,account_class').eq('currency_code','ETB').eq('status','active').in('account_type',['personal','business']).eq('account_class','liability')
+        supabase.from('orbit_accounts').select('id,name,currency_code,status,account_type,account_class').eq('currency_code','ETB').eq('status','active').in('account_type',['personal','business']).eq('account_class','liability'),
+        supabase.functions.invoke('orbit-route-supervisor', { body: { action: 'supervise' } })
       ]);
       if (invokeError) throw invokeError;
       if (accountError) throw accountError;
+      setSupervision(supervisorError ? { error: supervisorError.message || 'Supervisor check unavailable' } : supervisorData || null);
       if (data?.protocol !== 'OUPP/1.0' || !Array.isArray(data.routes)) throw new Error('The ORBIT Universal Payment Protocol response could not be verified.');
       const owned = (accountRows || []).filter(x => x.currency_code === 'ETB');
       setCapability(data);
