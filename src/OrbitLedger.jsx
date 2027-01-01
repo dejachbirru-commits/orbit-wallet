@@ -27,9 +27,9 @@ const DEFAULT_CLASS_BY_TYPE = {
   taxes:'expense', takedown:'expense', refunds:'expense', other_expense:'expense'
 };
 const defaultNormalBalance = accountClass => ['liability','equity','income'].includes(accountClass) ? 'credit' : 'debit';
-const CURRENCIES = ['ETB','USD','EUR','GBP','AED','KES','NGN','ZAR','JPY','CHF','CAD','AUD'];
-// ETB wallet credits must come from verified settlement, never member-authored journals.
-const JOURNAL_CURRENCIES = CURRENCIES.filter(code => code !== 'ETB');
+const CURRENCIES = ['ETB'];
+// ETB credits are accepted only through verified settlement and approved funding workflows.
+const JOURNAL_CURRENCIES = [];
 const CURRENCY_EXPONENT = { JPY: 0 }; // Other supported currencies use two minor-unit decimal places.
 const createJournalReference = () => {
   const token = typeof crypto !== 'undefined' && crypto.randomUUID
@@ -452,27 +452,9 @@ export default function OrbitLedger({ onNavigate = () => {} }) {
     {notice && <p className="notice" role="status">{notice}</p>}
     {receipt && <OrbitReceipt receipt={receipt} />}
     <div className="orbit-account-actions" aria-label="Wallet actions">
-      <button type="button" onClick={() => onNavigate('Transfers')}>Legacy ORB transfers</button>
       <button type="button" onClick={() => onNavigate('Receive')}>Receive funds</button>
       <button type="button" onClick={() => onNavigate('Market')}>Open marketplace</button>
     </div>
-    <details className="card orbit-monetary-details">
-      <summary>ORBIT treasury and monetary policy details</summary>
-      <div className="orbit-ledger-list"><h3>Primary monetary profile</h3>{monetaryProfile ? <article><b>{monetaryProfile.platform_name} · {monetaryProfile.denomination_code}</b><span>Denomination: {monetaryProfile.denomination_name}</span><span>Declared valuation: {Number(monetaryProfile.declared_valuation_amount).toLocaleString('en-US',{style:'currency',currency:'ETB',maximumFractionDigits:2})} · {monetaryProfile.valuation_label}</span><span>Issuance: {monetaryProfile.issuance_enabled ? 'Enabled' : 'Disabled'} · Authority: {monetaryProfile.issuance_authority_status} · Legal tender: {monetaryProfile.legal_tender_status}</span><span>Reserve verification: {monetaryProfile.reserve_status}</span><span>Spendable balances source: {monetaryProfile.spendable_balance_source}</span></article> : <p className="muted">Loading primary ETB monetary profile…</p>}</div>
-      <div className="orbit-ledger-list">
-        <h3>ORBIT Main Treasury</h3>
-        {mainTreasury ? <><article><b>{mainTreasury.display_name}</b><span>Account class: {mainTreasury.account_class} · Currency: {mainTreasury.currency_code}</span><span>Planned allocation: {Number(mainTreasury.planned_allocation_units).toLocaleString()} ORB</span><span>Opening balance: {Number(mainTreasury.opening_balance_units).toLocaleString()} ORB · Current issued ledger balance: {Number(mainTreasury.current_balance_units).toLocaleString()} ORB</span><span>Status: {mainTreasury.account_status}</span></article><p className="muted">A planned allocation is not issued or spendable. It is not a member wallet balance.</p></> : <p className="muted">Treasury details are temporarily unavailable.</p>}
-        <h3>Legacy ORB internal-unit registry</h3>
-        {monetaryError && <p className="muted">{monetaryError}</p>}
-        {!monetary && !monetaryError && <p className="muted">Loading monetary framework…</p>}
-        {monetary && <>
-          <article><b>{monetary.currency_name} ({monetary.currency_code})</b><span>Maximum supply: {Number(monetary.max_supply_units).toLocaleString()} ORB</span><span>Circulating supply: {Number(monetary.circulating_supply_units).toLocaleString()} ORB · Issuance: {monetary.issuance_enabled ? 'Enabled' : 'Disabled'}</span></article>
-          <article><b>Intended ORB backing policy</b><span>1 ORB = {Number(monetary.unit_backing_amount || 795).toLocaleString('en-US')} {monetary.unit_backing_currency || 'ETB'}</span><span>Policy status: {monetary.backing_policy_status || 'proposed'} · This is a proposed backing rule, not a live exchange quote or redemption guarantee.</span></article>
-          <article><b>Verified ETB reserve coverage</b><span>{Number(monetary.verified_reserve_amount).toLocaleString('en-US',{style:'currency',currency:monetary.reserve_target_currency || 'ETB',maximumFractionDigits:2})} verified of {Number(monetary.reserve_target_amount).toLocaleString('en-US',{style:'currency',currency:monetary.reserve_target_currency || 'ETB',maximumFractionDigits:2})} required for current circulating ORB</span><span>Reserve status: {monetary.reserve_status} · Issuance: {monetary.issuance_enabled ? 'Enabled' : 'Disabled pending reserve and approval controls'}</span></article>
-          <p className="muted">Only independently verified, current ETB custody evidence counts as reserves. A policy target or uploaded document alone does not prove cash exists. Cash-backed issuance remains disabled until reserves and all legal, risk and governance approvals are verified.</p>
-        </>}
-      </div>
-    </details>
     {!session ? <form className="card" onSubmit={authenticate}>
       <h3>{mode === 'signin' ? 'Sign in to ORBIT' : 'Create ORBIT ledger access'}</h3>
       <label>Email</label><input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/>
