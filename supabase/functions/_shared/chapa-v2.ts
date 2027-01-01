@@ -128,3 +128,29 @@ export async function verifyChapaWebhook(rawBody: Uint8Array, signature: string 
   for (let i = 0; i < expected.length; i++) diff |= expected[i] ^ received[i];
   return diff === 0;
 }
+
+
+export interface ChapaEtbBalance {
+  availableMinor: number;
+  ledgerMinor: number;
+}
+
+export async function getChapaEtbBalance(): Promise<ChapaEtbBalance> {
+  const payload = await chapaRequest("/v2/balances?currency=ETB", { method: "GET" });
+  const data = (payload.data && typeof payload.data === "object" ? payload.data : {}) as Record<string, unknown>;
+  const available = (data.available_balance && typeof data.available_balance === "object" ? data.available_balance : {}) as Record<string, unknown>;
+  const ledger = (data.ledger_balance && typeof data.ledger_balance === "object" ? data.ledger_balance : {}) as Record<string, unknown>;
+  const availableMinor = Number(available.ETB);
+  const ledgerMinor = Number(ledger.ETB);
+  if (payload.status !== "success" || !Number.isSafeInteger(availableMinor) || !Number.isSafeInteger(ledgerMinor) || availableMinor < 0 || ledgerMinor < 0) {
+    throw new Error("chapa_balance_response_invalid");
+  }
+  return { availableMinor, ledgerMinor };
+}
+
+export async function getChapaPayoutBanks(country = "ET"): Promise<Record<string, unknown>[]> {
+  if (!/^[A-Z]{2}$/.test(country)) throw new Error("invalid_country");
+  const payload = await chapaRequest(`/v2/payouts/banks?country=${country}`, { method: "GET" });
+  if (payload.status !== "success" || !Array.isArray(payload.data)) throw new Error("chapa_payout_banks_response_invalid");
+  return payload.data.filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object");
+}
