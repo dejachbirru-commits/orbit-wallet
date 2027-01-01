@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-import { getChapaEtbBalance, getChapaPayoutBanks } from "../orbit-oupp-gateway/chapa-v2.ts";
+import { getChapaEtbBalance, getChapaPayoutBanks } from "./chapa-v2.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "https://dejachbirru-commits.github.io",
