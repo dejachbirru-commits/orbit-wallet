@@ -63,8 +63,8 @@ export default function OrbitAuthGate({title='ORBIT member access',description='
     {error&&<p className="error" role="alert">{error}</p>}
     {notice&&<p className="notice" role="status" aria-live="polite">{notice}</p>}
     <form onSubmit={submit} className="orbit-auth-form">
-      <label htmlFor="orbit-email">Email address</label>
-      <input id="orbit-email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/>
+      {mode!=='reset'&&<><label htmlFor="orbit-email">Email address</label>
+      <input id="orbit-email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></>}
       {mode!=='forgot'&&<><label htmlFor="orbit-password">{mode==='reset'?'Create new password':'Password'}</label>
       <div className="orbit-password-wrap"><input id="orbit-password" type={showPassword?'text':'password'} autoComplete={mode==='signin'?'current-password':'new-password'} minLength="8" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/><button type="button" className="orbit-password-toggle" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></> }
       <button className="primary orbit-auth-submit" disabled={busy}><span>{busy?'Connecting securely…':mode==='signin'?'Open my ORBIT wallet':mode==='signup'?'Create my ORBIT account':mode==='forgot'?'Send password reset link':'Save new password'}</span><ArrowRight size={17}/></button>
