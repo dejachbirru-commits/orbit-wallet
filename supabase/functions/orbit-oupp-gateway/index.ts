@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { createChapaPayout, verifyChapaPayout, getChapaEtbBalance, getChapaPayoutBanks } from "./chapa-v2.ts";
-import { santimPayConfig } from "./santimpay-v1.ts";
+import { santimPayConfig, fetchSantimPayStatus } from "./santimpay-v1.ts";
 
 const ORIGIN = "https://dejachbirru-commits.github.io";
 const cors = (origin: string) => ({
@@ -136,7 +136,8 @@ Deno.serve(async (req: Request) => {
     adapterHealth.santimpay = { adapter: "santimpay-merchant-api-v1", connectivity: santim.credentialsReady ? "credentials_configured_unprobed" : "not_configured",
       merchant_id_ready: santim.merchantIdReady, private_key_ready: santim.privateKeyReady,
       payout_api: "requires_santimpay_merchant_enablement",
-      note: "Sandbox/live connectivity and payout route enablement must be verified before execution." };
+      status_lookup: santim.credentialsReady ? "available_after_transaction_id" : "not_configured",
+      note: "Payout execution remains disabled until SantimPay enables merchant payouts and ORBIT's provider float, callback verification and settlement ledger are verified." };
     adapterHealth.afropay = { adapter: "not_installed", connectivity: "unavailable",
       reason: "No authenticated production adapter configured" };
     const supervisedRoutes = routes.map((r: Record<string, unknown>) => ({
@@ -152,7 +153,7 @@ Deno.serve(async (req: Request) => {
     }, origin);
   }
 
-  if (body.action === "chapa_balance" || body.action === "payout_banks") {
+  if (body.action === "santimpay_status") {\n    const transactionId = String(body.transactionId || "");\n    if (!/^[A-Za-z0-9._:-]{8,100}$/.test(transactionId)) return reply(422, { error: "invalid_santimpay_transaction_id" }, origin);\n    const santim = santimPayConfig();\n    if (!santim.credentialsReady) return reply(503, { error: "santimpay_credentials_not_configured" }, origin);\n    try {\n      const result = await fetchSantimPayStatus({ id: transactionId, sandbox: body.environment === "sandbox" });\n      const data = (result.data && typeof result.data === "object" ? result.data : result) as Record<string, unknown>;\n      const status = String(data.Status || data.status || "UNKNOWN").toUpperCase();\n      const normalized = status === "SUCCESS" || status === "COMPLETED" ? "provider_confirmed_success" :\n        status === "FAILED" || status === "CANCELLED" ? "provider_confirmed_failure" : "pending_or_unknown";\n      return reply(200, { provider: "santimpay", transaction_id: transactionId, provider_status: status,\n        normalized_status: normalized, provider_reference: data.santimPayTxnId || data.txnId || null,\n        settlement_posted: false, note: "Provider status is evidence only; ORBIT ledger settlement requires the dedicated verified settlement workflow." }, origin);\n    } catch (e) {\n      return reply(502, { error: "santimpay_status_lookup_failed", message: e instanceof Error ? e.message : "provider_error" }, origin);\n    }\n  }\n\n  if (body.action === "chapa_balance" || body.action === "payout_banks") {
     if (!productionSecretsReady()) return reply(503, { error: "chapa_live_credentials_not_configured" }, origin);
     try {
       if (body.action === "chapa_balance") {
@@ -297,5 +298,5 @@ Deno.serve(async (req: Request) => {
   }
 
   return reply(400, { error: "unsupported_action",
-    supported_actions: ["capabilities", "validate_instruction", "chapa_balance", "payout_banks", "route_instruction", "verify_payout"] }, origin);
+    supported_actions: ["capabilities", "validate_instruction", "chapa_balance", "payout_banks", "route_instruction", "verify_payout", "santimpay_status"] }, origin);
 });
