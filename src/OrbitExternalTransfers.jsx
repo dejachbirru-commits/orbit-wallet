@@ -20,6 +20,7 @@ export default function OrbitExternalTransfers() {
   const [accountOrWallet, setAccountOrWallet] = useState('');
   const [bankSlug, setBankSlug] = useState('');
   const [payoutMethod, setPayoutMethod] = useState('bank_account');
+  const [providerCode, setProviderCode] = useState('chapa');
   const [purpose, setPurpose] = useState('Personal payment');
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -69,6 +70,9 @@ export default function OrbitExternalTransfers() {
   }, [load]);
 
   const routes = capability?.routes || [];
+  const selectedRoute = routes.find(r => r.provider_code === providerCode && r.payout_method === payoutMethod && r.environment === 'production');
+  const providerCanSubmit = providerCode === 'chapa' ? capability?.execution_enabled === true :
+    providerCode === 'santimpay' ? selectedRoute?.production_ready === true && capability?.adapter_health?.santimpay?.connectivity === 'verified' : false;
   const amountMinor = useMemo(() => {
     if (!/^\d+(\.\d{1,2})?$/.test(amount)) return 0;
     const value = Math.round(Number(amount) * 100);
@@ -78,7 +82,7 @@ export default function OrbitExternalTransfers() {
   const submit = async event => {
     event.preventDefault();
     setError(''); setResult(null);
-    if (!capability?.execution_enabled) { setError('The production route is not yet approved and activated.'); return; }
+    if (!providerCanSubmit) { setError('The selected provider route is not yet approved, connected and funded for production.'); return; }
     if (!selectedAccount || amountMinor < 100 || !beneficiaryName.trim() || !accountOrWallet.trim() || !bankSlug.trim() || !confirmed) {
       setError('Complete the payment details and confirm the payment instruction.'); return;
     }
@@ -100,7 +104,7 @@ export default function OrbitExternalTransfers() {
         beneficiary: { name: beneficiaryName.trim(), accountOrWalletRef: accountOrWallet.trim(), country: 'ET', bankSlug }
       };
       const { data, error: invokeError } = await supabase.functions.invoke('orbit-oupp-gateway', {
-        body: { action: 'route_instruction', instruction, sourceAccountId: selectedAccount, payoutMethod, confirmExecution: true },
+        body: { action: 'route_instruction', instruction, sourceAccountId: selectedAccount, payoutMethod, providerCode, confirmExecution: true },
         headers: { 'Idempotency-Key': idempotencyKey }
       });
       if (invokeError) throw invokeError;
@@ -117,7 +121,7 @@ export default function OrbitExternalTransfers() {
     setSubmitting(true); setError('');
     try {
       const { data, error: invokeError } = await supabase.functions.invoke('orbit-oupp-gateway', {
-        body: { action: 'verify_payout', transferId: result.transfer_id }
+        body: { action: result.provider_code === 'santimpay' ? 'santimpay_status' : 'verify_payout', transferId: result.transfer_id }
       });
       if (invokeError) throw invokeError;
       setResult(data);
@@ -145,6 +149,7 @@ export default function OrbitExternalTransfers() {
         <p><b>Protocol:</b> OUPP/1.0</p>
         <p><b>Capability discovery:</b> Live</p>
         <p><b>Chapa production adapter:</b> Connected to the gateway</p>
+        <p><b>SantimPay production adapter:</b> {label(capability.adapter_health?.santimpay?.connectivity || 'unknown')} · static egress and merchant activation required</p>
         {capability.adapter_health && Object.entries(capability.adapter_health).map(([provider, health]) => <p key={provider}>
           <b>{label(provider)} adapter health:</b> {label(health.connectivity || 'unknown')}
           {health.destination_count != null ? ` · ${health.destination_count} supported destinations` : ''}
@@ -152,10 +157,10 @@ export default function OrbitExternalTransfers() {
         </p>)} 
         <p><b>Live credentials:</b> {capability.provider_credentials_ready ? 'Detected' : 'Not configured'}</p>
         <p><b>Production route approval:</b> {capability.chapa_route_ready ? 'Approved' : 'Disabled / pending'}</p>
-        <p><b>Payment submission:</b> {capability.execution_enabled ? 'Available' : 'Waiting for production activation'}</p>
+        <p><b>Payment submission:</b> {providerCanSubmit ? 'Available for selected provider' : 'Waiting for selected provider activation'}</p>
         {capability.liquidity_readiness && <p><b>Verified Chapa clearing float:</b> {money(capability.liquidity_readiness.available_verified_float_minor)} ETB · <b>Snapshot:</b> {capability.liquidity_readiness.snapshot_fresh ? 'Fresh' : 'Not yet verified'}</p>}
         {providerBalance && <p><b>Chapa live available ETB:</b> {money(providerBalance.available_minor)} · <b>Provider ledger:</b> {money(providerBalance.ledger_minor)}</p>}
-        <p className="notice"><CircleAlert size={17}/> Payouts require an approved production route, live Chapa credentials, a funded and reconciled Chapa clearing account, beneficiary validation and transaction authorization.</p>
+        <p className="notice"><CircleAlert size={17}/> Payouts require an approved provider route, provider credentials, funded and reconciled provider clearing float, beneficiary validation and transaction authorization.</p>
       </div>
 
       <div className="card">
@@ -170,6 +175,12 @@ export default function OrbitExternalTransfers() {
           <label>Amount (ETB)
             <input inputMode="decimal" value={amount} onChange={e=>{setAmount(e.target.value);setPaymentKey('');}} placeholder="0.00" required/>
           </label>
+          <label>Payment network
+            <select value={providerCode} onChange={e=>{setProviderCode(e.target.value);setPaymentKey('');setBankSlug('');}}>
+              <option value="chapa">Chapa</option>
+              <option value="santimpay">SantimPay</option>
+            </select>
+          </label>
           <label>Destination type
             <select value={payoutMethod} onChange={e=>{setPayoutMethod(e.target.value);setBankSlug('');setPaymentKey('');}}>
               <option value="bank_account">Bank account</option>
@@ -177,7 +188,7 @@ export default function OrbitExternalTransfers() {
             </select>
           </label>
           <label>Bank / wallet provider slug
-            {banks.length ? <select value={bankSlug} onChange={e=>{setBankSlug(e.target.value);setPaymentKey('');}} required>
+            {providerCode === 'chapa' && banks.length ? <select value={bankSlug} onChange={e=>{setBankSlug(e.target.value);setPaymentKey('');}} required>
               <option value="">Select supported destination</option>
               {banks.map((bank,i)=><option key={bank.bank_slug || bank.slug || i} value={bank.bank_slug || bank.slug}>{bank.bank_name || bank.name || bank.bank_slug || bank.slug}</option>)}
             </select> : <input value={bankSlug} onChange={e=>setBankSlug(e.target.value)} placeholder="Provider slug (e.g. telebirr)" required/>}
@@ -192,12 +203,13 @@ export default function OrbitExternalTransfers() {
             <input value={purpose} onChange={e=>{setPurpose(e.target.value);setPaymentKey('');}} maxLength={255} required/>
           </label>
           <label className="orbit-confirm-row"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I confirm the recipient, destination and amount.</label>
-          <button type="submit" disabled={submitting || busy || !capability.execution_enabled || !confirmed}><Send size={16}/> {submitting ? 'Processing…' : 'Submit ETB payment'}</button>
+          <button type="submit" disabled={submitting || busy || !providerCanSubmit || !confirmed}><Send size={16}/> {submitting ? 'Processing…' : 'Submit ETB payment'}</button>
         </form>
-        {!capability.execution_enabled && <p className="muted">Payment submission remains safely disabled until Chapa production approval and funded settlement backing are recorded.</p>}
+        {!providerCanSubmit && <p className="muted">{providerCode === 'santimpay' ? 'SantimPay payout activation, registered static egress IP, approved route and verified provider float are still required.' : 'Payment submission remains safely disabled until Chapa production approval and funded settlement backing are recorded.'}</p>}
         {result && <div className="notice" role="status">
           <b>Payment status: {label(result.status || 'unknown')}</b>
           {result.transfer_id && <p>ORBIT reference: {result.transfer_id}</p>}
+          {result.provider && <p>Provider: {label(result.provider)}</p>}
           {result.provider_reference && <p>Provider reference: {result.provider_reference}</p>}
           {result.settlement_journal_id && <p>Settlement journal: {result.settlement_journal_id}</p>}
           {['processing','needs_review'].includes(result.status) && <button type="button" onClick={verify} disabled={submitting}><Search size={15}/> Verify status</button>}
@@ -218,7 +230,7 @@ export default function OrbitExternalTransfers() {
         <ul>
           <li>Transaction-specific confirmation and AAL2 authentication.</li>
           <li>Stable idempotency keys and atomic wallet/provider-float reservation.</li>
-          <li>Chapa available balance and supported destination lookup.</li>
+          <li>Provider-specific balance reconciliation and supported destination validation.</li>
           <li>Provider verification before ledger settlement; signed webhook verification.</li>
           <li>Immutable posted journals and separate reversal entries.</li>
         </ul>
