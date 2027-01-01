@@ -63,7 +63,8 @@ async function signToken(claims: Json): Promise<string> {
     { name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(signingInput)));
   return `${signingInput}.${b64url(signature)}`;
 }
-async function post(path: string, body: Json, sandbox: boolean, requireStaticEgress = false): Promise<Json> {\n  if (requireStaticEgress && !egressClient) throw new Error("static_egress_proxy_not_configured");
+async function post(path: string, body: Json, sandbox: boolean, requireStaticEgress = false): Promise<Json> {
+  if (requireStaticEgress && !egressClient) throw new Error("static_egress_proxy_not_configured");
   const response = await fetch(`${sandbox ? SANDBOX : LIVE}/${path}`, {
     method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body), signal: AbortSignal.timeout(30_000), ...(egressClient ? { client: egressClient } : {}),
