@@ -143,7 +143,8 @@ export default function OrbitExternalTransfers() {
         <p><b>Capability discovery:</b> Live</p>
         <p><b>Chapa production adapter:</b> Connected to the gateway</p>
         <p><b>Payment submission:</b> {capability.execution_enabled ? 'Available' : 'Waiting for production activation'}</p>
-        {providerBalance && <p><b>Chapa available ETB:</b> {money(providerBalance.available_minor)} · <b>Ledger:</b> {money(providerBalance.ledger_minor)}</p>}
+        {capability.liquidity_readiness && <p><b>Verified Chapa clearing float:</b> {money(capability.liquidity_readiness.available_verified_float_minor)} ETB</p>}
+        {providerBalance && <p><b>Chapa live available ETB:</b> {money(providerBalance.available_minor)} · <b>Provider ledger:</b> {money(providerBalance.ledger_minor)}</p>}
         <p className="notice"><CircleAlert size={17}/> Payouts require an approved production route, live Chapa credentials, a funded and reconciled Chapa clearing account, beneficiary validation and transaction authorization.</p>
       </div>
 
